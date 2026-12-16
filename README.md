@@ -9,8 +9,7 @@ cp .env.example .env     # then: laravel key:generate
 npm install
 make up                  # Postgres in Docker
 make migrate
-laravel dev              # dashboard: http://localhost:8000
-make relay               # API for agents: http://localhost:8080
+laravel dev              # dashboard: http://localhost:8000, API for agents: http://localhost:8000/v1
 ```
 
 How the code is organised, and the rules for changing it: [AGENTS.md](AGENTS.md).

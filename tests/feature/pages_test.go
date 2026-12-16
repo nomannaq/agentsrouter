@@ -11,13 +11,16 @@ func TestPublicPagesRender(t *testing.T) {
 	client := tests.New(t)
 
 	for path, component := range map[string]string{
-		"/":                "Home",
 		"/login":           "auth/Login",
 		"/register":        "auth/Register",
 		"/forgot-password": "auth/ForgotPassword",
 	} {
 		client.Get(path).AssertOK().AssertInertia(component)
 	}
+}
+
+func TestTheRootGoesToLogin(t *testing.T) {
+	tests.New(t).Get("/").AssertRedirect("/login")
 }
 
 func TestDashboardPages(t *testing.T) {

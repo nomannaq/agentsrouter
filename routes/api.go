@@ -1,16 +1,17 @@
 package routes
 
 import (
-	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
 
+// API holds the endpoints for agents, under /v1. api/openapi.yaml is their
+// public contract: change both together.
 func API(route *routing.Router, cfg *config.Config) {
-	route.Get("/version", version)
+	route.Get("/health", health)
 }
 
-func version(*web.Request) *web.Response {
-	return web.JSON(map[string]string{"laravel": laravel.Version})
+func health(*web.Request) *web.Response {
+	return web.JSON(map[string]string{"status": "ok"})
 }

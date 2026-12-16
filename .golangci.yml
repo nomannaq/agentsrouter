@@ -16,46 +16,22 @@ linters:
     errcheck:
       exclude-functions:
         - (*database/sql.DB).Close
-        - (*github.com/jackc/pgx/v5.Conn).Close
     depguard:
       rules:
-        core-without-laravel:
+        pure-without-laravel:
           files:
-            - "**/internal/**"
-            - "**/cmd/relay/**"
-          deny:
-            - pkg: go.laravel.com
-              desc: the core and the relay never depend on Laravel Go
-        platform-imports-no-domains:
-          files:
-            - "**/internal/config/**"
-            - "**/internal/store/**"
-            - "**/internal/httpx/**"
-            - "**/internal/authn/**"
-            - "**/internal/crypto/**"
-            - "**/internal/obs/**"
+            - "**/internal/catalog/**"
+            - "**/internal/injectors/**"
             - "**/internal/money/**"
           deny:
-            - pkg: app/internal/accounts
-              desc: platform packages must not import domains
-            - pkg: app/internal/catalog
-              desc: platform packages must not import domains
-            - pkg: app/internal/relay
-              desc: platform packages must not import domains
-            - pkg: app/internal/ledger
-              desc: platform packages must not import domains
-            - pkg: app/internal/billing
-              desc: platform packages must not import domains
-            - pkg: app/internal/security
-              desc: platform packages must not import domains
-            - pkg: app/internal/injectors
-              desc: platform packages must not import domains
-            - pkg: app/internal/adapters
-              desc: platform packages must not import domains
-            - pkg: app/internal/jobs
-              desc: platform packages must not import domains
-            - pkg: app/internal/events
-              desc: platform packages must not import domains
+            - pkg: go.laravel.com
+              desc: decisions stay plain Go, with no database, queue or request
+        money-imports-no-domains:
+          files:
+            - "**/internal/money/**"
+          deny:
+            - pkg: app/internal
+              desc: money is the base type; it imports no domain
         no-money-in-tool-packages:
           files:
             - "**/internal/catalog/**"
@@ -72,16 +48,16 @@ linters:
             - "**/internal/relay/**"
           deny:
             - pkg: app/internal/security
-              desc: connect through adapters in cmd/relay
+              desc: connect through adapters in services
             - pkg: app/internal/ledger
-              desc: connect through adapters in cmd/relay
+              desc: connect through adapters in services
         no-relay-in-port-implementations:
           files:
             - "**/internal/security/**"
             - "**/internal/ledger/**"
           deny:
             - pkg: app/internal/relay
-              desc: connect through adapters in cmd/relay
+              desc: connect through adapters in services
         security-sees-no-credentials:
           files:
             - "**/internal/security/**"
@@ -97,17 +73,17 @@ linters:
         domains-dont-import-http-shell:
           files:
             - "**/internal/**"
-            - "!**/internal/api/**"
           deny:
-            - pkg: app/internal/api
+            - pkg: app/handlers
               desc: domains must not depend on the HTTP layer
+            - pkg: app/routes
+              desc: domains must not depend on the HTTP layer
+            - pkg: app/services
+              desc: domains get what they need passed in
   exclusions:
     rules:
       - path: _test\.go
         text: G101 # test passwords aren't secrets
-    paths:
-      - internal/store/sqlc
-      - internal/api/gen
 
 formatters:
   enable: [gofmt, goimports]

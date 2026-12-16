@@ -18,7 +18,7 @@ import (
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/", page("Home")).Name("home")
+	route.Redirect("/", "/login") // logged-in users go on to the dashboard
 
 	// Guests only
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {

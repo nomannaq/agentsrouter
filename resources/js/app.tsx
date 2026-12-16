@@ -7,7 +7,7 @@ import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 
 // Pages without a layout. The rest get the dashboard's, or the one for auth/.
-const standalone = ['Home', 'Error'];
+const standalone = ['Error'];
 
 function layoutFor(name: string) {
     if (standalone.includes(name)) return null;

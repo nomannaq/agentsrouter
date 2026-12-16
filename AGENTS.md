@@ -15,9 +15,9 @@ What v1 does:
 
 Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor failover. Don't build for them until they're scheduled.
 
-Architecture: a **modular monolith**: one Go module, two programs, one Postgres, EU-only hosting. `main.go` is the dashboard (Laravel Go, Inertia, React). `cmd/relay` is the API for agents plus anything that touches money (plain Go, `ROLE=api|worker|all`).
+Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** we are laying foundations, not building features yet. What exists: config, store, migrations, the health endpoint, the catalog format with its loader and price calculations, and the dashboard with sign-up, login and placeholder pages. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** we are laying foundations, not building features yet. What exists: migrations, the health endpoint, the catalog format with its loader and price calculations, and the dashboard with sign-up, login and placeholder pages. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -32,10 +32,8 @@ Architecture: a **modular monolith**: one Go module, two programs, one Postgres,
 | Command | Does |
 |---|---|
 | `make up` / `make down` | Start / stop Postgres (dev on 5435, test on 5436) |
-| `make migrate` | Apply the core's migrations (River's, then ours), then the dashboard's |
-| `laravel dev` | Dashboard on :8000, with its queue worker and Vite |
-| `make relay` | Relay on :8080 with live reload |
-| `make gen` | Regenerate sqlc and oapi-codegen |
+| `make migrate` | Apply the migrations (`laravel migrate`) |
+| `laravel dev` | Dashboard and API (`/v1`) on :8000, with the queue worker and Vite |
 | `make test` | `go test -race -count=1 ./...` (needs `make up`) |
 | `make lint` | golangci-lint, including the boundary rules. Needs a build made with Go 1.27 or newer. |
 | `npm run check` / `npm run check:fix` | Format, lint and type-check the frontend |
@@ -46,59 +44,53 @@ There is no CI yet, so these checks only run when you run them.
 
 ## Layout
 
-The module is called `app`, so imports look like `app/internal/ledger`. Most `internal/` packages hold only their package comment so far.
+The module is called `app`, so imports look like `app/internal/ledger`. Packages marked *(planned)* don't exist yet: create each one with its first real code, not before.
 
 ```
-main.go             the dashboard program
-bootstrap/app.go    lists everything the dashboard uses
-routes/             web.go: pages. api.go: not for agents, they use the relay.
-handlers/           one package per resource
-models/ services/ jobs/ commands/ events/ listeners/
-database/           the dashboard's tables (Laravel migrations), factories, seeders
+main.go             the program
+bootstrap/app.go    lists everything the app uses
+routes/             web.go: pages. api.go: endpoints for agents, under /v1.
+handlers/           one package per resource. Thin: check the role, call a domain, show the result.
+models/ jobs/ commands/
+services/           builds the domains and connects them
+database/           migrations, factories, seeders
+api/                openapi.yaml: the public contract for agents, kept in step with routes/api.go by hand
+catalog/            one YAML file per provider. Data, reviewed in PRs.
 resources/css/      Tailwind and theme
 resources/js/       pages/, layouts/, components/ (ui/ is shadcn), hooks/, lib/
 resources/views/    the root HTML page
-tests/              dashboard tests
-
-cmd/relay/          main.go (commands), wire.go (the only place that builds and connects the relay)
-api/                openapi.yaml: the public contract for agents. The Go server is generated from it.
-db/                 migrations/ (goose SQL), queries/ (sqlc input), roles.sql (local users)
-catalog/            one YAML file per provider. Data, reviewed in PRs.
+tests/              feature tests
 internal/
-  api/              HTTP handlers implementing the generated interface. Thin: decode, call a domain, encode.
-  accounts/         orgs, API keys, stored provider keys, budgets
   catalog/          loads and validates catalog YAML; tool lookup, search, prices
-  relay/            the hot path: resolve tool → credential → inject → forward → screen → settle
-  ledger/           reserve / settle / release / top-up, micro-USD
-  billing/          Stripe webhooks → ledger
-  security/         prompt-injection screening of tool results
-  injectors/        credential shapes (header, query param, bearer, OAuth refresh), chosen per catalog entry
-  jobs/             River workers
-  config/ store/ money/    platform: no business logic
-  api/gen/ store/sqlc/     GENERATED. Never edit.
+  money/            micro-USD type
+  accounts/         (planned) orgs, members, roles, API keys, stored provider keys, budgets
+  relay/            (planned) the hot path: resolve tool → credential → inject → forward → screen → settle
+  ledger/           (planned) reserve / settle / release / top-up, micro-USD
+  billing/          (planned) Stripe webhooks → ledger
+  security/         (planned) prompt-injection screening of tool results
+  injectors/        (planned) credential shapes (header, query param, bearer, OAuth refresh), chosen per catalog entry
 ```
 
-Add these only when needed: `adapters/` (providers the generic relay can't handle), `httpx/`, `authn/`, `crypto/`, `obs/`, `testfx/`.
+Add `internal/adapters/` (providers the generic relay can't handle) only when needed.
 
 ## Boundaries
 
 `.golangci.yml` (depguard) enforces the import rules. Reviewers enforce the rest. When you add a package, add it to the rules in the same PR.
 
-- Laravel Go may call `internal/`. `internal/` and `cmd/relay` never import `go.laravel.com` (linted), and never use its queue, workflows, cache or database connection.
-- If a bug could lose money, leak a key or let an attack through, it goes in `internal/`. Laravel Go handlers check the person's role, call one domain method and show the result. They never query or write the core's tables.
-- Two areas in one database. The core's tables are in the `core` schema (`CORE_DATABASE_URL`), the dashboard's in `public` (`DATABASE_URL`, its own Postgres user with no access to `core`). When a handler needs the core, `services/services.go` opens the core's own pool and passes it to the domain. Never give the dashboard's user access to `core`.
-- Members, invites and roles belong to the dashboard. The organisation itself belongs to `accounts`, because keys and balances depend on it. No foreign keys between the two schemas.
-- Use Laravel's queue only for work that is safe to lose, and make every job safe to run twice. A job can be lost between a commit and the push.
-- `api` may import domains. Domains never import `api`.
-- Platform packages (`config`, `store`, `httpx`, `authn`, `crypto`, `obs`, `money`) never import domains.
+- If a bug could lose money, leak a key or let an attack through, it goes in `internal/`. Handlers check the person's role, call one domain method and show the result. They never query or write a domain's tables.
+- Domains that do I/O (`accounts`, `relay`, `ledger`, `billing`, `security`) may use Laravel Go's `db` package. `catalog`, `money` and `injectors` never import `go.laravel.com` (linted): they decide, they don't store.
+- Everything shares one database user, so Postgres no longer stops a handler from changing a balance. Only review and the rule above do.
+- Organisations, members and roles all belong to `accounts`, in the same database as `users`, with foreign keys.
+- Laravel pushes a job after the transaction commits, so a crash in between loses it. Never rely on a job alone for money or state: write the state in the transaction, and let a scheduled sweep find unfinished work. Make every job safe to run twice.
+- Domains never import `handlers`, `routes` or `services`. `money` imports no domain.
 - Only `relay` (through its interfaces), `jobs` and `billing` move money. `catalog`, `injectors`, `adapters` and `security` never touch `ledger` or `billing`.
 - Providers are data first. A provider gets code in `adapters/<provider>/` only when its catalog entry can't express it; its quirks stay there.
 - `security` sees content, never credentials. `injectors` see credentials, never content.
-- `relay` imports neither `security` nor `ledger`. It declares the small interfaces it needs (`Screener`, `Reserver`, `Settler`) **and the types in their signatures** in `relay/ports.go`. `security` and `ledger` don't import `relay` either: small adapters in `cmd/relay` convert between the types, and `wire.go` connects them.
-- `relay` exposes its own request/response types (`Forward(ctx, ForwardRequest)`), not `http.Request`. The HTTP handler for it lives in `internal/api/passthrough.go`.
+- `relay` imports neither `security` nor `ledger`. It declares the small interfaces it needs (`Screener`, `Reserver`, `Settler`) **and the types in their signatures** in `relay/ports.go`. `security` and `ledger` don't import `relay` either: small adapters in `services` convert between the types and connect them.
+- `relay` exposes its own request/response types (`Forward(ctx, ForwardRequest)`), not `http.Request`. The HTTP handler for it lives in `handlers/`.
 - Each domain owns its tables. No domain reads another's tables: `security` keeps guard settings in `org_guard_settings`, not on `orgs`.
-- Jobs are thin: a worker calls one domain method. Logic lives in the domain, not in `internal/jobs`.
-- Modules talk through Go interfaces and direct calls. No RPC inside the binary. Async work goes through River jobs inserted in the same transaction (`InsertTx`).
+- Jobs are thin: a job calls one domain method. Logic lives in the domain, not in `jobs/`.
+- Modules talk through Go interfaces and direct calls. No RPC inside the binary.
 - Define an interface where it is **used**, not where it is implemented.
 
 ## Domain package shape
@@ -109,7 +101,6 @@ internal/<domain>/
   *.go          methods that do I/O (the shell)
   pure files    decisions with no ctx, DB or clock (the core): pricing, scoring, transitions, rules
   errors.go     sentinel errors
-  store.go      the small interface this domain needs from sqlc
   *_test.go
 ```
 
@@ -117,10 +108,10 @@ Create a file when it has something in it.
 
 ## Go conventions
 
-These apply to the core. In the dashboard, follow Laravel Go's own style first.
+These apply to `internal/`. Elsewhere, follow Laravel Go's own style first.
 
 - `context.Context` is the first parameter of anything that does I/O.
-- No globals, no `init()` side effects, no service locators. Dependencies are struct fields set in `wire.go`.
+- No globals, no `init()` side effects, no service locators. Dependencies are struct fields set in `services.New`.
 - Export as little as possible.
 - Errors: wrap with the package name, `fmt.Errorf("ledger: reserve: %w", err)`. Callers use `errors.Is`/`errors.As` on sentinels. API errors map to a stable `code` string; never change a published code.
 - Enums: `type X string` + constants, checked when read from outside (database, YAML, request) and backed by a `CHECK` in Postgres. List every value in each `switch`; `default` is only for invalid values. The linter enforces this.
@@ -158,7 +149,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Balance changes are a single conditional `UPDATE ... WHERE balance_micro - reserved_micro - $amt >= floor_micro`. Never load, modify, save.
 - Every money mutation carries an idempotency key with a unique index. Insert with `ON CONFLICT DO NOTHING RETURNING`; never "try and catch the error" (it aborts the transaction).
 - Reserve the catalog's maximum price before forwarding; settle the actual price after; release the rest. A tool with no published price is refused, never served free.
-- Reserve and settle are durable database writes. Never settle from an in-memory queue: a crash would lose the charge. Reservations left behind by a crash are released by a job.
+- Reserve and settle are durable database writes. Never settle from an in-memory queue: a crash would lose the charge. Reservations left behind by a crash are released by a scheduled sweep.
 - Every call row stores the price lines it was charged with, not just a catalog version. Prices change with each deploy, and old invoices must stay explainable.
 - A response that can't be priced is not charged: release the reservation and record an `unpriced` entry.
 - When an org uses its own provider key, the call isn't charged to the balance, but it still counts against budgets.
@@ -167,7 +158,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Catalog rules
 
-- One file per provider, `catalog/<provider>.yaml`, validated strictly by the test and again at startup. `catalog/exa.yaml` is the reference example.
+- One file per provider, `catalog/<provider>.yaml`, validated strictly by the test and again at startup, in `services.New`. `catalog/exa.yaml` is the reference example.
 - `cost` is what the provider charges us, `price` what we charge. Keep both, even while equal. `cost` and `auth` are never public: public API types are separate and don't have those fields. (Go includes untagged fields in JSON, so a missing tag hides nothing.)
 - Pricing is a list of lines that add up. `when` applies a line only for certain enum values; `units` charges per started block of `per` results above `free`, counted at `response`. `MaxCharge` is what to reserve, `ActualCharge` what to settle.
 - List only parameters whose effect on the provider's price is covered by those lines. Unlisted parameters are rejected, because one could raise our cost unnoticed. Say in a YAML comment which ones you left out and why.
@@ -194,31 +185,29 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Database and migrations
 
-These rules are for the core (`db/`). The dashboard's migrations are made with `laravel make:migration`.
-
-- Create: `go tool goose -dir db/migrations -s create <name> sql`. Plain SQL only.
+- Create: `laravel make:migration <name>`. It adds the migration to `migrations.All`. There are no down migrations.
 - Never edit a migration that has been merged. Fix forward with a new one.
 - Expand, then contract: add columns nullable or with a default; drop old columns in a later release.
-- Start migrations that change existing tables with `SET LOCAL lock_timeout = '2s';`. Plain `SET` would leak into later migrations on the same connection.
-- Build indexes on existing tables with `CREATE INDEX CONCURRENTLY`, alone in a migration marked `-- +goose NO TRANSACTION`, without the `SET LOCAL` (it does nothing outside a transaction).
-- The core's pool needs a timeout on waiting for a connection (about 250 ms, then 503) *(planned)*: add it with the relay's first query.
-- Large backfills run as batched River jobs, not inside a migration.
-- After changing SQL: `make gen`, commit the generated code.
+- Start migrations that change existing tables with `db.Exec(ctx, "set local lock_timeout = '2s'")`. Plain `set` would leak into later migrations on the same connection.
+- Build indexes on existing tables with `.Online()`, alone in a migration marked `NoTransaction`, and drop the index first if it exists so it can run twice.
+- The database pool needs a timeout on waiting for a connection (about 250 ms, then 503) *(planned)*: add it with the relay's first query.
+- Large backfills run as batched jobs, not inside a migration.
+- Money tables are written with raw SQL through `db.Exec` and `db.SelectOne`, never `model.Save`, which loads, changes and saves.
 
 ## Tests
 
 - Pure code: table tests and property tests, no database.
-- Code that touches Postgres: a real database through pgtestdb (test Postgres, port 5436; see `cmd/relay/migrate_test.go`). Shared helpers go in `testfx`. Not mocks, and not one shared transaction, which hides concurrency bugs.
+- Code that touches Postgres: a real database (test Postgres, port 5436) through `tests.New(t)`. Not mocks.
+- `tests.New(t)` runs each test inside one transaction, which hides concurrency bugs. Ledger tests need committed rows and several connections: add a helper for that with the first ledger code *(planned)*.
 - Run with `-race`. Concurrency tests are required for changes to the ledger.
 - Every catalog file passes the catalog tests in `internal/catalog`. Add the new tool's real prices to `TestCharges`. Custom adapters also pass `adapters/adaptertest` *(planned)*.
-- Relay tests run against a fake provider server from `testfx`, never real providers.
+- Relay tests run against a fake provider server (`httptest`), never real providers.
 
 ## Laravel Go
 
 - It is in beta and pinned in `go.mod`. Don't guess its API from PHP Laravel: use the skills in `.agents/skills/`, which find the docs for the installed version.
-- Every job, listener and command must be listed in its package's `All`, or it never runs.
+- Every job and command must be listed in its package's `All`, or it never runs.
 - One handler package per resource (`handlers/keys`), with standard actions (`Index`, `Show`, `Store`, `Update`, `Destroy`).
-- `tests.New(t)` runs each test inside one transaction: fine for pages, useless for concurrency. Ledger tests use pgtestdb.
 
 ## Frontend (resources/js/)
 
@@ -236,12 +225,12 @@ These rules are for the core (`db/`). The dashboard's migrations are made with `
 
 - **A provider or tool:** add or edit `catalog/<provider>.yaml` (endpoints, params, prices, injector, `guard`), run the catalog tests. That's normally all. Write an adapter only if the YAML can't express the provider, and explain why in the PR. Relay and ledger should not change.
 - **A dashboard page:** component in `resources/js/pages/`, route in `routes/web.go`, entry in `lib/nav.ts`, and a line in `tests/feature/pages_test.go`. Give it a package in `handlers/` once it has data.
-- **An endpoint for agents:** edit `api/openapi.yaml` → `make gen` → implement the new method in `internal/api` → call a domain.
-- **A job:** args struct + a thin worker in `internal/jobs` that calls one domain method, registered in `wire.go`, inserted with `InsertTx` in the transaction that causes it.
+- **An endpoint for agents:** edit `api/openapi.yaml` → add the route in `routes/api.go` and a handler → call a domain → add a test in `tests/feature/`.
+- **A job:** `laravel make:job <Name>`, with a `Handle` that calls one domain method. It must be safe to lose and safe to run twice.
 
 ## Don't
 
-- In the core, don't use Laravel Go's ORM or any other. Don't add Redis, a message broker, gRPC/tRPC or a new service without a written reason in a PR.
+- Don't use models for money tables. Don't add Redis, a message broker, gRPC/tRPC or a new service without a written reason in a PR.
 - Don't add a dependency nobody imports yet.
 - Don't put secrets, vendor keys or customer content in logs, errors, URLs or test fixtures.
-- Don't edit generated code (`internal/store/sqlc`, `internal/api/gen`).
+- Don't create empty packages for later.
