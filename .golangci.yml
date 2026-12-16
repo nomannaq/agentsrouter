@@ -1,0 +1,113 @@
+version: "2"
+
+linters:
+  enable:
+    - bodyclose       # leaked vendor response bodies
+    - contextcheck
+    - depguard        # domain boundaries, below
+    - errorlint
+    - exhaustive      # every switch over an enum-like type handles all cases
+    - gosec
+    - nilerr
+    - noctx           # no HTTP request without a context
+  settings:
+    exhaustive:
+      check: [switch, mapliteral] # mapliteral covers the state transition tables
+    errcheck:
+      exclude-functions:
+        - (*database/sql.DB).Close
+        - (*github.com/jackc/pgx/v5.Conn).Close
+    depguard:
+      rules:
+        core-without-laravel:
+          files:
+            - "**/internal/**"
+            - "**/cmd/relay/**"
+          deny:
+            - pkg: go.laravel.com
+              desc: the core and the relay never depend on Laravel Go
+        platform-imports-no-domains:
+          files:
+            - "**/internal/config/**"
+            - "**/internal/store/**"
+            - "**/internal/httpx/**"
+            - "**/internal/authn/**"
+            - "**/internal/crypto/**"
+            - "**/internal/obs/**"
+            - "**/internal/money/**"
+          deny:
+            - pkg: app/internal/accounts
+              desc: platform packages must not import domains
+            - pkg: app/internal/catalog
+              desc: platform packages must not import domains
+            - pkg: app/internal/relay
+              desc: platform packages must not import domains
+            - pkg: app/internal/ledger
+              desc: platform packages must not import domains
+            - pkg: app/internal/billing
+              desc: platform packages must not import domains
+            - pkg: app/internal/security
+              desc: platform packages must not import domains
+            - pkg: app/internal/injectors
+              desc: platform packages must not import domains
+            - pkg: app/internal/adapters
+              desc: platform packages must not import domains
+            - pkg: app/internal/jobs
+              desc: platform packages must not import domains
+            - pkg: app/internal/events
+              desc: platform packages must not import domains
+        no-money-in-tool-packages:
+          files:
+            - "**/internal/catalog/**"
+            - "**/internal/injectors/**"
+            - "**/internal/adapters/**"
+            - "**/internal/security/**"
+          deny:
+            - pkg: app/internal/ledger
+              desc: only relay (through its interfaces), jobs and billing move money
+            - pkg: app/internal/billing
+              desc: only relay (through its interfaces), jobs and billing move money
+        relay-uses-ports:
+          files:
+            - "**/internal/relay/**"
+          deny:
+            - pkg: app/internal/security
+              desc: connect through adapters in cmd/relay
+            - pkg: app/internal/ledger
+              desc: connect through adapters in cmd/relay
+        no-relay-in-port-implementations:
+          files:
+            - "**/internal/security/**"
+            - "**/internal/ledger/**"
+          deny:
+            - pkg: app/internal/relay
+              desc: connect through adapters in cmd/relay
+        security-sees-no-credentials:
+          files:
+            - "**/internal/security/**"
+          deny:
+            - pkg: app/internal/injectors
+              desc: security sees content only
+        injectors-see-no-content:
+          files:
+            - "**/internal/injectors/**"
+          deny:
+            - pkg: app/internal/security
+              desc: injectors see credentials only
+        domains-dont-import-http-shell:
+          files:
+            - "**/internal/**"
+            - "!**/internal/api/**"
+          deny:
+            - pkg: app/internal/api
+              desc: domains must not depend on the HTTP layer
+  exclusions:
+    rules:
+      - path: _test\.go
+        text: G101 # test passwords aren't secrets
+    paths:
+      - internal/store/sqlc
+      - internal/api/gen
+
+formatters:
+  enable: [gofmt, goimports]

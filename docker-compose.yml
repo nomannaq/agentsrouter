@@ -1,0 +1,49 @@
+# Named, because another checkout in a folder called agentsrouter would share
+# its containers and data.
+name: agentsrouter-laravel
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: agentsrouter
+      POSTGRES_PASSWORD: agentsrouter
+      POSTGRES_DB: agentsrouter
+    ports: ["127.0.0.1:5435:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentsrouter"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # Throwaway, fast Postgres for tests: in-memory, durability off
+  postgres-test:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: agentsrouter
+      POSTGRES_PASSWORD: agentsrouter
+      POSTGRES_DB: test
+    ports: ["127.0.0.1:5436:5432"]
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=300"]
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentsrouter"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # River's job dashboard: `docker compose --profile tools up riverui`
+  riverui:
+    image: ghcr.io/riverqueue/riverui:latest
+    profiles: ["tools"]
+    environment:
+      DATABASE_URL: postgres://agentsrouter:agentsrouter@postgres:5432/agentsrouter?sslmode=disable&search_path=core
+    ports: ["127.0.0.1:8081:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata:

@@ -1,0 +1,27 @@
+id: firecrawl
+name: Firecrawl
+homepage: https://www.firecrawl.dev
+base_url: https://api.firecrawl.dev/v2
+auth: { type: bearer }
+data_region: unknown
+tools:
+  - id: search
+    name: Web search
+    description: Search the web with Firecrawl.
+    category: search
+    method: POST
+    path: /search
+    timeout: 30s
+    guard: scan
+    # scrapeOptions and sources add charges per page or per source.
+    params:
+      - { name: query, type: string, required: true, max_length: 500, description: Search query }
+      - { name: limit, type: integer, min: 1, max: 100, default: 10, description: Maximum web results }
+    example: { query: "latest EU AI Act guidance", limit: 5 }
+    pricing:
+      source: https://docs.firecrawl.dev/billing
+      verified_at: 2026-12-15
+      # Hobby pay-as-you-go: 2 credits per started block of 10 at $5 per 1000 credits.
+      cost: &firecrawl_search
+        - { name: web_results, amount_micro: 10000, units: { param: limit, response: data.web, free: 0, per: 10 } }
+      price: *firecrawl_search

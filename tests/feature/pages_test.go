@@ -1,0 +1,43 @@
+package feature_test
+
+import (
+	"testing"
+
+	"app/database/factories"
+	"app/tests"
+)
+
+func TestPublicPagesRender(t *testing.T) {
+	client := tests.New(t)
+
+	for path, component := range map[string]string{
+		"/":                "Home",
+		"/login":           "auth/Login",
+		"/register":        "auth/Register",
+		"/forgot-password": "auth/ForgotPassword",
+	} {
+		client.Get(path).AssertOK().AssertInertia(component)
+	}
+}
+
+func TestDashboardPages(t *testing.T) {
+	client := tests.New(t)
+	verified := client.Create(factories.User)
+	unverified := client.Create(factories.User.State(factories.Unverified))
+
+	for path, component := range map[string]string{
+		"/overview":    "Overview",
+		"/catalog":     "Catalog",
+		"/connections": "Connections",
+		"/activity":    "Activity",
+		"/security":    "Security",
+		"/keys":        "Keys",
+		"/budgets":     "Budgets",
+		"/billing":     "Billing",
+		"/settings":    "Settings",
+	} {
+		client.Get(path).AssertRedirect("/login")
+		client.ActingAs(&unverified).Get(path).AssertRedirect("/email/verify")
+		client.ActingAs(&verified).Get(path).AssertOK().AssertInertia(component)
+	}
+}

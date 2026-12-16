@@ -1,0 +1,28 @@
+id: exa
+name: Exa
+homepage: https://exa.ai
+base_url: https://api.exa.ai
+auth: { type: bearer }
+data_region: unknown
+tools:
+  - id: search
+    name: Web search
+    description: Search the web with Exa.
+    category: search
+    method: POST
+    path: /search
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: type, type: string, enum: [auto, lite], default: auto, description: Search mode }
+      - { name: numResults, type: integer, min: 1, max: 25, default: 10, description: Maximum results }
+    example: { query: "latest EU AI Act guidance", numResults: 5 }
+    pricing:
+      source: https://exa.ai/docs/reference/pricing
+      verified_at: 2026-12-15
+      cost: &exa_search
+        - { name: request, amount_micro: 7000, when: { param: type, in: [auto] } }
+        - { name: request_lite, amount_micro: 4000, when: { param: type, in: [lite] } }
+        - { name: extra_result, amount_micro: 1000, units: { param: numResults, response: results, free: 10, per: 1 } }
+      price: *exa_search

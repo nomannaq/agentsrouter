@@ -1,0 +1,282 @@
+package catalog
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+var (
+	idPattern       = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
+	responsePattern = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*(\.[a-zA-Z_][a-zA-Z_0-9]*)*$`)
+)
+
+type problems struct {
+	scope string
+	errs  []error
+}
+
+func (v *problems) add(format string, args ...any) {
+	v.errs = append(v.errs, fmt.Errorf("catalog: %s: %s", v.scope, fmt.Sprintf(format, args...)))
+}
+
+func validate(file string, p Provider, now time.Time) []error {
+	v := problems{scope: file}
+	if !idPattern.MatchString(p.ID) || file != p.ID+".yaml" {
+		v.add("invalid provider id or filename")
+	}
+	if blank(p.Name) || blank(p.Homepage) {
+		v.add("name and homepage required")
+	}
+	if !validBaseURL(p.BaseURL) {
+		v.add("invalid base_url")
+	}
+	switch p.Auth.Type {
+	case AuthBearer:
+		if p.Auth.Name != "" {
+			v.add("bearer forbids auth.name")
+		}
+	case AuthHeader, AuthQuery:
+		if blank(p.Auth.Name) {
+			v.add("auth.name required")
+		}
+	default:
+		v.add("unknown auth.type")
+	}
+	switch p.DataRegion {
+	case RegionEU, RegionUS, RegionGlobal:
+		if !httpsURL(p.DataRegionSource) {
+			v.add("https data_region_source required")
+		}
+	case RegionUnknown:
+	default:
+		v.add("unknown data_region")
+	}
+	if len(p.Tools) == 0 {
+		v.add("no tools")
+	}
+	seen := map[string]bool{}
+	for _, t := range p.Tools {
+		v.scope = file + " tool " + t.ID
+		if !idPattern.MatchString(t.ID) || seen[t.ID] {
+			v.add("invalid or duplicate tool id")
+		}
+		seen[t.ID] = true
+		v.tool(t, now)
+	}
+	return v.errs
+}
+
+func blank(s string) bool { return strings.TrimSpace(s) == "" }
+
+func validBaseURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil &&
+		!strings.ContainsAny(s, "?#") && !strings.HasSuffix(u.Path, "/")
+}
+
+func httpsURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Hostname() != ""
+}
+
+func (v *problems) tool(t Tool, now time.Time) {
+	if blank(t.Name) || blank(t.Description) {
+		v.add("name and description required")
+	}
+	switch t.Category {
+	case CategorySearch, CategoryScraping, CategoryEnrichment, CategoryData:
+	default:
+		v.add("unknown category")
+	}
+	switch t.Method {
+	case MethodGET, MethodPOST:
+	default:
+		v.add("invalid method")
+	}
+	if !strings.HasPrefix(t.Path, "/") || strings.Contains(t.Path, "//") || strings.Contains(t.Path, "..") || strings.ContainsAny(t.Path, "?#\\%{}") {
+		v.add("invalid path")
+	}
+	if t.Timeout <= 0 || t.Timeout > 2*time.Minute {
+		v.add("invalid timeout")
+	}
+	switch t.Guard {
+	case GuardScan, GuardSkip:
+	default:
+		v.add("unknown guard")
+	}
+	params := map[string]Param{}
+	for _, p := range t.Params {
+		if _, ok := params[p.Name]; ok || blank(p.Name) {
+			v.add("empty or duplicate param %q", p.Name)
+		}
+		v.param(p)
+		params[p.Name] = p
+	}
+	raw, err := json.Marshal(t.Example)
+	if err == nil {
+		_, err = t.ParseArgs(raw)
+	}
+	if err != nil {
+		v.add("invalid example: %v", err)
+	}
+	v.pricing(t.Pricing, params, now)
+}
+
+func (v *problems) pricing(pricing Pricing, params map[string]Param, now time.Time) {
+	if !httpsURL(pricing.Source) {
+		v.add("invalid pricing source")
+	}
+	date, err := time.Parse(time.DateOnly, pricing.VerifiedAt)
+	// A reviewer east of UTC may already be on the next calendar day.
+	if err != nil || date.After(now.UTC().AddDate(0, 0, 1)) {
+		v.add("invalid or future verified_at")
+	}
+	v.lines("cost", pricing.Cost, params)
+	v.lines("price", pricing.Price, params)
+}
+
+func (v *problems) param(p Param) {
+	if blank(p.Description) {
+		v.add("%s: description required", p.Name)
+	}
+	if p.Type != ParamString && (p.Enum != nil || p.MaxLength != nil) {
+		v.add("%s: enum and max_length require string", p.Name)
+	}
+	if p.Type != ParamInteger && (p.Min != nil || p.Max != nil) {
+		v.add("%s: min and max require integer", p.Name)
+	}
+	switch p.Type {
+	case ParamString:
+		if p.Enum == nil && p.MaxLength == nil {
+			v.add("%s: enum or max_length required", p.Name)
+		}
+		if p.MaxLength != nil && *p.MaxLength < 1 {
+			v.add("%s: invalid max_length", p.Name)
+		}
+		if p.Enum != nil && !unique(p.Enum) {
+			v.add("%s: empty or duplicate enum", p.Name)
+		}
+		for _, s := range p.Enum {
+			if _, ok := p.check(s); !ok {
+				v.add("%s: enum exceeds max_length", p.Name)
+			}
+		}
+	case ParamInteger:
+		if p.Min == nil || p.Max == nil || *p.Min > *p.Max {
+			v.add("%s: invalid integer bounds", p.Name)
+		}
+	case ParamBoolean:
+	default:
+		v.add("%s: unknown parameter type", p.Name)
+	}
+	if p.Default == nil {
+		return
+	}
+	if p.Required {
+		v.add("%s: required with default", p.Name)
+	}
+	if _, ok := p.check(p.Default); !ok {
+		v.add("%s: invalid default", p.Name)
+	}
+}
+
+func unique(values []string) bool {
+	seen := map[string]bool{}
+	for _, s := range values {
+		if seen[s] {
+			return false
+		}
+		seen[s] = true
+	}
+	return len(values) > 0
+}
+
+func (v *problems) lines(kind string, lines []PriceLine, params map[string]Param) {
+	if len(lines) == 0 {
+		v.add("%s required", kind)
+		return
+	}
+	seen := map[string]bool{}
+	start := len(v.errs)
+	for _, line := range lines {
+		if blank(line.Name) || seen[line.Name] {
+			v.add("%s: empty or duplicate line name %q", kind, line.Name)
+		}
+		seen[line.Name] = true
+		v.line(kind, line, params)
+	}
+	if len(v.errs) != start {
+		return
+	}
+	if !hasCoverage(lines, params) {
+		v.add("%s: zero or overflowing charge", kind)
+	}
+}
+
+func (v *problems) line(kind string, line PriceLine, params map[string]Param) {
+	if line.AmountMicro < 1 || line.AmountMicro > 1_000_000_000 {
+		v.add("%s %s: invalid amount_micro", kind, line.Name)
+	}
+	if w := line.When; w != nil && !validWhen(params[w.Param], w.In) {
+		v.add("%s %s: invalid when", kind, line.Name)
+	}
+	u := line.Units
+	if u == nil {
+		return
+	}
+	p := params[u.Param]
+	if p.Type != ParamInteger || p.Min == nil || p.Max == nil || (!p.Required && p.Default == nil) ||
+		!responsePattern.MatchString(u.Response) || u.Free < 0 || u.Per < 1 {
+		v.add("%s %s: invalid units", kind, line.Name)
+	}
+}
+
+func validWhen(p Param, values []string) bool {
+	if p.Type != ParamString || (!p.Required && p.Default == nil) || !unique(values) {
+		return false
+	}
+	for _, value := range values {
+		if !slices.Contains(p.Enum, value) {
+			return false
+		}
+	}
+	return true
+}
+
+func hasCoverage(lines []PriceLine, params map[string]Param) bool {
+	var enums []Param
+	seen := map[string]bool{}
+	low, high := Args{map[string]any{}}, Args{map[string]any{}}
+	for _, line := range lines {
+		if w := line.When; w != nil && !seen[w.Param] {
+			seen[w.Param] = true
+			enums = append(enums, params[w.Param])
+		}
+		if u := line.Units; u != nil {
+			p := params[u.Param]
+			low.values[p.Name], high.values[p.Name] = *p.Min, *p.Max
+		}
+	}
+	// Charges are monotone in unit counts. The endpoints catch free calls and overflow.
+	return covered(lines, enums, low) && covered(lines, enums, high)
+}
+
+func covered(lines []PriceLine, enums []Param, args Args) bool {
+	if len(enums) == 0 {
+		n, err := MaxCharge(lines, args)
+		return err == nil && n > 0
+	}
+	p := enums[0]
+	for _, value := range p.Enum {
+		args.values[p.Name] = value
+		if !covered(lines, enums[1:], args) {
+			return false
+		}
+	}
+	return true
+}

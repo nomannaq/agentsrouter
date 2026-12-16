@@ -1,0 +1,10 @@
+package: gen
+output: internal/api/gen/api.gen.go
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+  embedded-spec: true
+compatibility:
+  # HealthStatusOk rather than a package-wide Ok
+  always-prefix-enum-values: true

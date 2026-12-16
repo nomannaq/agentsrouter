@@ -1,0 +1,79 @@
+package routes
+
+import (
+	"net/http"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/head"
+	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"app/handlers/passwords"
+	"app/handlers/registrations"
+	"app/handlers/sessions"
+	"app/handlers/verification"
+)
+
+func Web(route *routing.Router, cfg *config.Config) {
+	route.Get("/", page("Home")).Name("home")
+
+	// Guests only
+	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/login", sessions.Create).Name("login").WithHead(head.Head{Title: "Log in"})
+		route.Post("/login", sessions.Store).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("login"))
+
+		route.Get("/register", registrations.Create).Name("register").WithHead(head.Head{Title: "Sign up"})
+		route.Post("/register", registrations.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("register"))
+
+		route.Get("/forgot-password", passwords.Create).Name("password.request").
+			WithHead(head.Head{Title: "Forgot password"})
+		route.Post("/forgot-password", passwords.Store).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("password-link"))
+		route.Get("/reset-password/{token}", passwords.Edit).Name("password.reset").
+			WithHead(head.Head{Title: "Reset password"})
+		route.Post("/reset-password", passwords.Update).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("password-reset"))
+	})
+
+	// Logged in
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Post("/logout", sessions.Destroy).Name("logout")
+
+		route.Get("/email/verify", verification.Show).Name("verification.notice").
+			WithHead(head.Head{Title: "Verify your email"})
+		route.Post("/email/verification-notification", verification.Store).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-resend"))
+		route.Get("/email/verify/{id}/{hash}", verification.Update).Name("verification.verify").
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
+	})
+
+	// The dashboard: logged in, with a verified email
+	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
+		// Placeholders. A page moves to its own package in handlers/ when it has data.
+		route.Get("/overview", page("Overview")).Name("dashboard").WithHead(head.Head{Title: "Overview"})
+		route.Get("/catalog", page("Catalog")).Name("catalog").WithHead(head.Head{Title: "Catalog"})
+		route.Get("/connections", page("Connections")).Name("connections").WithHead(head.Head{Title: "Connections"})
+		route.Get("/activity", page("Activity")).Name("activity").WithHead(head.Head{Title: "Activity"})
+		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
+		route.Get("/keys", page("Keys")).Name("keys").WithHead(head.Head{Title: "API keys"})
+		route.Get("/budgets", page("Budgets")).Name("budgets").WithHead(head.Head{Title: "Budgets"})
+		route.Get("/billing", page("Billing")).Name("billing").WithHead(head.Head{Title: "Billing"})
+		route.Get("/settings", page("Settings")).Name("settings").WithHead(head.Head{Title: "Settings"})
+	})
+
+	route.Fallback(func(*web.Request) *web.Response {
+		return web.Abort(http.StatusNotFound)
+	})
+}
+
+// page renders a component that needs no data.
+func page(component string) web.Handler {
+	return func(*web.Request) *web.Response {
+		return inertia.Render(component, nil)
+	}
+}

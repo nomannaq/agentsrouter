@@ -1,0 +1,28 @@
+id: tavily
+name: Tavily
+homepage: https://tavily.com
+base_url: https://api.tavily.com
+auth: { type: bearer }
+data_region: unknown
+tools:
+  - id: search
+    name: Web search
+    description: Search the web with Tavily.
+    category: search
+    method: POST
+    path: /search
+    timeout: 30s
+    guard: scan
+    # auto_parameters can silently upgrade the depth and double the cost.
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: search_depth, type: string, enum: [basic, fast, ultra-fast, advanced], default: basic, description: Search depth }
+      - { name: max_results, type: integer, min: 1, max: 20, default: 10, description: Maximum results }
+    example: { query: "latest EU AI Act guidance", max_results: 5 }
+    pricing:
+      source: https://docs.tavily.com/documentation/api-credits
+      verified_at: 2026-12-15
+      cost: &tavily_search
+        - { name: request, amount_micro: 8000, when: { param: search_depth, in: [basic, fast, ultra-fast] } }
+        - { name: advanced, amount_micro: 16000, when: { param: search_depth, in: [advanced] } }
+      price: *tavily_search
