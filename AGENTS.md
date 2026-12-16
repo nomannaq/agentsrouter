@@ -9,9 +9,9 @@ agentsrouter.io is one API for agent tools: a catalog of hundreds of third-party
 What v1 does:
 - **Catalog:** tools, endpoints, prices and auth described as data (`catalog/*.yaml`), not code.
 - **Relay:** resolves the tool, picks a credential (customer's own key first, then ours), injects it server-side, forwards the call, meters it.
-- **Ledger:** prepaid balance in micro-USD, reserve before the call, settle after.
+- **Billing:** prepaid balance in micro-USD, reserve before the call, settle after. Top-ups and budgets (spending limits).
 - **Security:** prompt-injection screening of tool results (monitor, annotate, redact or block per org).
-- Budgets, per-call audit log, EU-only hosting.
+- Per-call audit log, EU-only hosting.
 
 Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor failover. Don't build for them until they're scheduled.
 
@@ -44,7 +44,7 @@ There is no CI yet, so these checks only run when you run them.
 
 ## Layout
 
-The module is called `app`, so imports look like `app/internal/ledger`. Packages marked *(planned)* don't exist yet: create each one with its first real code, not before.
+The module is called `app`, so imports look like `app/internal/billing`. Packages marked *(planned)* don't exist yet: create each one with its first real code, not before.
 
 ```
 main.go             the program
@@ -63,10 +63,9 @@ tests/              feature tests
 internal/
   catalog/          loads and validates catalog YAML; tool lookup, search, prices
   money/            micro-USD type
-  accounts/         (planned) orgs, members, roles, API keys, stored provider keys, budgets
+  accounts/         (planned) orgs, members, roles, API keys, stored provider keys
   relay/            (planned) the hot path: resolve tool → credential → inject → forward → screen → settle
-  ledger/           (planned) reserve / settle / release / top-up, micro-USD
-  billing/          (planned) Stripe webhooks → ledger
+  billing/          (planned) balance, ledger (reserve / settle / release), budgets, Stripe top-ups
   security/         (planned) prompt-injection screening of tool results
   injectors/        (planned) credential shapes (header, query param, bearer, OAuth refresh), chosen per catalog entry
 ```
@@ -78,17 +77,18 @@ Add `internal/adapters/` (providers the generic relay can't handle) only when ne
 `.golangci.yml` (depguard) enforces the import rules. Reviewers enforce the rest. When you add a package, add it to the rules in the same PR.
 
 - If a bug could lose money, leak a key or let an attack through, it goes in `internal/`. Handlers check the person's role, call one domain method and show the result. They never query or write a domain's tables.
-- Domains that do I/O (`accounts`, `relay`, `ledger`, `billing`, `security`) may use Laravel Go's `db` package. `catalog`, `money` and `injectors` never import `go.laravel.com` (linted): they decide, they don't store.
+- Domains that do I/O (`accounts`, `relay`, `billing`, `security`) may use Laravel Go's `db` package. `catalog`, `money` and `injectors` never import `go.laravel.com` (linted): they decide, they don't store.
 - Everything shares one database user, so Postgres no longer stops a handler from changing a balance. Only review and the rule above do.
 - Organisations, members and roles all belong to `accounts`, in the same database as `users`, with foreign keys.
 - Laravel pushes a job after the transaction commits, so a crash in between loses it. Never rely on a job alone for money or state: write the state in the transaction, and let a scheduled sweep find unfinished work. Make every job safe to run twice.
 - Domains never import `handlers`, `routes` or `services`. `money` imports no domain.
-- Only `relay` (through its interfaces), `jobs` and `billing` move money. `catalog`, `injectors`, `adapters` and `security` never touch `ledger` or `billing`.
+- Only `relay` (through its interfaces), `jobs` and `billing` move money. `catalog`, `injectors`, `adapters` and `security` never touch `billing`.
+- Balance, ledger, budgets and top-ups are one domain, `billing`, because `Reserve` must check the balance and the budgets in one transaction. Budgets refer to orgs and API keys by ID; those stay in `accounts`. The dashboard shows it all on one page, `/billing`.
 - Providers are data first. A provider gets code in `adapters/<provider>/` only when its catalog entry can't express it; its quirks stay there.
 - `security` sees content, never credentials. `injectors` see credentials, never content.
-- `relay` imports neither `security` nor `ledger`. It declares the small interfaces it needs (`Screener`, `Reserver`, `Settler`) **and the types in their signatures** in `relay/ports.go`. `security` and `ledger` don't import `relay` either: small adapters in `services` convert between the types and connect them.
+- `relay` imports neither `security` nor `billing`. It declares the small interfaces it needs (`Screener`, `Reserver`, `Settler`) **and the types in their signatures** in `relay/ports.go`. `security` and `billing` don't import `relay` either: small adapters in `services` convert between the types and connect them.
 - `relay` exposes its own request/response types (`Forward(ctx, ForwardRequest)`), not `http.Request`. The HTTP handler for it lives in `handlers/`.
-- Each domain owns its tables. No domain reads another's tables: `security` keeps guard settings in `org_guard_settings`, not on `orgs`.
+- Each domain owns its tables. No domain reads another's tables: `security` keeps guard settings in `org_guard_settings`, and `billing` keeps balances in its own table, not on `orgs`.
 - Jobs are thin: a job calls one domain method. Logic lives in the domain, not in `jobs/`.
 - Modules talk through Go interfaces and direct calls. No RPC inside the binary.
 - Define an interface where it is **used**, not where it is implemented.
@@ -113,7 +113,7 @@ These apply to `internal/`. Elsewhere, follow Laravel Go's own style first.
 - `context.Context` is the first parameter of anything that does I/O.
 - No globals, no `init()` side effects, no service locators. Dependencies are struct fields set in `services.New`.
 - Export as little as possible.
-- Errors: wrap with the package name, `fmt.Errorf("ledger: reserve: %w", err)`. Callers use `errors.Is`/`errors.As` on sentinels. API errors map to a stable `code` string; never change a published code.
+- Errors: wrap with the package name, `fmt.Errorf("billing: reserve: %w", err)`. Callers use `errors.Is`/`errors.As` on sentinels. API errors map to a stable `code` string; never change a published code.
 - Enums: `type X string` + constants, checked when read from outside (database, YAML, request) and backed by a `CHECK` in Postgres. List every value in each `switch`; `default` is only for invalid values. The linter enforces this.
 - Guard clauses and early returns. No `else` after a `return`, no deep nesting; split the function instead.
 - Logging: `log/slog` with `org_id`, `key_id`, `request_id` where known. Never log secrets, vendor keys or scanned content.
@@ -128,7 +128,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - A change is one statement: `UPDATE ... SET state = $to WHERE id = $id AND state = ANY($from)`, with `$from` taken from the table, in the same transaction as its side effects. Never load, check, then save.
 - Zero rows updated: read the row again. Already in the target state is success (a retry); anything else is an illegal-transition error.
 - Postgres backs it up: a `CHECK` on the allowed values, and `CHECK`s for fields that depend on the state, such as `settled` requiring `settled_at`.
-- Only the owning domain changes its state. Others call a method (`ledger.Settle`), never write the column.
+- Only the owning domain changes its state. Others call a method (`billing.Settle`), never write the column.
 - No implicit states: never work out a lifecycle from a mix of booleans and nullable dates. A single one-way date, such as `api_keys.revoked_at`, is fine.
 - Tests: every pair of states, allowed and refused; the Go constants match the Postgres `CHECK`; two concurrent transitions, where exactly one wins.
 
@@ -198,8 +198,8 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 - Pure code: table tests and property tests, no database.
 - Code that touches Postgres: a real database (test Postgres, port 5436) through `tests.New(t)`. Not mocks.
-- `tests.New(t)` runs each test inside one transaction, which hides concurrency bugs. Ledger tests need committed rows and several connections: add a helper for that with the first ledger code *(planned)*.
-- Run with `-race`. Concurrency tests are required for changes to the ledger.
+- `tests.New(t)` runs each test inside one transaction, which hides concurrency bugs. Billing tests need committed rows and several connections: add a helper for that with the first billing code *(planned)*.
+- Run with `-race`. Concurrency tests are required for changes to the ledger or budgets.
 - Every catalog file passes the catalog tests in `internal/catalog`. Add the new tool's real prices to `TestCharges`. Custom adapters also pass `adapters/adaptertest` *(planned)*.
 - Relay tests run against a fake provider server (`httptest`), never real providers.
 
@@ -223,7 +223,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Adding things
 
-- **A provider or tool:** add or edit `catalog/<provider>.yaml` (endpoints, params, prices, injector, `guard`), run the catalog tests. That's normally all. Write an adapter only if the YAML can't express the provider, and explain why in the PR. Relay and ledger should not change.
+- **A provider or tool:** add or edit `catalog/<provider>.yaml` (endpoints, params, prices, injector, `guard`), run the catalog tests. That's normally all. Write an adapter only if the YAML can't express the provider, and explain why in the PR. Relay and billing should not change.
 - **A dashboard page:** component in `resources/js/pages/`, route in `routes/web.go`, entry in `lib/nav.ts`, and a line in `tests/feature/pages_test.go`. Give it a package in `handlers/` once it has data.
 - **An endpoint for agents:** edit `api/openapi.yaml` → add the route in `routes/api.go` and a handler → call a domain → add a test in `tests/feature/`.
 - **A job:** `laravel make:job <Name>`, with a `Handle` that calls one domain method. It must be safe to lose and safe to run twice.

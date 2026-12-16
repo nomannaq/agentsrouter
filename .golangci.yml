@@ -39,8 +39,6 @@ linters:
             - "**/internal/adapters/**"
             - "**/internal/security/**"
           deny:
-            - pkg: app/internal/ledger
-              desc: only relay (through its interfaces), jobs and billing move money
             - pkg: app/internal/billing
               desc: only relay (through its interfaces), jobs and billing move money
         relay-uses-ports:
@@ -49,12 +47,12 @@ linters:
           deny:
             - pkg: app/internal/security
               desc: connect through adapters in services
-            - pkg: app/internal/ledger
+            - pkg: app/internal/billing
               desc: connect through adapters in services
         no-relay-in-port-implementations:
           files:
             - "**/internal/security/**"
-            - "**/internal/ledger/**"
+            - "**/internal/billing/**"
           deny:
             - pkg: app/internal/relay
               desc: connect through adapters in services

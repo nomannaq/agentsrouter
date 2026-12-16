@@ -35,7 +35,6 @@ func TestDashboardPages(t *testing.T) {
 		"/activity":    "Activity",
 		"/security":    "Security",
 		"/keys":        "Keys",
-		"/budgets":     "Budgets",
 		"/billing":     "Billing",
 		"/settings":    "Settings",
 	} {

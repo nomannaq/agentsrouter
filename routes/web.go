@@ -61,7 +61,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/activity", page("Activity")).Name("activity").WithHead(head.Head{Title: "Activity"})
 		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
 		route.Get("/keys", page("Keys")).Name("keys").WithHead(head.Head{Title: "API keys"})
-		route.Get("/budgets", page("Budgets")).Name("budgets").WithHead(head.Head{Title: "Budgets"})
 		route.Get("/billing", page("Billing")).Name("billing").WithHead(head.Head{Title: "Billing"})
 		route.Get("/settings", page("Settings")).Name("settings").WithHead(head.Head{Title: "Settings"})
 	})
