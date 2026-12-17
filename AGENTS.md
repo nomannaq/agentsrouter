@@ -55,6 +55,7 @@ models/ jobs/ commands/
 services/           builds the domains and connects them
 database/           migrations, factories, seeders
 api/                openapi.yaml: the public contract for agents, kept in step with routes/api.go by hand
+docs/               architecture.md and its diagram
 resources/css/      Tailwind and theme
 resources/js/       pages/, layouts/, components/ (ui/ is shadcn), hooks/, lib/
 resources/views/    the root HTML page
