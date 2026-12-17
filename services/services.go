@@ -6,7 +6,6 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
-	catalogdata "app/catalog"
 	"app/internal/catalog"
 )
 
@@ -15,7 +14,7 @@ type Services struct {
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	tools, err := catalog.Load(catalogdata.Files)
+	tools, err := catalog.Load()
 	if err != nil {
 		// The files are embedded, so this is a broken build, not bad config.
 		panic(err)

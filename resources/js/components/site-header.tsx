@@ -9,7 +9,7 @@ export function SiteHeader() {
     const title = nav.flatMap((group) => group.items).find((item) => isActive(url, item.url))?.title;
 
     return (
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 transition-[height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 data-vertical:h-4 data-vertical:self-auto" />
             <h1 className="text-sm">{title}</h1>

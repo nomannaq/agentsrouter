@@ -1,7 +1,9 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 
 import { FormField } from '@/components/form-field';
+import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function ForgotPassword() {
     return (
@@ -19,17 +21,19 @@ export default function ForgotPassword() {
                             type="email"
                             autoComplete="username"
                             required
+                            autoFocus
                             error={errors.email}
                         />
                         <Button type="submit" disabled={processing}>
+                            {processing && <Spinner data-icon="inline-start" />}
                             Send reset link
                         </Button>
                     </>
                 )}
             </Form>
-            <Link href="/login" className="text-sm underline underline-offset-4">
+            <TextLink href="/login" className="text-sm">
                 Back to log in
-            </Link>
+            </TextLink>
         </>
     );
 }

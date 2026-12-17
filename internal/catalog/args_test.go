@@ -8,7 +8,7 @@ import (
 )
 
 func TestParseArgs(t *testing.T) {
-	c, err := Load(fixture(valid))
+	c, err := load(fixture(valid))
 	if err != nil {
 		t.Fatal(err)
 	}

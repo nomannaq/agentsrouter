@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 
+import { PasswordInput } from '@/components/password-input';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -7,11 +8,12 @@ type FormFieldProps = ComponentProps<typeof Input> & { label: string; name: stri
 
 export function FormField({ label, name, error, ...props }: FormFieldProps) {
     const errorId = `${name}-error`;
+    const Field = props.type === 'password' ? PasswordInput : Input;
 
     return (
         <div className="grid gap-2">
             <Label htmlFor={name}>{label}</Label>
-            <Input
+            <Field
                 id={name}
                 name={name}
                 aria-invalid={Boolean(error)}

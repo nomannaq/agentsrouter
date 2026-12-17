@@ -1,7 +1,9 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 
 import { FormField } from '@/components/form-field';
+import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function Register() {
     return (
@@ -15,7 +17,14 @@ export default function Register() {
             >
                 {({ errors, processing }) => (
                     <>
-                        <FormField label="Name" name="name" autoComplete="name" required error={errors.name} />
+                        <FormField
+                            label="Name"
+                            name="name"
+                            autoComplete="name"
+                            required
+                            autoFocus
+                            error={errors.name}
+                        />
                         <FormField
                             label="Email"
                             name="email"
@@ -41,16 +50,14 @@ export default function Register() {
                             error={errors.password_confirmation}
                         />
                         <Button type="submit" disabled={processing}>
+                            {processing && <Spinner data-icon="inline-start" />}
                             Sign up
                         </Button>
                     </>
                 )}
             </Form>
             <p className="text-sm text-muted-foreground">
-                Already have an account?{' '}
-                <Link href="/login" className="text-foreground underline underline-offset-4">
-                    Log in
-                </Link>
+                Already have an account? <TextLink href="/login">Log in</TextLink>
             </p>
         </>
     );

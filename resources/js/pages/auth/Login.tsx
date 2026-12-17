@@ -1,7 +1,11 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 
 import { FormField } from '@/components/form-field';
+import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function Login() {
     return (
@@ -16,6 +20,7 @@ export default function Login() {
                             type="email"
                             autoComplete="username"
                             required
+                            autoFocus
                             error={errors.email}
                         />
                         <FormField
@@ -27,25 +32,21 @@ export default function Login() {
                             error={errors.password}
                         />
                         <div className="flex items-center justify-between text-sm">
-                            <label className="flex items-center gap-2">
-                                <input type="checkbox" name="remember" value="true" className="accent-primary" />
+                            <Label>
+                                <Checkbox name="remember" value="true" />
                                 Remember me
-                            </label>
-                            <Link href="/forgot-password" className="underline underline-offset-4">
-                                Forgot password?
-                            </Link>
+                            </Label>
+                            <TextLink href="/forgot-password">Forgot password?</TextLink>
                         </div>
                         <Button type="submit" disabled={processing}>
+                            {processing && <Spinner data-icon="inline-start" />}
                             Log in
                         </Button>
                     </>
                 )}
             </Form>
             <p className="text-sm text-muted-foreground">
-                No account yet?{' '}
-                <Link href="/register" className="text-foreground underline underline-offset-4">
-                    Sign up
-                </Link>
+                No account yet? <TextLink href="/register">Sign up</TextLink>
             </p>
         </>
     );

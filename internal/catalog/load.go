@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"bytes"
+	"embed"
 	"errors"
 	"fmt"
 	"io"
@@ -17,9 +18,21 @@ type Catalog struct {
 	providers map[string]Provider
 }
 
-// Load validates all root *.yaml files and returns a read-only catalog.
+//go:embed providers/*.yaml
+var files embed.FS
+
+// Load returns the read-only catalog of the providers built into the program.
+func Load() (*Catalog, error) {
+	providers, err := fs.Sub(files, "providers")
+	if err != nil {
+		return nil, fmt.Errorf("catalog: open providers: %w", err)
+	}
+	return load(providers)
+}
+
+// load validates all root *.yaml files.
 // An empty catalog or any invalid provider fails the entire load.
-func Load(fsys fs.FS) (*Catalog, error) {
+func load(fsys fs.FS) (*Catalog, error) {
 	names, err := fs.Glob(fsys, "*.yaml")
 	if err != nil {
 		return nil, fmt.Errorf("catalog: list files: %w", err)

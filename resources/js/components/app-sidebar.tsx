@@ -34,7 +34,7 @@ export function AppSidebar() {
                                     <SidebarMenuButton
                                         tooltip={item.title}
                                         isActive={isActive(url, item.url)}
-                                        render={<Link href={item.url} />}
+                                        render={<Link href={item.url} prefetch />}
                                     >
                                         <item.icon />
                                         <span>{item.title}</span>

@@ -11,6 +11,12 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import type { User } from '@/types/inertia';
 
+// Prefetched pages must not outlive the login session.
+function logOut() {
+    router.flushAll();
+    router.post('/logout');
+}
+
 export function NavUser({ user }: { user: User }) {
     const { isMobile } = useSidebar();
 
@@ -29,7 +35,7 @@ export function NavUser({ user }: { user: User }) {
                         <ChevronsUpDownIcon className="ml-auto size-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent side={isMobile ? 'bottom' : 'right'} align="end" sideOffset={4}>
-                        <DropdownMenuItem onClick={() => router.post('/logout')}>
+                        <DropdownMenuItem onClick={logOut}>
                             <LogOutIcon />
                             Log out
                         </DropdownMenuItem>

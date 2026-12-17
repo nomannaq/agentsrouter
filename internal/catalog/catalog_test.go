@@ -6,14 +6,11 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-
-	catalogdata "app/catalog"
-	"app/internal/money"
 )
 
 func embedded(t *testing.T) *Catalog {
 	t.Helper()
-	c, err := Load(catalogdata.Files)
+	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +69,7 @@ func TestCharges(t *testing.T) {
 	for _, tc := range []struct {
 		provider, extra string
 		results         int
-		max, actual     money.Micro
+		max, actual     Micro
 	}{
 		{"exa", "", 10, 7000, 7000},
 		{"exa", `,"numResults":25`, 12, 22000, 9000},

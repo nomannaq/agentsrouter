@@ -41,7 +41,7 @@ func fixture(data string) fstest.MapFS {
 }
 
 func TestValidation(t *testing.T) {
-	if _, err := Load(fixture(valid)); err != nil {
+	if _, err := load(fixture(valid)); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ from, to string }{
@@ -117,32 +117,32 @@ func TestValidation(t *testing.T) {
 			if data == valid {
 				t.Fatal("mutation missed")
 			}
-			if _, err := Load(fixture(data)); err == nil || !strings.Contains(err.Error(), "demo.yaml") {
+			if _, err := load(fixture(data)); err == nil || !strings.Contains(err.Error(), "demo.yaml") {
 				t.Fatalf("expected file error, got %v", err)
 			}
 		})
 	}
 	for _, base := range []string{"http://example.org", "https:///v1", "https://user@example.org", "https://example.org/", "https://example.org?q", "https://example.org#x"} {
-		if _, err := Load(fixture(strings.Replace(valid, "https://example.org/v1", base, 1))); err == nil {
+		if _, err := load(fixture(strings.Replace(valid, "https://example.org/v1", base, 1))); err == nil {
 			t.Errorf("accepted base %s", base)
 		}
 	}
 	for _, path := range []string{"find", "//find", "/a//b", "/..", "/a?", "/a#", "/a\\b", "/%20", "/{id}"} {
-		if _, err := Load(fixture(strings.Replace(valid, "/find", "'"+path+"'", 1))); err == nil {
+		if _, err := load(fixture(strings.Replace(valid, "/find", "'"+path+"'", 1))); err == nil {
 			t.Errorf("accepted path %s", path)
 		}
 	}
 }
 
 func TestLoadErrors(t *testing.T) {
-	if _, err := Load(fstest.MapFS{}); err == nil {
+	if _, err := load(fstest.MapFS{}); err == nil {
 		t.Fatal("accepted empty catalog")
 	}
 	_, tools, _ := strings.Cut(valid, "tools:\n")
 	files := fixture(valid + tools)
 	files["other.yaml"] = &fstest.MapFile{Data: []byte(strings.Replace(valid, "price: *lines", "price: *lines\n      cost_extra: []", 1))}
 	files["duplicate.yaml"] = &fstest.MapFile{Data: []byte(valid)}
-	_, err := Load(files)
+	_, err := load(files)
 	for _, want := range []string{"demo.yaml tool find", "duplicate tool", "other.yaml", "duplicate provider"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("missing %s in %v", want, err)
@@ -163,7 +163,7 @@ func TestPricingCoverage(t *testing.T) {
 		{gap, flat, "cost: zero"},
 		{flat, gap, "price: zero"},
 	} {
-		_, err := Load(fixture(prefix + "      cost:" + tc.cost + "      price:" + tc.price))
+		_, err := load(fixture(prefix + "      cost:" + tc.cost + "      price:" + tc.price))
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("want %s, got %v", tc.want, err)
 		}

@@ -2,6 +2,7 @@ import { Form } from '@inertiajs/react';
 
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function ResetPassword({ token, email }: { token: string; email: string }) {
     return (
@@ -31,6 +32,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                             type="password"
                             autoComplete="new-password"
                             required
+                            autoFocus
                             error={errors.password}
                         />
                         <FormField
@@ -42,6 +44,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                             error={errors.password_confirmation}
                         />
                         <Button type="submit" disabled={processing}>
+                            {processing && <Spinner data-icon="inline-start" />}
                             Reset password
                         </Button>
                     </>

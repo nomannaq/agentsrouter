@@ -1,11 +1,10 @@
 // Package catalog loads provider definitions and validates and prices tool calls.
 package catalog
 
-import (
-	"time"
+import "time"
 
-	"app/internal/money"
-)
+// Micro is an amount in millionths of a US dollar (1 USD = 1_000_000 micro-USD).
+type Micro int64
 
 type AuthType string
 
@@ -107,7 +106,7 @@ type Pricing struct {
 
 type PriceLine struct {
 	Name        string
-	AmountMicro money.Micro `yaml:"amount_micro"`
+	AmountMicro Micro `yaml:"amount_micro"`
 	When        *When
 	Units       *Units
 }

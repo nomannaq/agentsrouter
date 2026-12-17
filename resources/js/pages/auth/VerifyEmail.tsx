@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function VerifyEmail({ email }: { email: string }) {
     return (
@@ -15,6 +16,7 @@ export default function VerifyEmail({ email }: { email: string }) {
                 <Form action="/email/verification-notification" method="post">
                     {({ processing }) => (
                         <Button type="submit" disabled={processing}>
+                            {processing && <Spinner data-icon="inline-start" />}
                             Send a new link
                         </Button>
                     )}

@@ -7,7 +7,7 @@ Instructions for anyone, human or agent, writing code in this repo. Keep this fi
 agentsrouter.io is one API for agent tools: a catalog of hundreds of third-party tools (search, scraping, enrichment, data APIs and more) that agents or humans call with one key and one prepaid balance, paying per call. It is a Treg-style relay with one addition at its core: **every tool result can be screened for prompt injection before it reaches the agent.**
 
 What v1 does:
-- **Catalog:** tools, endpoints, prices and auth described as data (`catalog/*.yaml`), not code.
+- **Catalog:** tools, endpoints, prices and auth described as data (`internal/catalog/providers/*.yaml`), not code.
 - **Relay:** resolves the tool, picks a credential (customer's own key first, then ours), injects it server-side, forwards the call, meters it.
 - **Billing:** prepaid balance in micro-USD, reserve before the call, settle after. Top-ups and budgets (spending limits).
 - **Security:** prompt-injection screening of tool results (monitor, annotate, redact or block per org).
@@ -55,14 +55,14 @@ models/ jobs/ commands/
 services/           builds the domains and connects them
 database/           migrations, factories, seeders
 api/                openapi.yaml: the public contract for agents, kept in step with routes/api.go by hand
-catalog/            one YAML file per provider. Data, reviewed in PRs.
 resources/css/      Tailwind and theme
 resources/js/       pages/, layouts/, components/ (ui/ is shadcn), hooks/, lib/
 resources/views/    the root HTML page
 tests/              feature tests
 internal/
   catalog/          loads and validates catalog YAML; tool lookup, search, prices
-  money/            micro-USD type
+    providers/      one YAML file per provider. Data, reviewed in PRs.
+  money/            (planned) shared micro-USD type, once a second domain needs it
   accounts/         (planned) orgs, members, roles, API keys, stored provider keys
   relay/            (planned) the hot path: resolve tool → credential → inject → forward → screen → settle
   billing/          (planned) balance, ledger (reserve / settle / release), budgets, Stripe top-ups
@@ -124,7 +124,9 @@ These apply to `internal/`. Elsewhere, follow Laravel Go's own style first.
 
 Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has an explicit state machine in its own domain, in `internal/<domain>/state.go`. No shared state machine library.
 
-- `state.go` holds the state type, its constants, `Parse<X>State`, and one transition table: `map[State][]State`, from each state to the states it may move to. Every state is a key; a final state has an empty list. The linter fails if one is missing.
+- Only a domain with a lifecycle has a `state.go`: something that moves through stages, where some moves are forbidden. All of a domain's state machines go in that one file, each with its own type and table.
+- `state.go` says what is allowed; the other files do it. The SQL that changes a state sits with its action (`Settle` in `ledger.go`). Ordinary enums, such as a budget's period, aren't states: keep them with the code that uses them.
+- For each state machine, `state.go` holds the state type, its constants, `Parse<X>State`, and one transition table: `map[State][]State`, from each state to the states it may move to. Every state is a key; a final state has an empty list. The linter fails if one is missing.
 - A change is one statement: `UPDATE ... SET state = $to WHERE id = $id AND state = ANY($from)`, with `$from` taken from the table, in the same transaction as its side effects. Never load, check, then save.
 - Zero rows updated: read the row again. Already in the target state is success (a retry); anything else is an illegal-transition error.
 - Postgres backs it up: a `CHECK` on the allowed values, and `CHECK`s for fields that depend on the state, such as `settled` requiring `settled_at`.
@@ -144,7 +146,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Money and state rules (do not break)
 
-- Money is `money.Micro`, an `int64` of micro-USD. Never `float64`. Round once, at settle time, in one function.
+- Money is `catalog.Micro`, an `int64` of micro-USD. It moves to `internal/money` when `billing` or `relay` needs it. Never `float64`. Round once, at settle time, in one function.
 - `ledger_entries` is append-only. Corrections are new entries.
 - Balance changes are a single conditional `UPDATE ... WHERE balance_micro - reserved_micro - $amt >= floor_micro`. Never load, modify, save.
 - Every money mutation carries an idempotency key with a unique index. Insert with `ON CONFLICT DO NOTHING RETURNING`; never "try and catch the error" (it aborts the transaction).
@@ -158,7 +160,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Catalog rules
 
-- One file per provider, `catalog/<provider>.yaml`, validated strictly by the test and again at startup, in `services.New`. `catalog/exa.yaml` is the reference example.
+- One file per provider, `internal/catalog/providers/<provider>.yaml`, validated strictly by the test and again at startup, in `services.New`. `exa.yaml` is the reference example.
 - `cost` is what the provider charges us, `price` what we charge. Keep both, even while equal. `cost` and `auth` are never public: public API types are separate and don't have those fields. (Go includes untagged fields in JSON, so a missing tag hides nothing.)
 - Pricing is a list of lines that add up. `when` applies a line only for certain enum values; `units` charges per started block of `per` results above `free`, counted at `response`. `MaxCharge` is what to reserve, `ActualCharge` what to settle.
 - List only parameters whose effect on the provider's price is covered by those lines. Unlisted parameters are rejected, because one could raise our cost unnoticed. Say in a YAML comment which ones you left out and why.
@@ -192,7 +194,16 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Build indexes on existing tables with `.Online()`, alone in a migration marked `NoTransaction`, and drop the index first if it exists so it can run twice.
 - The database pool needs a timeout on waiting for a connection (about 250 ms, then 503) *(planned)*: add it with the relay's first query.
 - Large backfills run as batched jobs, not inside a migration.
-- Money tables are written with raw SQL through `db.Exec` and `db.SelectOne`, never `model.Save`, which loads, changes and saves.
+
+## Database access
+
+- Use models for ordinary records (users, orgs, members, API keys, connections, settings), and the query builder for lists, filters and reports. Raw SQL is fine for a report the builder makes hard to read.
+- A state change outside money is one conditional update, `WhereIn("state", allowedFrom).Update(...)`, never load, change, save. Zero rows changed means not allowed or already done.
+- Money tables (balances, reservations, ledger entries, budgets, top-ups, payment events) have **no model structs**, so nobody can call `model.Save` on one. Only `billing` writes them, with raw SQL. Every balance, budget or state change is a guarded statement, and everything one operation changes is in one transaction.
+- Only `billing` reads them too. It may use the query builder for that, and gives pages and the API methods to call.
+- An architecture test fails if a model is declared for a money table, or if code outside `billing` names one *(planned)*: add it with the first money table.
+- Always use `?` placeholders. Never build SQL by joining strings with user input.
+- Column names are strings, so a typo only shows when the query runs. Every money and state query has a test against a real database, and every money write has a concurrency test: many calls at once on a small balance, then check that the totals are exact.
 
 ## Tests
 
@@ -207,7 +218,9 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 - It is in beta and pinned in `go.mod`. Don't guess its API from PHP Laravel: use the skills in `.agents/skills/`, which find the docs for the installed version.
 - Every job and command must be listed in its package's `All`, or it never runs.
-- One handler package per resource (`handlers/keys`), with standard actions (`Index`, `Show`, `Store`, `Update`, `Destroy`).
+- One handler package per resource, with standard actions (`Index`, `Show`, `Store`, `Update`, `Destroy`). Dashboard pages go in `handlers/<resource>`, JSON for programs in `handlers/api/<resource>` *(planned)*, the MCP server in `handlers/api/mcp` *(planned)*. No `v1/` folder: `/v1` comes from `APIPrefix` in `bootstrap/app.go`.
+- There is no `middleware/` folder. Check first whether Laravel already has the middleware you need. Our own goes in the handler package of its feature, such as `api.Key` in `handlers/api/key.go` and `orgs.Member` in `handlers/orgs/member.go` *(both planned)*, never in `internal/`: domains don't know about web requests. Keep it as thin as a handler: read the request, ask a domain, continue or refuse.
+- Add middleware to a group in `routes/*.go`, or in `bootstrap/app.go` when every web or API route needs it.
 
 ## Frontend (resources/js/)
 
@@ -223,14 +236,14 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Adding things
 
-- **A provider or tool:** add or edit `catalog/<provider>.yaml` (endpoints, params, prices, injector, `guard`), run the catalog tests. That's normally all. Write an adapter only if the YAML can't express the provider, and explain why in the PR. Relay and billing should not change.
+- **A provider or tool:** add or edit `internal/catalog/providers/<provider>.yaml` (endpoints, params, prices, injector, `guard`), run the catalog tests. That's normally all. Write an adapter only if the YAML can't express the provider, and explain why in the PR. Relay and billing should not change.
 - **A dashboard page:** component in `resources/js/pages/`, route in `routes/web.go`, entry in `lib/nav.ts`, and a line in `tests/feature/pages_test.go`. Give it a package in `handlers/` once it has data.
-- **An endpoint for agents:** edit `api/openapi.yaml` → add the route in `routes/api.go` and a handler → call a domain → add a test in `tests/feature/`.
+- **An endpoint for agents:** edit `api/openapi.yaml` → add the route in `routes/api.go` and a handler in `handlers/api/<resource>` → call a domain → add a test in `tests/feature/`.
 - **A job:** `laravel make:job <Name>`, with a `Handle` that calls one domain method. It must be safe to lose and safe to run twice.
 
 ## Don't
 
-- Don't use models for money tables. Don't add Redis, a message broker, gRPC/tRPC or a new service without a written reason in a PR.
+- Don't declare models for money tables. Don't add Redis, a message broker, gRPC/tRPC or a new service without a written reason in a PR.
 - Don't add a dependency nobody imports yet.
 - Don't put secrets, vendor keys or customer content in logs, errors, URLs or test fixtures.
 - Don't create empty packages for later.
