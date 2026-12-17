@@ -34,5 +34,19 @@ services:
       timeout: 3s
       retries: 20
 
+  # Queued jobs. Append-only file on, so a restart doesn't drop them.
+  redis:
+    image: redis:8
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
 volumes:
   pgdata:
+  redisdata:

@@ -31,7 +31,7 @@ Architecture: a **modular monolith** on Laravel Go: one Go module, one program, 
 
 | Command | Does |
 |---|---|
-| `make up` / `make down` | Start / stop Postgres (dev on 5435, test on 5436) |
+| `make up` / `make down` | Start / stop Postgres (dev on 5435, test on 5436) and Redis (6379, for the queue) |
 | `make migrate` | Apply the migrations (`laravel migrate`) |
 | `laravel dev` | Dashboard and API (`/v1`) on :8000, with the queue worker and Vite |
 | `make test` | `go test -race -count=1 ./...` (needs `make up`) |
@@ -243,7 +243,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Don't
 
-- Don't declare models for money tables. Don't add Redis, a message broker, gRPC/tRPC or a new service without a written reason in a PR.
+- Don't declare models for money tables. Redis holds the queue and nothing else: no cache, sessions or app data in it. Don't add a message broker, gRPC/tRPC or a new service without a written reason in a PR.
 - Don't add a dependency nobody imports yet.
 - Don't put secrets, vendor keys or customer content in logs, errors, URLs or test fixtures.
 - Don't create empty packages for later.
