@@ -13,7 +13,7 @@ What v1 does:
 - **Security:** prompt-injection screening of tool results (monitor, annotate, redact or block per org).
 - Per-call audit log, EU-only hosting.
 
-Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor failover. Don't build for them until they're scheduled.
+Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor failover, and a circuit breaker per provider (after repeated failures, stop calling it for a while and answer at once with an error). Don't build for them until they're scheduled.
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
