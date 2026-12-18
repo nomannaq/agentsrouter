@@ -8,6 +8,7 @@ import {
     type LucideIcon,
     SettingsIcon,
     ShieldIcon,
+    UsersIcon,
 } from 'lucide-react';
 
 export type NavGroup = {
@@ -37,6 +38,7 @@ export const nav: NavGroup[] = [
         label: 'Account',
         items: [
             { title: 'API keys', url: '/keys', icon: KeyRoundIcon },
+            { title: 'Members', url: '/members', icon: UsersIcon },
             { title: 'Billing', url: '/billing', icon: CreditCardIcon },
             { title: 'Settings', url: '/settings', icon: SettingsIcon },
         ],

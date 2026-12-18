@@ -61,6 +61,11 @@ func (Member) Handle(r *web.Request, next web.Next) *web.Response {
 	return web.Abort(http.StatusForbidden)
 }
 
+// SetCurrent stores orgID as the org later dashboard requests act in.
+func SetCurrent(r *web.Request, orgID int64) {
+	r.Session().Put(orgSessionKey, orgID)
+}
+
 func withOrg(r *web.Request, orgID int64, role accounts.Role) *web.Request {
 	ctx := context.WithValue(r.Context(), orgKey{}, current{orgID: orgID, role: role})
 

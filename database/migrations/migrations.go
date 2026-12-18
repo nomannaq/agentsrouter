@@ -13,4 +13,6 @@ var All = []db.Migration{
 	{Name: "2026_12_18_180822_create_user_org_ids_function", Run: createUserOrgIdsFunction},
 	{Name: "2026_12_18_183057_create_api_keys_table", Run: createApiKeysTable},
 	{Name: "2026_12_18_183101_create_api_key_lookup_function", Run: createApiKeyLookupFunction},
+	{Name: "2026_12_18_212312_create_invitations_table", Run: createInvitationsTable},
+	{Name: "2026_12_18_212315_create_invitation_functions", Run: createInvitationFunctions},
 }

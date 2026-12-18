@@ -11,7 +11,9 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/invitations"
 	"app/handlers/keys"
+	"app/handlers/members"
 	"app/handlers/orgs"
 	"app/handlers/passwords"
 	"app/handlers/registrations"
@@ -54,6 +56,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
 	})
 
+	// Verified, but not acting in an org: the invitee may belong somewhere else.
+	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
+		route.Get("/invitations/{token}", invitations.Show).Name("invitations.show").
+			WithHead(head.Head{Title: "Invitation"})
+		route.Post("/invitations/{token}", invitations.Update).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-accept"))
+	})
+
 	// The dashboard: logged in, with a verified email
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}, orgs.Member{}).Group(func(route *routing.Router) {
 		// Pages without data stay inline. A page moves to handlers/ when it has data.
@@ -65,6 +75,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/keys", keys.Index).Name("keys").WithHead(head.Head{Title: "API keys"})
 		route.Post("/keys", keys.Store)
 		route.Delete("/keys/{id}", keys.Destroy)
+		route.Get("/members", members.Index).Name("members").WithHead(head.Head{Title: "Members"})
+		route.Patch("/members/{user}", members.Update).Where("user", routing.Number)
+		route.Delete("/members/{user}", members.Destroy).Where("user", routing.Number)
+		route.Post("/members/invitations", invitations.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("invite"))
+		route.Delete("/members/invitations/{id}", invitations.Destroy).Where("id", routing.Number)
+		route.Post("/orgs/{id}/switch", orgs.Switch).Where("id", routing.Number)
 		route.Get("/billing", page("Billing")).Name("billing").WithHead(head.Head{Title: "Billing"})
 		route.Get("/settings", page("Settings")).Name("settings").WithHead(head.Head{Title: "Settings"})
 	})

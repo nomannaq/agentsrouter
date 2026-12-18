@@ -11,7 +11,9 @@ const standalone = ['Error'];
 
 function layoutFor(name: string) {
     if (standalone.includes(name)) return null;
-    return name.startsWith('auth/') ? AuthLayout : AppLayout;
+    // Invitation is outside orgs.Member, so the invitee may have no current org for the sidebar.
+    if (name.startsWith('auth/') || name === 'Invitation') return AuthLayout;
+    return AppLayout;
 }
 
 void createInertiaApp({

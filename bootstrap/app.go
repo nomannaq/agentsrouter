@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -13,6 +15,7 @@ import (
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/handlers/orgs"
 	"app/jobs"
 	"app/mails"
 	"app/models"
@@ -77,15 +80,56 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 }
 
+type sharedOrg struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
 func share(r *web.Request) (inertia.Props, error) {
 	props := inertia.Props{
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
 		"user":   nil,
+		// Lazy runs when the page renders, after orgs.Member has set the org.
+		// A request that never went through it has no org, and these stay null.
+		"orgs":           inertia.Lazy(sharedOrgs),
+		"current_org_id": inertia.Lazy(sharedOrgID),
 	}
 	if user := models.CurrentUser(r); user != nil {
 		props["user"] = map[string]string{"name": user.Name, "email": user.Email}
 	}
 
 	return props, nil
+}
+
+func sharedOrgs(ctx context.Context) (any, error) {
+	orgID, _ := orgs.Current(ctx)
+	if orgID == 0 {
+		return nil, nil
+	}
+	user := models.CurrentUser(ctx)
+	if user == nil {
+		return nil, nil
+	}
+
+	rows, err := services.From(ctx).Accounts.Orgs(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	listed := make([]sharedOrg, 0, len(rows))
+	for _, row := range rows {
+		listed = append(listed, sharedOrg{ID: row.ID, Name: row.Name, Role: string(row.Role)})
+	}
+
+	return listed, nil
+}
+
+func sharedOrgID(ctx context.Context) (any, error) {
+	orgID, _ := orgs.Current(ctx)
+	if orgID == 0 {
+		return nil, nil
+	}
+
+	return orgID, nil
 }
