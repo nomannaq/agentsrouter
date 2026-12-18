@@ -7,4 +7,10 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000001_create_sessions_table", Run: createSessionsTable},
 	{Name: "0001_01_01_000002_create_cache_table", Run: createCacheTable},
 	{Name: "0001_01_01_000003_create_jobs_table", Run: createJobsTable},
+	{Name: "2026_12_18_172805_grant_app_role", Run: grantAppRole},
+	{Name: "2026_12_18_175036_create_orgs_table", Run: createOrgsTable},
+	{Name: "2026_12_18_175041_create_memberships_table", Run: createMembershipsTable},
+	{Name: "2026_12_18_180822_create_user_org_ids_function", Run: createUserOrgIdsFunction},
+	{Name: "2026_12_18_183057_create_api_keys_table", Run: createApiKeysTable},
+	{Name: "2026_12_18_183101_create_api_key_lookup_function", Run: createApiKeyLookupFunction},
 }

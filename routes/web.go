@@ -11,6 +11,8 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/keys"
+	"app/handlers/orgs"
 	"app/handlers/passwords"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
@@ -53,14 +55,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 	})
 
 	// The dashboard: logged in, with a verified email
-	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
-		// Placeholders. A page moves to its own package in handlers/ when it has data.
+	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}, orgs.Member{}).Group(func(route *routing.Router) {
+		// Pages without data stay inline. A page moves to handlers/ when it has data.
 		route.Get("/overview", page("Overview")).Name("dashboard").WithHead(head.Head{Title: "Overview"})
 		route.Get("/catalog", page("Catalog")).Name("catalog").WithHead(head.Head{Title: "Catalog"})
 		route.Get("/connections", page("Connections")).Name("connections").WithHead(head.Head{Title: "Connections"})
 		route.Get("/activity", page("Activity")).Name("activity").WithHead(head.Head{Title: "Activity"})
 		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
-		route.Get("/keys", page("Keys")).Name("keys").WithHead(head.Head{Title: "API keys"})
+		route.Get("/keys", keys.Index).Name("keys").WithHead(head.Head{Title: "API keys"})
+		route.Post("/keys", keys.Store)
+		route.Delete("/keys/{id}", keys.Destroy)
 		route.Get("/billing", page("Billing")).Name("billing").WithHead(head.Head{Title: "Billing"})
 		route.Get("/settings", page("Settings")).Name("settings").WithHead(head.Head{Title: "Settings"})
 	})

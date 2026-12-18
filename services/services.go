@@ -2,15 +2,18 @@ package services
 
 import (
 	"context"
+	"encoding/base64"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
+	"app/internal/accounts"
 	"app/internal/catalog"
 )
 
 type Services struct {
-	Catalog *catalog.Catalog
+	Catalog  *catalog.Catalog
+	Accounts *accounts.Service
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -20,7 +23,21 @@ func New(env *config.Env, app *laravel.App) Services {
 		panic(err)
 	}
 
-	return Services{Catalog: tools}
+	// The panics never include the value. A short or empty key is refused
+	// because HMAC would still produce hashes with it.
+	secret, err := base64.StdEncoding.DecodeString(env.String("API_KEY_SECRET"))
+	if err != nil {
+		panic("API_KEY_SECRET must be standard base64")
+	}
+	accountsSvc, err := accounts.New(secret)
+	if err != nil {
+		panic("API_KEY_SECRET must be at least 32 bytes")
+	}
+
+	return Services{
+		Catalog:  tools,
+		Accounts: accountsSvc,
+	}
 }
 
 func From(ctx context.Context) *Services {

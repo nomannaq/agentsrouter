@@ -3,14 +3,20 @@ package tests
 import (
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
 )
 
+// apiKeySecret is 32 zero bytes, base64-encoded, so the test app can start.
+// API_KEY_SECRET is required and is not APP_KEY.
+const apiKeySecret = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" //nolint:gosec // G101: 32 zero bytes, test-only
+
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	with = append([]laraveltest.Option{
 		laraveltest.Env(map[string]string{
+			"API_KEY_SECRET":       apiKeySecret,
 			"APP_ENV":              "testing",
 			"APP_DEBUG":            "true",
 			"BCRYPT_ROUNDS":        "4",
@@ -29,5 +35,11 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 		laraveltest.RefreshDatabase,
 	}, with...)
 
-	return laraveltest.New(t, bootstrap.Options(), with...)
+	client := laraveltest.New(t, bootstrap.Options(), with...)
+	// The app logs in as app in production; tests build their databases as the owner, then act as app.
+	if _, err := db.Exec(client.Context(), "set local role app"); err != nil {
+		t.Fatal(err)
+	}
+
+	return client
 }

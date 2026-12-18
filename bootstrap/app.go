@@ -14,6 +14,7 @@ import (
 	"app/database/schema"
 	"app/database/seeders"
 	"app/jobs"
+	"app/mails"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -22,6 +23,8 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
+		Register:  register,
+		Configure: configure,
 		Routes: laravel.Routes{
 			Web:       routes.Web,
 			API:       routes.API,
@@ -49,6 +52,28 @@ func Options() laravel.Options {
 		Jobs:     jobs.All,
 
 		Services: laravel.BuildServices(services.New),
+	}
+}
+
+// register adds the development mailer. An empty MAILPIT_ADDR uses the
+// Mailpit compose service on this machine.
+func register(app *laravel.Registrar) error {
+	app.Mailer("mailpit", mails.Mailpit{
+		Addr: app.Env().String("MAILPIT_ADDR", "127.0.0.1:1025"),
+	})
+
+	return nil
+}
+
+// configure adds the owner connection. It exists only for
+// `laravel migrate --database owner`; application code never uses it.
+func configure(cfg *config.Config, env *config.Env) {
+	if cfg.Database.Connections == nil {
+		cfg.Database.Connections = map[string]config.Connection{}
+	}
+	cfg.Database.Connections["owner"] = config.Connection{
+		URL:            env.String("DB_OWNER_URL"),
+		MaxConnections: 2,
 	}
 }
 

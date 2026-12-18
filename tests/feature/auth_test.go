@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
@@ -30,6 +31,22 @@ func TestSignUpCreatesAnUnverifiedUserAndSendsALink(t *testing.T) {
 	}
 	if user.Password == "correct horse" || user.HasVerifiedEmail() {
 		t.Fatal("want a hashed password and an unverified email")
+	}
+
+	ids, err := tests.Accounts(t).OrgIDs(client.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 1 {
+		t.Fatalf("orgs = %v, want 1", ids)
+	}
+	tests.InOrg(t, client.Context(), ids[0])
+	name, err := db.SelectOne[string](client.Context(), "select name from orgs where id = ?", ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "Ada" {
+		t.Fatalf("org name = %q, want Ada", name)
 	}
 
 	// Unverified people can't reach the dashboard.
@@ -66,7 +83,7 @@ func TestSignUpRefusesBadInput(t *testing.T) {
 
 func TestLoginAndLogout(t *testing.T) {
 	client := tests.New(t)
-	user := client.Create(factories.User)
+	user, _ := tests.VerifiedUser(t, client)
 
 	// Back to the page they wanted, after logging in.
 	client.Get("/keys").AssertRedirect("/login")
@@ -96,7 +113,7 @@ func TestLoginIsThrottled(t *testing.T) {
 func TestPasswordReset(t *testing.T) {
 	client := tests.New(t)
 	emails := mailtest.New(client)
-	user := client.Create(factories.User)
+	user, _ := tests.VerifiedUser(t, client)
 
 	client.Post("/forgot-password", url.Values{"email": {"nobody@example.com"}})
 	if n := len(emails.Queued[auth.ResetPasswordEmail]()); n != 0 {
