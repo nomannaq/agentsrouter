@@ -1,12 +1,12 @@
 import { Form, Link } from '@inertiajs/react';
 import { CheckIcon } from '@solar-icons/react/linear';
 
-import { FormField } from '@/components/form-field';
+import { FieldControl, FormField } from '@/components/form-field';
+import { RoleLabel } from '@/components/role-label';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { atLeast, roleLabel } from '@/lib/roles';
+import { atLeast } from '@/lib/roles';
 
 const roles = ['owner', 'admin', 'member'] as const;
 
@@ -34,22 +34,25 @@ export default function Invite({ invited, my_role }: { invited: string[]; my_rol
                             autoFocus
                             error={errors.email}
                         />
-                        <div className="grid gap-2">
-                            <Label htmlFor="role">Role</Label>
+                        <FieldControl id="role" label="Role" error={errors.role}>
                             <Select name="role" defaultValue="member">
-                                <SelectTrigger id="role" className="w-full">
-                                    <SelectValue>{(value: string) => roleLabel(value)}</SelectValue>
+                                <SelectTrigger
+                                    id="role"
+                                    className="w-full"
+                                    aria-invalid={Boolean(errors.role)}
+                                    aria-describedby={errors.role ? 'role-error' : undefined}
+                                >
+                                    <SelectValue>{(value: string) => <RoleLabel role={value} />}</SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
                                     {roleOptions.map((option) => (
                                         <SelectItem key={option} value={option}>
-                                            {roleLabel(option)}
+                                            <RoleLabel role={option} />
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
-                            {errors.role && <p className="text-sm text-destructive">{errors.role}</p>}
-                        </div>
+                        </FieldControl>
                         <Button type="submit" variant="outline" className="w-full" disabled={processing}>
                             {processing && <Spinner data-icon="inline-start" />}
                             Send invitation

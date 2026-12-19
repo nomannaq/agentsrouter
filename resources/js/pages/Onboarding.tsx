@@ -2,11 +2,10 @@ import { Form } from '@inertiajs/react';
 
 import { FormField } from '@/components/form-field';
 import { TextLink } from '@/components/text-link';
-import { Badge } from '@/components/ui/badge';
+import { RoleBadge } from '@/components/role-label';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import { roleLabel } from '@/lib/roles';
 
 type PendingInvitation = { id: number; org_name: string; role: string; expires_at: string };
 
@@ -80,8 +79,7 @@ function Invitation({ invitation }: { invitation: PendingInvitation }) {
             <CardHeader>
                 <CardTitle>{invitation.org_name}</CardTitle>
                 <CardDescription>
-                    <Badge variant="secondary">{roleLabel(invitation.role)}</Badge> · Expires{' '}
-                    {dateFormat.format(new Date(invitation.expires_at))}
+                    <RoleBadge role={invitation.role} /> · Expires {dateFormat.format(new Date(invitation.expires_at))}
                 </CardDescription>
                 <CardAction className="flex gap-2">
                     <Form action={`${action}/decline`} method="post">
