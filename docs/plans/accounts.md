@@ -25,9 +25,9 @@ All in one migration per table, created with `laravel make:migration`. Every org
 **memberships**: `id`, `org_id`, `user_id`, `role` (`CHECK role in ('owner','admin','member')`), timestamps.
 Unique `(org_id, user_id)`. Deleted with the user or the org.
 
-**invitations**: `id`, `org_id`, `email` (lowercased), `role`, `token_hash` (unique), `state` (`pending`, `accepted`, `revoked`, `expired`), `invited_by`, `expires_at` (7 days), `accepted_at`, timestamps.
+**invitations**: `id`, `org_id`, `email` (lowercased), `role`, `token_hash` (unique), `state` (`pending`, `accepted`, `declined`, `revoked`, `expired`; the invitee declines, the inviter revokes), `invited_by`, `expires_at` (7 days), `accepted_at`, timestamps.
 One pending invitation per `(org_id, email)`: a partial unique index `where state = 'pending'`.
-Accepting needs a logged-in user whose **verified** email equals the invitation's email; holding the link isn't enough, since links get forwarded. Inviting gives the same answer whether or not the email has an account, so the form can't be used to find out who has one.
+Accepting needs a logged-in user whose **verified** email equals the invitation's email; holding the link isn't enough, since links get forwarded. Inviting gives the same answer whether or not the email has an account, so the form can't be used to find out who has one. A guest opening the link is shown only the step that works for the invited email (log in, or create an account), and never the email or the org; sign-up already reveals whether an email is taken, so this adds nothing for an attacker.
 
 **api_keys**: `id`, `org_id`, `name`, `display_prefix` (`ar_live_K7Q2`), `hash` (unique), `hash_version`, `created_by`, `created_at`, `last_used_at`, `expires_at` (nullable), `revoked_at` (one-way).
 
@@ -89,6 +89,9 @@ Checked with Laravel Go policies in `policies/`, which call `accounts` for the m
 ## Sign-up and the current org
 
 - Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation.
+- Onboarding also lists the pending invitations sent to the person's verified email, with Join and Decline, so an invitee who verified in another browser (and lost the link) isn't pushed into creating an org. Accepting by ID is as safe as by token: the verified email is what allows it. The invitation email names the invited address.
+- Onboarding has three steps: create the org (required), invite people (`/onboarding/invite`) and create an API key (`/onboarding/key`). The last two can be skipped, and run again after creating another org from the switcher. Someone whose role can't do a step is sent past it.
+- There is no "onboarding done" flag. The only thing enforced is having an org (`orgs.Member`). The Overview page shows a "Get started" checklist worked out from what exists (other members or pending invitations, an active key), so a skipped step shows up there.
 - The dashboard keeps the current org ID in the login session. Middleware `orgs.Member` checks the membership on every request and puts the org and role on the request. With no valid membership, it falls back to the user's first org. With none, it sends them to onboarding.
 - An org switcher in the sidebar changes the current org.
 
