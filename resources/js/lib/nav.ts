@@ -6,13 +6,15 @@ import {
     KeyRoundIcon,
     LayoutDashboardIcon,
     type LucideIcon,
+    ScrollTextIcon,
     SettingsIcon,
     ShieldIcon,
+    UsersIcon,
 } from 'lucide-react';
 
 export type NavGroup = {
     label?: string;
-    items: { title: string; url: string; icon: LucideIcon }[];
+    items: { title: string; url: string; icon: LucideIcon; roles?: string[] }[];
 };
 
 export const nav: NavGroup[] = [
@@ -37,6 +39,8 @@ export const nav: NavGroup[] = [
         label: 'Account',
         items: [
             { title: 'API keys', url: '/keys', icon: KeyRoundIcon },
+            { title: 'Members', url: '/members', icon: UsersIcon },
+            { title: 'Audit log', url: '/audit', icon: ScrollTextIcon, roles: ['owner', 'admin'] },
             { title: 'Billing', url: '/billing', icon: CreditCardIcon },
             { title: 'Settings', url: '/settings', icon: SettingsIcon },
         ],

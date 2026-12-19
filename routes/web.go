@@ -11,9 +11,16 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/audit"
+	"app/handlers/invitations"
+	"app/handlers/keys"
+	"app/handlers/members"
+	"app/handlers/onboarding"
+	"app/handlers/orgs"
 	"app/handlers/passwords"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
+	"app/handlers/settings"
 	"app/handlers/verification"
 )
 
@@ -52,17 +59,49 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
 	})
 
-	// The dashboard: logged in, with a verified email
+	// Public: a guest can see that an invitation exists. The web group already starts the session.
+	route.Group(func(route *routing.Router) {
+		route.Get("/invitations/{token}", invitations.Show).Name("invitations.show").
+			WithHead(head.Head{Title: "Invitation"})
+	})
+
+	// Verified, but not acting in an org: creating the first one, or accepting an invitation.
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
-		// Placeholders. A page moves to its own package in handlers/ when it has data.
+		route.Get("/onboarding", onboarding.Show).Name("onboarding").
+			WithHead(head.Head{Title: "Create your organisation"})
+		route.Post("/onboarding", onboarding.Store).
+			Middleware(middleware.ThrottlePerMinute(5).WithBucket("onboarding"))
+
+		route.Post("/invitations/{token}", invitations.Update).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-accept"))
+		route.Post("/invitations/{token}/switch", invitations.Switch).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-switch"))
+	})
+
+	// The dashboard: logged in, with a verified email
+	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}, orgs.Member{}).Group(func(route *routing.Router) {
+		// Pages without data stay inline. A page moves to handlers/ when it has data.
 		route.Get("/overview", page("Overview")).Name("dashboard").WithHead(head.Head{Title: "Overview"})
 		route.Get("/catalog", page("Catalog")).Name("catalog").WithHead(head.Head{Title: "Catalog"})
 		route.Get("/connections", page("Connections")).Name("connections").WithHead(head.Head{Title: "Connections"})
 		route.Get("/activity", page("Activity")).Name("activity").WithHead(head.Head{Title: "Activity"})
 		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
-		route.Get("/keys", page("Keys")).Name("keys").WithHead(head.Head{Title: "API keys"})
+		route.Get("/keys", keys.Index).Name("keys").WithHead(head.Head{Title: "API keys"})
+		route.Post("/keys", keys.Store)
+		route.Delete("/keys/{id}", keys.Destroy)
+		route.Get("/members", members.Index).Name("members").WithHead(head.Head{Title: "Members"})
+		route.Patch("/members/{user}", members.Update).Where("user", routing.Number)
+		route.Delete("/members/{user}", members.Destroy).Where("user", routing.Number)
+		route.Post("/members/invitations", invitations.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("invite"))
+		route.Delete("/members/invitations/{id}", invitations.Destroy).Where("id", routing.Number)
+		route.Get("/audit", audit.Index).Name("audit").WithHead(head.Head{Title: "Audit log"})
+		route.Post("/orgs", orgs.Store).
+			Middleware(middleware.ThrottlePerMinute(5).WithBucket("create-org"))
+		route.Patch("/org", orgs.Update)
+		route.Post("/orgs/{id}/switch", orgs.Switch).Where("id", routing.Number)
 		route.Get("/billing", page("Billing")).Name("billing").WithHead(head.Head{Title: "Billing"})
-		route.Get("/settings", page("Settings")).Name("settings").WithHead(head.Head{Title: "Settings"})
+		route.Get("/settings", settings.Index).Name("settings").WithHead(head.Head{Title: "Settings"})
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

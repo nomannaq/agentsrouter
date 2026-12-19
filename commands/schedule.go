@@ -4,6 +4,10 @@ import (
 	"context"
 
 	"go.laravel.com/schedule"
+
+	"app/jobs"
 )
 
-func Schedule(_ context.Context, _ *schedule.Schedule) {}
+func Schedule(_ context.Context, s *schedule.Schedule) {
+	s.Job(jobs.ExpireInvitations{}).Hourly()
+}

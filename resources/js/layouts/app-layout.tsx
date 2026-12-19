@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { AppSidebar } from '@/components/app-sidebar';
@@ -8,12 +9,22 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 const sidebarOpen = typeof document === 'undefined' || !document.cookie.includes('sidebar_state=false');
 
 export default function AppLayout({ children }: { children: ReactNode }) {
+    const { flash, props } = usePage();
+    const status = typeof flash.status === 'string' ? flash.status : props.status;
+
     return (
         <SidebarProvider defaultOpen={sidebarOpen}>
             <AppSidebar />
             <SidebarInset>
                 <SiteHeader />
-                <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
+                <div className="flex flex-1 flex-col gap-4 p-4">
+                    {status && (
+                        <p role="status" className="rounded-lg border px-3 py-2 text-sm">
+                            {status}
+                        </p>
+                    )}
+                    {children}
+                </div>
             </SidebarInset>
         </SidebarProvider>
     );
