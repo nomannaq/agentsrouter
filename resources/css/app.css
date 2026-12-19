@@ -47,7 +47,7 @@
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-xl: calc(var(--radius) * 1.5);
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
@@ -77,7 +77,7 @@
     --chart-3: oklch(0.65 0.145 65);
     --chart-4: oklch(0.5 0.17 345);
     --chart-5: oklch(0.45 0.095 105);
-    --radius: 0.625rem;
+    --radius: 0.25rem;
     --sidebar: oklch(0.985 0.002 265);
     --sidebar-foreground: oklch(0.18 0.008 265);
     --sidebar-primary: oklch(0.53 0.205 265);

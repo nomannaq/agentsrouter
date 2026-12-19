@@ -110,7 +110,16 @@
     --duration-instant: 50ms; /* hover colour, press feedback */
     --duration-fast: 120ms; /* tooltip, small fades, menu exit */
     --duration-base: 200ms; /* menus and popovers in, page fade, toast */
+    --duration-sidebar: 240ms;
+    --duration-sidebar-indicator: 260ms;
     --duration-slow: 320ms; /* dialogs and sheets in */
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --duration-sidebar: 0ms;
+        --duration-sidebar-indicator: 0ms;
+    }
 }
 
 /* ---------- Overrides of generated shadcn classes ---------- */
@@ -127,6 +136,149 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
     --tw-ring-shadow: 0 0 #0000;
+}
+
+[data-slot='alert-dialog-content'],
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'],
+[data-slot='select-content'] {
+    @apply ring-border;
+}
+
+[data-slot='dialog-content'] {
+    --form-frame-width: 6px;
+    --form-frame-radius: calc(var(--radius-xl) + var(--form-frame-width));
+    border: var(--form-frame-width) solid color-mix(in oklab, var(--popover) 35%, var(--border));
+    border-radius: var(--form-frame-radius);
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+
+[data-slot='dialog-content'] [data-slot='dialog-footer'] {
+    border-top: 1px dashed var(--border);
+    background: transparent;
+    padding-block: 0.75rem;
+}
+
+.surface-frame,
+[data-slot='card'],
+[data-slot='table-container'] {
+    --surface-frame-width: 3px;
+    border: var(--surface-frame-width) solid color-mix(in oklab, var(--card) 40%, var(--border));
+    border-radius: calc(var(--radius-xl) + var(--surface-frame-width));
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:root {
+    --dashboard-gutter: calc(var(--spacing) * 4);
+    --dashboard-bar-height: 3.5rem;
+}
+
+@media (width >= 64rem) {
+    [data-slot='sidebar-wrapper'] {
+        --dashboard-gutter: 1.25rem;
+    }
+}
+
+[data-slot='sidebar-wrapper']:has([data-collapsible='icon']) {
+    --dashboard-bar-height: 3rem;
+}
+
+[data-slot='dashboard-header'],
+[data-slot='sidebar-header'],
+[data-slot='sidebar-footer'] {
+    min-block-size: var(--dashboard-bar-height);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-slot='dashboard-header'],
+    [data-slot='sidebar-header'],
+    [data-slot='sidebar-footer'] {
+        transition: min-block-size var(--duration-sidebar) ease-linear;
+    }
+}
+
+[data-slot='dashboard-header'],
+[data-slot='dashboard-content'] {
+    padding-inline: var(--dashboard-gutter);
+}
+
+[data-slot='dashboard-content'] {
+    padding-block: var(--dashboard-gutter);
+}
+
+.dashboard-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.dashboard-toolbar > :last-child:not(:first-child) {
+    margin-inline-start: auto;
+}
+
+[data-slot='sidebar-inset'] {
+    @apply md:ring-1 md:ring-border;
+}
+
+[data-slot='sidebar-inner'] {
+    @apply ring-1 ring-border;
+    border-radius: var(--radius-xl);
+}
+
+[data-slot='sidebar-inner'] > [data-slot='sidebar-header'] {
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+}
+
+[data-slot='sidebar-inner'] > [data-slot='sidebar-footer'] {
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+}
+
+[data-slot='sidebar-header'],
+[data-slot='sidebar-footer'] {
+    flex-shrink: 0;
+    justify-content: center;
+    padding-block: 0;
+    background-color: color-mix(in oklab, var(--sidebar) 75%, var(--sidebar-border));
+}
+
+[data-slot='sidebar-header'] {
+    border-bottom: 1px solid var(--sidebar-border);
+}
+
+[data-slot='sidebar-footer'] {
+    border-top: 1px solid var(--sidebar-border);
+}
+
+[data-slot='badge'] {
+    border-color: var(--border);
+    border-radius: var(--radius-md);
+    background-color: var(--card);
+    color: var(--foreground);
+    vertical-align: middle;
+    transition: none;
+}
+
+[data-slot='button'].text-destructive {
+    border-color: var(--border);
+    background-color: var(--background);
+}
+
+[data-slot='button'].text-destructive:hover,
+[data-slot='dropdown-menu-item'][data-variant='destructive']:is(:focus, [data-highlighted]) {
+    background-color: var(--accent);
+}
+
+[data-slot='button'],
+[data-slot='input'],
+[data-slot='select-trigger'] {
+    transition:
+        color var(--duration-instant) var(--ease-out),
+        background-color var(--duration-instant) var(--ease-out),
+        border-color var(--duration-instant) var(--ease-out);
 }
 
 /* Popups enter with ease-out; small ones fast, dialogs and sheets slower.
@@ -157,15 +309,38 @@
     --tw-ease: var(--ease-in);
 }
 
-/* In the liquid nav the active item's background is the liquid drop behind it
-   (components/liquid-nav.tsx), so the button's own fill would hide it. */
-[data-liquid-nav] [data-slot='sidebar-menu-button'][data-active],
-[data-liquid-nav] [data-slot='sidebar-menu-button'][data-active]:hover {
+[data-slot='sidebar-indicator'] {
+    border: 1px solid color-mix(in oklab, var(--sidebar-border), var(--sidebar-accent-foreground) 16%);
+    border-radius: var(--radius-lg);
+    background-color: var(--sidebar-accent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sidebar-border) 50%, transparent);
+}
+
+[data-slot='sidebar-gap'],
+[data-slot='sidebar-container'],
+[data-slot='sidebar-group-label'],
+[data-slot='sidebar-menu-button'] {
+    transition-duration: var(--duration-sidebar);
+}
+
+[data-slot='sidebar-indicator']:not([data-reduced-motion]) {
+    transition: transform var(--duration-sidebar-indicator) var(--ease-out);
+}
+
+/* Use the button's default fill until the sliding indicator has been measured. */
+[data-sidebar-nav][data-has-indicator] [data-slot='sidebar-menu-button'][data-active],
+[data-sidebar-nav][data-has-indicator] [data-slot='sidebar-menu-button'][data-active]:hover {
     background-color: transparent;
 }
 
-/* Numbers line up in tables: amounts, counts, times. */
+[data-slot='table-head'],
 [data-slot='table-cell'] {
+    padding-inline: 0.75rem;
+}
+
+/* Match row spacing while letting longer cells expand. */
+[data-slot='table-cell'] {
+    height: 2.75rem;
     font-variant-numeric: tabular-nums;
 }
 
