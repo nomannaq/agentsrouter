@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -13,7 +15,9 @@ import (
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/handlers/orgs"
 	"app/jobs"
+	"app/mails"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -22,6 +26,8 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
+		Register:  register,
+		Configure: configure,
 		Routes: laravel.Routes{
 			Web:       routes.Web,
 			API:       routes.API,
@@ -52,15 +58,78 @@ func Options() laravel.Options {
 	}
 }
 
+// register adds the development mailer. An empty MAILPIT_ADDR uses the
+// Mailpit compose service on this machine.
+func register(app *laravel.Registrar) error {
+	app.Mailer("mailpit", mails.Mailpit{
+		Addr: app.Env().String("MAILPIT_ADDR", "127.0.0.1:1025"),
+	})
+
+	return nil
+}
+
+// configure adds the owner connection. It exists only for
+// `laravel migrate --database owner`; application code never uses it.
+func configure(cfg *config.Config, env *config.Env) {
+	if cfg.Database.Connections == nil {
+		cfg.Database.Connections = map[string]config.Connection{}
+	}
+	cfg.Database.Connections["owner"] = config.Connection{
+		URL:            env.String("DB_OWNER_URL"),
+		MaxConnections: 2,
+	}
+}
+
+type sharedOrg struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
 func share(r *web.Request) (inertia.Props, error) {
 	props := inertia.Props{
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
 		"user":   nil,
+		// Lazy runs when the page renders, after orgs.Member has set the org.
+		// A request that never went through it has no org, and these stay null.
+		"orgs":           inertia.Lazy(sharedOrgs),
+		"current_org_id": inertia.Lazy(sharedOrgID),
 	}
 	if user := models.CurrentUser(r); user != nil {
 		props["user"] = map[string]string{"name": user.Name, "email": user.Email}
 	}
 
 	return props, nil
+}
+
+func sharedOrgs(ctx context.Context) (any, error) {
+	orgID, _ := orgs.Current(ctx)
+	if orgID == 0 {
+		return nil, nil
+	}
+	user := models.CurrentUser(ctx)
+	if user == nil {
+		return nil, nil
+	}
+
+	rows, err := services.From(ctx).Accounts.Orgs(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	listed := make([]sharedOrg, 0, len(rows))
+	for _, row := range rows {
+		listed = append(listed, sharedOrg{ID: row.ID, Name: row.Name, Role: string(row.Role)})
+	}
+
+	return listed, nil
+}
+
+func sharedOrgID(ctx context.Context) (any, error) {
+	orgID, _ := orgs.Current(ctx)
+	if orgID == 0 {
+		return nil, nil
+	}
+
+	return orgID, nil
 }

@@ -8,6 +8,8 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/handlers/invitations"
 )
 
 type Login struct {
@@ -36,6 +38,10 @@ func Store(r *web.Request) *web.Response {
 	// Counted per email and IP address.
 	if err := auth.AttemptThrottled(r, form.Email, form.Password, form.Remember, rate.PerMinute(5)); err != nil {
 		return web.Fail(err)
+	}
+
+	if path, ok := invitations.PullReturn(r); ok {
+		return web.Redirect(path)
 	}
 
 	return auth.RedirectIntendedRoute("dashboard")

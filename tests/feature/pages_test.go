@@ -25,7 +25,7 @@ func TestTheRootGoesToLogin(t *testing.T) {
 
 func TestDashboardPages(t *testing.T) {
 	client := tests.New(t)
-	verified := client.Create(factories.User)
+	verified, _ := tests.VerifiedUser(t, client)
 	unverified := client.Create(factories.User.State(factories.Unverified))
 
 	for path, component := range map[string]string{
@@ -35,6 +35,8 @@ func TestDashboardPages(t *testing.T) {
 		"/activity":    "Activity",
 		"/security":    "Security",
 		"/keys":        "Keys",
+		"/members":     "Members",
+		"/audit":       "Audit",
 		"/billing":     "Billing",
 		"/settings":    "Settings",
 	} {
