@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -11,6 +12,64 @@ import (
 	"app/internal/accounts"
 	"app/tests"
 )
+
+// The invitee verified in another browser, so the invitation link was lost:
+// onboarding offers the invitations sent to their verified email.
+func TestOnboardingOffersInvitationsWithoutTheLink(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	invitee := client.Create(factories.User)
+	other := client.Create(factories.User)
+	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
+	if _, _, err := tests.Accounts(t).Invite(client.Context(), orgID, actor, invitee.Email, accounts.RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := tests.Accounts(t).PendingInvitationsFor(client.Context(), invitee.Email)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("pending = %v, %v", pending, err)
+	}
+	path := fmt.Sprintf("/onboarding/invitations/%d", pending[0].ID)
+
+	client.ActingAs(&other).Get("/onboarding").AssertOK().AssertPropCount("invitations", 0)
+	client.ActingAs(&other).Post(path, nil).AssertNotFound()
+	client.ActingAs(&other).Post(path+"/decline", nil).AssertNotFound()
+
+	as := client.ActingAs(&invitee)
+	as.Get("/overview").AssertRedirect("/onboarding")
+	as.Get("/onboarding").AssertOK().
+		AssertPropCount("invitations", 1).
+		AssertProp("invitations.0.org_name", owner.Name).
+		AssertProp("invitations.0.role", "member")
+	as.Post(path, nil).
+		AssertRedirect("/overview").
+		AssertFlash("status", "You joined "+owner.Name+".").
+		AssertSessionHas("org_id", orgID)
+	as.Get("/onboarding").AssertRedirect("/overview")
+}
+
+func TestDecliningFromOnboarding(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	invitee := client.Create(factories.User)
+	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
+	if _, _, err := tests.Accounts(t).Invite(client.Context(), orgID, actor, invitee.Email, accounts.RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := tests.Accounts(t).PendingInvitationsFor(client.Context(), invitee.Email)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("pending = %v, %v", pending, err)
+	}
+	path := fmt.Sprintf("/onboarding/invitations/%d", pending[0].ID)
+
+	as := client.ActingAs(&invitee)
+	as.Post(path+"/decline", nil).
+		AssertRedirect("/onboarding").
+		AssertFlash("status", "Invitation declined.").
+		AssertPropCount("invitations", 0)
+	as.Post(path, nil).
+		AssertRedirect("/onboarding").
+		AssertFlash("status", "That invitation is no longer open.")
+}
 
 func TestOnboardingRequiresAVerifiedUser(t *testing.T) {
 	client := tests.New(t)

@@ -167,13 +167,75 @@ func (s *Service) InvitationFor(ctx context.Context, token, email string) (Invit
 		return InvitationView{}, fmt.Errorf("accounts: invitation: %w", err)
 	}
 
-	role, err := ParseRole(row.Role)
+	view, err := viewFrom(ctx, row)
 	if err != nil {
 		return InvitationView{}, fmt.Errorf("accounts: invitation: %w", err)
 	}
+
+	return view, nil
+}
+
+// PendingInvitationsFor returns the pending, unexpired invitations sent to
+// email, newest first. Pass only a signed-in user's verified email.
+func (s *Service) PendingInvitationsFor(ctx context.Context, email string) ([]InvitationView, error) {
+	all, err := invitationsForEmail(ctx, email)
+	if err != nil {
+		return nil, fmt.Errorf("accounts: pending invitations: %w", err)
+	}
+
+	pending := []InvitationView{}
+	for _, view := range all {
+		if view.State == InvitationPending {
+			pending = append(pending, view)
+		}
+	}
+
+	return pending, nil
+}
+
+// invitationByID finds one invitation sent to email. Another email's is ErrInvitationNotFound.
+func invitationByID(ctx context.Context, id int64, email string) (InvitationView, error) {
+	all, err := invitationsForEmail(ctx, email)
+	if err != nil {
+		return InvitationView{}, err
+	}
+	for _, view := range all {
+		if view.ID == id {
+			return view, nil
+		}
+	}
+
+	return InvitationView{}, ErrInvitationNotFound
+}
+
+// ponytail: loads every invitation ever sent to the email; filter in SQL if anyone gets many.
+func invitationsForEmail(ctx context.Context, email string) ([]InvitationView, error) {
+	rows, err := db.Select[invitationLookup](ctx, "select * from invitations_for_email(?)", normalizeEmail(email))
+	if err != nil {
+		return nil, err
+	}
+
+	views := make([]InvitationView, 0, len(rows))
+	for _, row := range rows {
+		view, err := viewFrom(ctx, row)
+		if err != nil {
+			return nil, err
+		}
+		views = append(views, view)
+	}
+
+	return views, nil
+}
+
+// viewFrom checks a looked-up row. A pending invitation past its expiry is reported as expired.
+func viewFrom(ctx context.Context, row invitationLookup) (InvitationView, error) {
+	role, err := ParseRole(row.Role)
+	if err != nil {
+		return InvitationView{}, err
+	}
 	state, err := ParseInvitationState(row.State)
 	if err != nil {
-		return InvitationView{}, fmt.Errorf("accounts: invitation: %w", err)
+		return InvitationView{}, err
 	}
 	view := InvitationView{
 		ID:        row.ID,
@@ -220,6 +282,23 @@ func (s *Service) AcceptInvitation(ctx context.Context, token string, userID int
 	if err != nil {
 		return InvitationView{}, err
 	}
+
+	return accept(ctx, view, userID)
+}
+
+// AcceptInvitationByID is AcceptInvitation without the link, for onboarding:
+// the invitation must have been sent to the user's verified email.
+func (s *Service) AcceptInvitationByID(ctx context.Context, id, userID int64, email string) (InvitationView, error) {
+	view, err := invitationByID(ctx, id, email)
+	if err != nil {
+		return InvitationView{}, fmt.Errorf("accounts: accept invitation: %w", err)
+	}
+
+	return accept(ctx, view, userID)
+}
+
+func accept(ctx context.Context, view InvitationView, userID int64) (InvitationView, error) {
+	var err error
 	if view.State == InvitationAccepted {
 		err = inOrg(ctx, view.OrgID, func(ctx context.Context) error {
 			return acceptMembership(ctx, view.OrgID, userID)
@@ -265,6 +344,16 @@ func (s *Service) AcceptInvitation(ctx context.Context, token string, userID int
 	view.State = InvitationAccepted
 
 	return view, nil
+}
+
+// DeclineInvitationByID is DeclineInvitation without the link, for onboarding.
+func (s *Service) DeclineInvitationByID(ctx context.Context, id, userID int64, email string) error {
+	view, err := invitationByID(ctx, id, email)
+	if err != nil {
+		return fmt.Errorf("accounts: decline invitation: %w", err)
+	}
+
+	return decline(ctx, view, userID)
 }
 
 // DeclineInvitation moves a pending invitation to declined, for the invitee

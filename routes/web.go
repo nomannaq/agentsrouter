@@ -66,12 +66,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 			WithHead(head.Head{Title: "Invitation"})
 	})
 
-	// Verified, but not acting in an org: creating the first one, or accepting an invitation.
+	// Verified, with no current org needed: creating the first one, or answering an invitation.
+	// Someone who already has an org may answer one too; the invitation's email is the check.
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 		route.Get("/onboarding", onboarding.Show).Name("onboarding").
 			WithHead(head.Head{Title: "Create your organisation"})
 		route.Post("/onboarding", onboarding.Store).
 			Middleware(middleware.ThrottlePerMinute(5).WithBucket("onboarding"))
+		route.Post("/onboarding/invitations/{id}", onboarding.Join).Where("id", routing.Number).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-accept"))
+		route.Post("/onboarding/invitations/{id}/decline", onboarding.Decline).Where("id", routing.Number).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-accept"))
 
 		route.Post("/invitations/{token}", invitations.Update).
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-accept"))
