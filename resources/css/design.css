@@ -145,7 +145,8 @@
     @apply ring-border;
 }
 
-[data-slot='dialog-content'] {
+[data-slot='dialog-content'],
+[data-slot='invite-popover-content'] {
     --form-frame-width: 6px;
     --form-frame-radius: calc(var(--radius-xl) + var(--form-frame-width));
     border: var(--form-frame-width) solid color-mix(in oklab, var(--popover) 35%, var(--border));
@@ -153,7 +154,7 @@
     box-shadow: inset 0 0 0 1px var(--border);
 }
 
-[data-slot='dialog-content'] [data-slot='dialog-footer'] {
+:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer'] {
     border-top: 1px dashed var(--border);
     background: transparent;
     padding-block: 0.75rem;
@@ -312,6 +313,61 @@
         color var(--duration-instant) var(--ease-out),
         background-color var(--duration-instant) var(--ease-out),
         border-color var(--duration-instant) var(--ease-out);
+}
+
+/* The invite panel is laid out at its full size so the fields never move. */
+@media (prefers-reduced-motion: no-preference) {
+    [data-slot='invite-popover-content'] {
+        --invite-inline-inset: max(0px, calc(100% - var(--anchor-width)));
+        --invite-block-inset: max(0px, calc(100% - var(--anchor-height)));
+        --invite-top: 0px;
+        --invite-bottom: var(--invite-block-inset);
+        --invite-left: var(--invite-inline-inset);
+        --invite-right: 0px;
+        clip-path: inset(0 round var(--form-frame-radius));
+        transition:
+            clip-path 205ms ease-out,
+            background-color 145ms ease-out,
+            border-color 145ms ease-out,
+            box-shadow 145ms ease-out;
+    }
+
+    [data-slot='invite-popover-content'][data-side='top'] {
+        --invite-top: var(--invite-block-inset);
+        --invite-bottom: 0px;
+    }
+
+    [data-slot='invite-popover-content']:dir(rtl) {
+        --invite-left: 0px;
+        --invite-right: var(--invite-inline-inset);
+    }
+
+    [data-slot='invite-popover-content'] > * {
+        transition: opacity 145ms ease-out 10ms;
+    }
+
+    [data-slot='invite-popover-content']:is([data-starting-style], [data-ending-style]) {
+        clip-path: inset(
+            var(--invite-top) var(--invite-right) var(--invite-bottom) var(--invite-left) round var(--radius-lg)
+        );
+        background-color: var(--primary);
+        border-color: var(--primary);
+        box-shadow: inset 0 0 0 1px transparent;
+    }
+
+    [data-slot='invite-popover-content']:is([data-starting-style], [data-ending-style]) > * {
+        opacity: 0;
+    }
+
+    [data-slot='invite-popover-content'][data-ending-style] {
+        transition-duration: 145ms;
+        pointer-events: none;
+    }
+
+    [data-slot='invite-popover-content'][data-ending-style] > * {
+        transition-duration: var(--duration-fast);
+        transition-delay: 0s;
+    }
 }
 
 /* Popups enter with ease-out; small ones fast, dialogs and sheets slower.
