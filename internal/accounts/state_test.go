@@ -6,13 +6,14 @@ import (
 )
 
 func TestInvitationTransitions(t *testing.T) {
-	states := []InvitationState{InvitationPending, InvitationAccepted, InvitationRevoked, InvitationExpired}
+	states := []InvitationState{InvitationPending, InvitationAccepted, InvitationDeclined, InvitationRevoked, InvitationExpired}
 	if len(invitationTransitions) != len(states) {
 		t.Fatalf("transition table has %d states, want %d", len(invitationTransitions), len(states))
 	}
 
 	allowed := []struct{ from, to InvitationState }{
 		{InvitationPending, InvitationAccepted},
+		{InvitationPending, InvitationDeclined},
 		{InvitationPending, InvitationRevoked},
 		{InvitationPending, InvitationExpired},
 	}
@@ -41,7 +42,7 @@ func TestInvitationTransitions(t *testing.T) {
 }
 
 func TestInvitationFrom(t *testing.T) {
-	for _, to := range []InvitationState{InvitationAccepted, InvitationRevoked, InvitationExpired} {
+	for _, to := range []InvitationState{InvitationAccepted, InvitationDeclined, InvitationRevoked, InvitationExpired} {
 		got := invitationFrom(to)
 		if len(got) != 1 || got[0] != string(InvitationPending) {
 			t.Errorf("from %s = %v, want pending", to, got)
@@ -53,7 +54,7 @@ func TestInvitationFrom(t *testing.T) {
 }
 
 func TestParseInvitationState(t *testing.T) {
-	for _, state := range []InvitationState{InvitationPending, InvitationAccepted, InvitationRevoked, InvitationExpired} {
+	for _, state := range []InvitationState{InvitationPending, InvitationAccepted, InvitationDeclined, InvitationRevoked, InvitationExpired} {
 		got, err := ParseInvitationState(string(state))
 		if err != nil || got != state {
 			t.Fatalf("Parse(%q) = %q, %v", state, got, err)

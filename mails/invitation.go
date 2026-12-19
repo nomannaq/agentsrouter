@@ -13,6 +13,8 @@ type Invitation struct {
 	InviterName string
 	Role        string
 	URL         string
+	// Email is the invited address. Only that inbox gets this email, so naming it reveals nothing.
+	Email string
 }
 
 func (m Invitation) Build() mail.Message {

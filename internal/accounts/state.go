@@ -9,6 +9,7 @@ type InvitationState string
 const (
 	InvitationPending  InvitationState = "pending"
 	InvitationAccepted InvitationState = "accepted"
+	InvitationDeclined InvitationState = "declined"
 	InvitationRevoked  InvitationState = "revoked"
 	InvitationExpired  InvitationState = "expired"
 )
@@ -16,8 +17,9 @@ const (
 // invitationTransitions lists the states each state may move to.
 // A final state maps to an empty list.
 var invitationTransitions = map[InvitationState][]InvitationState{
-	InvitationPending:  {InvitationAccepted, InvitationRevoked, InvitationExpired},
+	InvitationPending:  {InvitationAccepted, InvitationDeclined, InvitationRevoked, InvitationExpired},
 	InvitationAccepted: {},
+	InvitationDeclined: {},
 	InvitationRevoked:  {},
 	InvitationExpired:  {},
 }
@@ -29,6 +31,8 @@ func ParseInvitationState(s string) (InvitationState, error) {
 		return InvitationPending, nil
 	case InvitationAccepted:
 		return InvitationAccepted, nil
+	case InvitationDeclined:
+		return InvitationDeclined, nil
 	case InvitationRevoked:
 		return InvitationRevoked, nil
 	case InvitationExpired:

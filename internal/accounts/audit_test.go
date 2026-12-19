@@ -385,6 +385,7 @@ func auditActions() []accounts.AuditAction {
 		accounts.AuditInvitationSent,
 		accounts.AuditInvitationRevoked,
 		accounts.AuditInvitationAccepted,
+		accounts.AuditInvitationDeclined,
 		accounts.AuditMemberRoleChanged,
 		accounts.AuditMemberRemoved,
 		accounts.AuditMemberLeft,

@@ -56,6 +56,8 @@ function describe(event: AuditEvent): ReactNode {
                     accepted the invitation to {named(event.target_label, 'a deleted invitation')} as {role}
                 </>
             );
+        case 'invitation.declined':
+            return <>declined the invitation to {named(event.target_label, 'a deleted invitation')}</>;
         case 'member.role_changed':
             return (
                 <>

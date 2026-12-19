@@ -23,7 +23,8 @@ type pageInvitation struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
-// Show renders the invitation. A guest learns only that one exists. A signed-in
+// Show renders the invitation. A guest learns only that one exists, and whether
+// to log in or sign up: sign-up already says when an email is taken. A signed-in
 // user who has not verified their email is sent to do that, and comes back here.
 // A pending invitation for someone else is the wrong-account page, which
 // names neither the invited email nor the org. Every other miss is not valid.
@@ -74,11 +75,15 @@ func showGuest(r *web.Request, token string) *web.Response {
 	if !exists {
 		return render(nil, http.StatusNotFound)
 	}
+	hasAccount, err := services.From(r).Accounts.InvitationHasAccount(r, token)
+	if err != nil {
+		return web.Fail(err)
+	}
 	if err := RememberReturn(r, token); err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Invitation", inertia.Props{"guest": true})
+	return inertia.Render("Invitation", inertia.Props{"guest": true, "has_account": hasAccount})
 }
 
 func invitationMissing(r *web.Request, token, email string) *web.Response {
@@ -114,6 +119,27 @@ func Update(r *web.Request) *web.Response {
 
 	orgs.SetCurrent(r, view.OrgID)
 	inertia.Flash(r, "status", "You joined "+view.OrgName+".")
+
+	return web.RedirectRoute("dashboard")
+}
+
+// Decline turns the invitation down. Only the invitee can: the same token and
+// verified email check as accepting.
+func Decline(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	token := r.PathValue("token")
+	err := services.From(r).Accounts.DeclineInvitation(r, token, user.ID, user.Email)
+	if errors.Is(err, accounts.ErrInvitationNotFound) {
+		return render(nil, http.StatusNotFound)
+	}
+	if errors.Is(err, accounts.ErrInvitationNotPending) {
+		return web.RedirectRoute("invitations.show", token)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "status", "Invitation declined.")
 
 	return web.RedirectRoute("dashboard")
 }

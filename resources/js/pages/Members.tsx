@@ -50,8 +50,10 @@ type InvitationRow = {
     id: number;
     email: string;
     role: string;
+    state: 'pending' | 'declined' | 'expired';
     expires_at: string;
     created_at: string;
+    updated_at: string;
 };
 
 type Props = {
@@ -104,7 +106,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
         <>
             <div className="flex items-start justify-between gap-4">
                 <p className="max-w-prose text-sm text-muted-foreground">
-                    People in this organisation, and invitations that are still open.
+                    People in this organisation, and the invitations sent in the last 30 days.
                 </p>
                 {can_manage && (
                     <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
@@ -248,16 +250,16 @@ export default function Members({ members, invitations, can_manage, my_role, my_
             </Table>
             {invitations.length > 0 && (
                 <section className="grid gap-2">
-                    <h2 className="text-sm font-medium">Pending invitations</h2>
+                    <h2 className="text-sm font-medium">Invitations</h2>
                     <Table>
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Email</TableHead>
                                 <TableHead>Role</TableHead>
-                                <TableHead>Expires</TableHead>
+                                <TableHead>Status</TableHead>
                                 {can_manage && (
                                     <TableHead>
-                                        <span className="sr-only">Revoke</span>
+                                        <span className="sr-only">Actions</span>
                                     </TableHead>
                                 )}
                             </TableRow>
@@ -269,41 +271,16 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                     <TableCell>
                                         <Badge variant="secondary">{roleLabel(invitation.role)}</Badge>
                                     </TableCell>
-                                    <TableCell>{formatWhen(invitation.expires_at)}</TableCell>
+                                    <TableCell>
+                                        <InvitationStatus invitation={invitation} />
+                                    </TableCell>
                                     {can_manage && (
                                         <TableCell className="text-right">
-                                            <AlertDialog>
-                                                <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>
-                                                    Revoke
-                                                </AlertDialogTrigger>
-                                                <AlertDialogContent>
-                                                    <AlertDialogHeader>
-                                                        <AlertDialogTitle>Revoke invitation?</AlertDialogTitle>
-                                                        <AlertDialogDescription>
-                                                            {invitation.email} will not be able to join with this
-                                                            invitation.
-                                                        </AlertDialogDescription>
-                                                    </AlertDialogHeader>
-                                                    <AlertDialogFooter>
-                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                        <Form
-                                                            action={`/members/invitations/${invitation.id}`}
-                                                            method="delete"
-                                                        >
-                                                            {({ processing }) => (
-                                                                <AlertDialogAction
-                                                                    type="submit"
-                                                                    variant="destructive"
-                                                                    disabled={processing}
-                                                                >
-                                                                    {processing && <Spinner data-icon="inline-start" />}
-                                                                    Revoke
-                                                                </AlertDialogAction>
-                                                            )}
-                                                        </Form>
-                                                    </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                            </AlertDialog>
+                                            {invitation.state === 'pending' ? (
+                                                <RevokeInvitation invitation={invitation} />
+                                            ) : (
+                                                <InviteAgain invitation={invitation} />
+                                            )}
                                         </TableCell>
                                     )}
                                 </TableRow>
@@ -345,5 +322,77 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                 </AlertDialogContent>
             </AlertDialog>
         </>
+    );
+}
+
+// Text and a badge, so the state never depends on colour alone.
+function InvitationStatus({ invitation }: { invitation: InvitationRow }) {
+    switch (invitation.state) {
+        case 'pending':
+            return (
+                <div className="grid gap-1">
+                    <Badge variant="secondary">Pending</Badge>
+                    <span className="text-muted-foreground">Expires {formatWhen(invitation.expires_at)}</span>
+                </div>
+            );
+        case 'declined':
+            return (
+                <div className="grid gap-1">
+                    <Badge variant="outline">Declined</Badge>
+                    <span className="text-muted-foreground">{formatWhen(invitation.updated_at)}</span>
+                </div>
+            );
+        case 'expired':
+            return (
+                <div className="grid gap-1">
+                    <Badge variant="outline">Expired</Badge>
+                    <span className="text-muted-foreground">{formatWhen(invitation.expires_at)}</span>
+                </div>
+            );
+    }
+}
+
+function RevokeInvitation({ invitation }: { invitation: InvitationRow }) {
+    return (
+        <AlertDialog>
+            <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>Revoke</AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Revoke invitation?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {invitation.email} will not be able to join with this invitation.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <Form action={`/members/invitations/${invitation.id}`} method="delete">
+                        {({ processing }) => (
+                            <AlertDialogAction type="submit" variant="destructive" disabled={processing}>
+                                {processing && <Spinner data-icon="inline-start" />}
+                                Revoke
+                            </AlertDialogAction>
+                        )}
+                    </Form>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
+
+// Sends a new invitation with the same email and role.
+function InviteAgain({ invitation }: { invitation: InvitationRow }) {
+    return (
+        <Form action="/members/invitations" method="post" options={{ preserveScroll: true }}>
+            {({ processing }) => (
+                <>
+                    <input type="hidden" name="email" value={invitation.email} />
+                    <input type="hidden" name="role" value={invitation.role} />
+                    <Button type="submit" variant="ghost" size="sm" disabled={processing}>
+                        {processing && <Spinner data-icon="inline-start" />}
+                        Invite again
+                    </Button>
+                </>
+            )}
+        </Form>
     );
 }

@@ -27,7 +27,7 @@ func Show(r *web.Request) *web.Response {
 func Store(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if user.HasVerifiedEmail() {
-		return auth.RedirectIntendedRoute("dashboard")
+		return redirectAfterAuth(r)
 	}
 
 	if err := auth.SendVerificationLink(r, user); err != nil {

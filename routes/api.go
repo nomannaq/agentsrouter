@@ -15,7 +15,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/health", health)
 
 	route.Middleware(api.Key{}).Group(func(route *routing.Router) {
-		route.Get("/key", keys.Show)
+		route.Get("/key", keys.Show).Name("api.key")
 	})
 }
 

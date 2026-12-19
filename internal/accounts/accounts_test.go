@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"regexp"
 	"strings"
 	"testing"
@@ -564,7 +565,7 @@ func TestInvitationStateCheckMatchesGo(t *testing.T) {
 	for _, match := range regexp.MustCompile(`'([^']*)'`).FindAllStringSubmatch(def, -1) {
 		got[match[1]] = true
 	}
-	want := []accounts.InvitationState{accounts.InvitationPending, accounts.InvitationAccepted, accounts.InvitationRevoked, accounts.InvitationExpired}
+	want := []accounts.InvitationState{accounts.InvitationPending, accounts.InvitationAccepted, accounts.InvitationDeclined, accounts.InvitationRevoked, accounts.InvitationExpired}
 	if len(got) != len(want) {
 		t.Fatalf("check %s has %d values, want %d", def, len(got), len(want))
 	}
@@ -652,6 +653,16 @@ func TestAnExpiredInvitationIsNotPendingAndTheSweepExpiresIt(t *testing.T) {
 	if _, err := tests.Accounts(t).AcceptInvitation(ctx, token, invitee.ID, invitee.Email); !errors.Is(err, accounts.ErrInvitationNotPending) {
 		t.Fatalf("accept expired: %v, want ErrInvitationNotPending", err)
 	}
+	// Still 'pending' in the table until the sweep, but onboarding neither lists nor accepts it.
+	if pending, err := tests.Accounts(t).PendingInvitationsFor(ctx, invitee.Email); err != nil || len(pending) != 0 {
+		t.Fatalf("pending = %+v, %v; want none", pending, err)
+	}
+	if _, err := tests.Accounts(t).AcceptInvitationByID(ctx, id, invitee.ID, invitee.Email); !errors.Is(err, accounts.ErrInvitationNotPending) {
+		t.Fatalf("accept expired by id: %v, want ErrInvitationNotPending", err)
+	}
+	if err := tests.Accounts(t).DeclineInvitationByID(ctx, id, invitee.ID, invitee.Email); !errors.Is(err, accounts.ErrInvitationNotPending) {
+		t.Fatalf("decline expired by id: %v, want ErrInvitationNotPending", err)
+	}
 	n, err := tests.Accounts(t).ExpireInvitations(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -683,6 +694,101 @@ func TestARevokedInvitationCannotBeAccepted(t *testing.T) {
 	}
 	if _, err := svc.AcceptInvitation(ctx, token, invitee.ID, invitee.Email); !errors.Is(err, accounts.ErrInvitationNotPending) {
 		t.Fatalf("accept revoked: %v, want ErrInvitationNotPending", err)
+	}
+}
+
+func TestTheInviteeDeclines(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	owner, orgID := createOrg(t, ctx, client, "Ada")
+	invitee := client.Create(factories.User)
+	other := client.Create(factories.User)
+	token, id := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, invitee.Email, accounts.RoleMember)
+
+	svc := tests.Accounts(t)
+	if err := svc.DeclineInvitation(ctx, token, other.ID, other.Email); !errors.Is(err, accounts.ErrInvitationNotFound) {
+		t.Fatalf("decline with another email: %v, want ErrInvitationNotFound", err)
+	}
+	if err := svc.DeclineInvitation(ctx, token, invitee.ID, invitee.Email); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeclineInvitation(ctx, token, invitee.ID, invitee.Email); err != nil {
+		t.Fatalf("second decline: %v, want nil", err)
+	}
+	if _, err := svc.AcceptInvitation(ctx, token, invitee.ID, invitee.Email); !errors.Is(err, accounts.ErrInvitationNotPending) {
+		t.Fatalf("accept declined: %v, want ErrInvitationNotPending", err)
+	}
+	if err := svc.RevokeInvitation(ctx, orgID, owner.ID, id); !errors.Is(err, accounts.ErrInvalidTransition) {
+		t.Fatalf("revoke declined: %v, want ErrInvalidTransition", err)
+	}
+	view, err := svc.InvitationFor(ctx, token, invitee.Email)
+	if err != nil || view.State != accounts.InvitationDeclined {
+		t.Fatalf("state = %s, %v; want declined", view.State, err)
+	}
+
+	// Declining frees the (org, email) slot, so the owner can invite again.
+	invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, invitee.Email, accounts.RoleMember)
+}
+
+func TestInvitationsByVerifiedEmail(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	owner, orgID := createOrg(t, ctx, client, "Ada")
+	invitee := client.Create(factories.User)
+	other := client.Create(factories.User)
+	_, revokedID := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, invitee.Email, accounts.RoleMember)
+	svc := tests.Accounts(t)
+	if err := svc.RevokeInvitation(ctx, orgID, owner.ID, revokedID); err != nil {
+		t.Fatal(err)
+	}
+	_, id := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, invitee.Email, accounts.RoleAdmin)
+
+	pending, err := svc.PendingInvitationsFor(ctx, strings.ToUpper(invitee.Email))
+	if err != nil || len(pending) != 1 || pending[0].ID != id || pending[0].OrgName != "Ada" || pending[0].Role != accounts.RoleAdmin {
+		t.Fatalf("pending = %+v, %v; want only %d", pending, err, id)
+	}
+	if mine, err := svc.PendingInvitationsFor(ctx, other.Email); err != nil || len(mine) != 0 {
+		t.Fatalf("other's pending = %+v, %v; want none", mine, err)
+	}
+
+	if _, err := svc.AcceptInvitationByID(ctx, id, other.ID, other.Email); !errors.Is(err, accounts.ErrInvitationNotFound) {
+		t.Fatalf("accept with another email: %v, want ErrInvitationNotFound", err)
+	}
+	if err := svc.DeclineInvitationByID(ctx, id, other.ID, other.Email); !errors.Is(err, accounts.ErrInvitationNotFound) {
+		t.Fatalf("decline with another email: %v, want ErrInvitationNotFound", err)
+	}
+	if _, err := svc.AcceptInvitationByID(ctx, revokedID, invitee.ID, invitee.Email); !errors.Is(err, accounts.ErrInvitationNotPending) {
+		t.Fatalf("accept revoked: %v, want ErrInvitationNotPending", err)
+	}
+
+	view, err := svc.AcceptInvitationByID(ctx, id, invitee.ID, invitee.Email)
+	if err != nil || view.OrgID != orgID {
+		t.Fatalf("accept = %+v, %v", view, err)
+	}
+	if _, err := svc.AcceptInvitationByID(ctx, id, invitee.ID, invitee.Email); err != nil {
+		t.Fatalf("second accept: %v, want nil", err)
+	}
+	if role, err := svc.Role(ctx, orgID, invitee.ID); err != nil || role != accounts.RoleAdmin {
+		t.Fatalf("role = %s, %v; want admin", role, err)
+	}
+	if err := svc.DeclineInvitationByID(ctx, id, invitee.ID, invitee.Email); !errors.Is(err, accounts.ErrInvitationNotPending) {
+		t.Fatalf("decline accepted: %v, want ErrInvitationNotPending", err)
+	}
+}
+
+func TestARevokedInvitationCannotBeDeclined(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	owner, orgID := createOrg(t, ctx, client, "Ada")
+	invitee := client.Create(factories.User)
+	token, id := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, invitee.Email, accounts.RoleMember)
+
+	svc := tests.Accounts(t)
+	if err := svc.RevokeInvitation(ctx, orgID, owner.ID, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeclineInvitation(ctx, token, invitee.ID, invitee.Email); !errors.Is(err, accounts.ErrInvitationNotPending) {
+		t.Fatalf("decline revoked: %v, want ErrInvitationNotPending", err)
 	}
 }
 
@@ -731,6 +837,70 @@ func TestASecondPendingInviteIsRefusedUntilTheFirstIsRevoked(t *testing.T) {
 	if len(listed) != 1 || listed[0].Email != email || listed[0].Role != accounts.RoleMember || listed[0].InvitedBy == nil || *listed[0].InvitedBy != owner.ID {
 		t.Fatalf("pending = %+v", listed)
 	}
+}
+
+// The list says what happened to each invitation: open, declined or expired.
+// Accepted ones are members, revoked ones were closed by the org, and anything
+// closed over 30 days ago drops off.
+func TestTheInvitationListShowsWhatHappened(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	owner, orgID := createOrg(t, ctx, client, "Ada")
+	svc := tests.Accounts(t)
+	decliner := client.Create(factories.User)
+	joiner := client.Create(factories.User)
+
+	pendingID := inviteID(t, ctx, orgID, owner.ID, "pending@example.com")
+	lateID := inviteID(t, ctx, orgID, owner.ID, "late@example.com")
+	oldID := inviteID(t, ctx, orgID, owner.ID, "old@example.com")
+	revokedID := inviteID(t, ctx, orgID, owner.ID, "revoked@example.com")
+	declineToken, declinedID := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, decliner.Email, accounts.RoleMember)
+	joinToken, _ := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, joiner.Email, accounts.RoleMember)
+
+	if err := svc.DeclineInvitation(ctx, declineToken, decliner.ID, decliner.Email); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AcceptInvitation(ctx, joinToken, joiner.ID, joiner.Email); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RevokeInvitation(ctx, orgID, owner.ID, revokedID); err != nil {
+		t.Fatal(err)
+	}
+	if err := accounts.InOrg(ctx, orgID, func(ctx context.Context) error {
+		// Past its expiry but not yet swept: still 'pending' in the table.
+		if _, err := db.Exec(ctx, "update invitations set expires_at = now() - interval '1 hour' where id = ?", lateID); err != nil {
+			return err
+		}
+		_, err := db.Exec(ctx, "update invitations set state = 'expired', updated_at = now() - interval '31 days' where id = ?", oldID)
+
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	listed, err := svc.Invitations(ctx, orgID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[int64]accounts.InvitationState{}
+	for _, row := range listed {
+		got[row.ID] = row.State
+	}
+	want := map[int64]accounts.InvitationState{
+		pendingID:  accounts.InvitationPending,
+		lateID:     accounts.InvitationExpired,
+		declinedID: accounts.InvitationDeclined,
+	}
+	if !maps.Equal(got, want) {
+		t.Fatalf("listed states = %v, want %v", got, want)
+	}
+}
+
+func inviteID(t *testing.T, ctx context.Context, orgID, ownerID int64, email string) int64 {
+	t.Helper()
+	_, id := invite(t, ctx, orgID, ownerID, accounts.RoleOwner, email, accounts.RoleMember)
+
+	return id
 }
 
 func TestAnotherOrgCannotRevokeAnInvitation(t *testing.T) {
