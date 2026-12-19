@@ -190,6 +190,17 @@ func (s *Service) InvitationFor(ctx context.Context, token, email string) (Invit
 	return view, nil
 }
 
+// InvitationExists reports whether this token is a pending, unexpired
+// invitation for an org that still exists. It does not identify the email or the org.
+func (s *Service) InvitationExists(ctx context.Context, token string) (bool, error) {
+	exists, err := db.SelectOne[bool](ctx, "select invitation_token_exists(?)", hashInvitation(token))
+	if err != nil {
+		return false, fmt.Errorf("accounts: invitation exists: %w", err)
+	}
+
+	return exists, nil
+}
+
 // AcceptInvitation moves a pending invitation to accepted and adds the user
 // with the invitation's role. Someone who is already a member keeps their role.
 // Accepting the same invitation again is success once that membership exists.

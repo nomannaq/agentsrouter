@@ -59,10 +59,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
 	})
 
-	// Verified, but not acting in an org: creating the first one, or accepting an invitation.
-	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
+	// Public: a guest can see that an invitation exists. The web group already starts the session.
+	route.Group(func(route *routing.Router) {
 		route.Get("/invitations/{token}", invitations.Show).Name("invitations.show").
 			WithHead(head.Head{Title: "Invitation"})
+	})
+
+	// Verified, but not acting in an org: creating the first one, or accepting an invitation.
+	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 		route.Get("/onboarding", onboarding.Show).Name("onboarding").
 			WithHead(head.Head{Title: "Create your organisation"})
 		route.Post("/onboarding", onboarding.Store).
@@ -70,6 +74,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Post("/invitations/{token}", invitations.Update).
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-accept"))
+		route.Post("/invitations/{token}/switch", invitations.Switch).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-switch"))
 	})
 
 	// The dashboard: logged in, with a verified email

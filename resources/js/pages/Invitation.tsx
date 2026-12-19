@@ -1,7 +1,6 @@
-import { Form, usePage } from '@inertiajs/react';
-import { CheckIcon } from 'lucide-react';
+import { Form, Link, usePage } from '@inertiajs/react';
+import { CheckIcon, LogOutIcon } from 'lucide-react';
 
-import { EmptyState } from '@/components/empty-state';
 import { TextLink } from '@/components/text-link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,6 +20,9 @@ type InvitationDetails = {
 
 type Props = {
     invitation: InvitationDetails | null;
+    wrong_account?: boolean;
+    signed_in_as?: string;
+    guest?: boolean;
 };
 
 const closedMessage: Record<Exclude<InvitationState, 'pending'>, string> = {
@@ -35,13 +37,25 @@ function formatWhen(value: string) {
     return dateTimeFormat.format(new Date(value));
 }
 
-export default function Invitation({ invitation }: Props) {
+export default function Invitation({ invitation, wrong_account, signed_in_as, guest }: Props) {
+    if (guest) {
+        return <Guest />;
+    }
+
+    if (wrong_account && signed_in_as) {
+        return <WrongAccount email={signed_in_as} />;
+    }
+
     if (!invitation) {
         return (
-            <EmptyState
-                title="This invitation isn't valid"
-                description="It may have expired, or it was sent to a different email address than the one you're signed in with."
-            />
+            <section className="grid gap-4">
+                <div className="grid gap-2">
+                    <h1 className="text-xl font-semibold">This invitation isn't valid</h1>
+                    <p className="text-sm text-muted-foreground">
+                        The link may be wrong, or the invitation was revoked or has expired.
+                    </p>
+                </div>
+            </section>
         );
     }
 
@@ -57,6 +71,55 @@ export default function Invitation({ invitation }: Props) {
                 )}
             </div>
             {invitation.state === 'pending' ? <Accept /> : <Closed state={invitation.state} />}
+        </section>
+    );
+}
+
+function Guest() {
+    return (
+        <section className="grid gap-4">
+            <div className="grid gap-2">
+                <h1 className="text-xl font-semibold">You've been invited to join an organisation on agentsrouter</h1>
+                <p className="text-sm text-muted-foreground">
+                    Create an account or log in with the email address this invitation was sent to.
+                </p>
+            </div>
+            <div className="grid gap-2">
+                <Button render={<Link href="/register" />}>Create account</Button>
+                <Button variant="outline" render={<Link href="/login" />}>
+                    Log in
+                </Button>
+            </div>
+        </section>
+    );
+}
+
+function WrongAccount({ email }: { email: string }) {
+    const { url } = usePage();
+
+    return (
+        <section className="grid gap-4">
+            <div className="grid gap-2">
+                <h1 className="text-xl font-semibold">This invitation is for a different account</h1>
+                <p className="text-sm text-muted-foreground">
+                    You're signed in as <strong>{email}</strong>. This invitation was sent to another email address.
+                </p>
+            </div>
+            <div className="grid gap-3">
+                <Form action={`${url}/switch`} method="post">
+                    {({ processing }) => (
+                        <Button type="submit" disabled={processing}>
+                            {processing ? (
+                                <Spinner data-icon="inline-start" />
+                            ) : (
+                                <LogOutIcon data-icon="inline-start" />
+                            )}
+                            Sign out and switch account
+                        </Button>
+                    )}
+                </Form>
+                <TextLink href="/overview">Go to dashboard</TextLink>
+            </div>
         </section>
     );
 }
@@ -80,6 +143,9 @@ function Closed({ state }: { state: Exclude<InvitationState, 'pending'> }) {
     return (
         <div className="grid gap-3">
             <p className="text-sm">{closedMessage[state]}</p>
+            {state !== 'accepted' && (
+                <p className="text-sm text-muted-foreground">Ask the person who invited you to send a new one.</p>
+            )}
             <TextLink href="/overview">Go to the dashboard</TextLink>
         </div>
     );

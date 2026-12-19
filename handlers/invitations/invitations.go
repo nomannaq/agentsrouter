@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -22,19 +23,78 @@ type pageInvitation struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
-// Show renders the invitation for the signed-in user's email.
-// A token that belongs to someone else renders the same not-valid page.
+// Show renders the invitation. A guest learns only that one exists. A signed-in
+// user who has not verified their email is sent to do that, and comes back here.
+// A pending invitation for someone else is the wrong-account page, which
+// names neither the invited email nor the org. Every other miss is not valid.
 func Show(r *web.Request) *web.Response {
+	token := r.PathValue("token")
 	user := models.CurrentUser(r)
-	view, err := services.From(r).Accounts.InvitationFor(r, r.PathValue("token"), user.Email)
+	if user == nil {
+		return showGuest(r, token)
+	}
+	if !user.HasVerifiedEmail() {
+		if err := RememberReturn(r, token); err != nil {
+			return web.Fail(err)
+		}
+
+		return web.RedirectRoute("verification.notice")
+	}
+
+	view, err := services.From(r).Accounts.InvitationFor(r, token, user.Email)
 	if errors.Is(err, accounts.ErrInvitationNotFound) {
-		return render(nil, http.StatusNotFound)
+		return invitationMissing(r, token, user.Email)
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return render(&view, 0)
+}
+
+// Switch signs out and returns to this invitation. Logout replaces the
+// session on this POST; the following GET stores the return path, so
+// logging in comes back here.
+func Switch(r *web.Request) *web.Response {
+	if err := auth.Logout(r); err != nil {
+		return web.Fail(err)
+	}
+
+	// Stops the back button from showing pages seen while logged in.
+	inertia.ClearHistory(r)
+
+	return web.RedirectRoute("invitations.show", r.PathValue("token"))
+}
+
+func showGuest(r *web.Request, token string) *web.Response {
+	exists, err := services.From(r).Accounts.InvitationExists(r, token)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !exists {
+		return render(nil, http.StatusNotFound)
+	}
+	if err := RememberReturn(r, token); err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Invitation", inertia.Props{"guest": true})
+}
+
+func invitationMissing(r *web.Request, token, email string) *web.Response {
+	exists, err := services.From(r).Accounts.InvitationExists(r, token)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !exists {
+		return render(nil, http.StatusNotFound)
+	}
+
+	return inertia.Render("Invitation", inertia.Props{
+		"invitation":    nil,
+		"wrong_account": true,
+		"signed_in_as":  email,
+	})
 }
 
 // Update accepts the invitation and switches the dashboard to that org.
