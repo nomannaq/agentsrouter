@@ -267,6 +267,56 @@ func (s *Service) AcceptInvitation(ctx context.Context, token string, userID int
 	return view, nil
 }
 
+// DeclineInvitation moves a pending invitation to declined, for the invitee
+// whose verified email it was sent to. Declining again is success.
+func (s *Service) DeclineInvitation(ctx context.Context, token string, userID int64, email string) error {
+	view, err := s.InvitationFor(ctx, token, email)
+	if err != nil {
+		return err
+	}
+
+	return decline(ctx, view, userID)
+}
+
+func decline(ctx context.Context, view InvitationView, userID int64) error {
+	if view.State == InvitationDeclined {
+		return nil
+	}
+	if view.State != InvitationPending {
+		return fmt.Errorf("accounts: decline invitation: %w", ErrInvitationNotPending)
+	}
+
+	err := inOrg(ctx, view.OrgID, func(ctx context.Context) error {
+		now := date.Now(ctx)
+		n, err := execCount(ctx, `
+			update invitations
+			set state = ?, updated_at = ?
+			where id = ? and org_id = ? and state = any(?::text[]) and expires_at > ?`,
+			string(InvitationDeclined), now, view.ID, view.OrgID, invitationFrom(InvitationDeclined), now)
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			return record(ctx, view.OrgID, &userID, AuditInvitationDeclined, view.ID, "")
+		}
+
+		state, err := db.SelectOne[string](ctx, "select state from invitations where id = ? and org_id = ?", view.ID, view.OrgID)
+		if err != nil {
+			return err
+		}
+		if InvitationState(state) == InvitationDeclined {
+			return nil
+		}
+
+		return ErrInvitationNotPending
+	})
+	if err != nil {
+		return fmt.Errorf("accounts: decline invitation: %w", err)
+	}
+
+	return nil
+}
+
 // ExpireInvitations marks pending invitations past their expiry as expired.
 func (s *Service) ExpireInvitations(ctx context.Context) (int64, error) {
 	n, err := db.SelectOne[int64](ctx, "select expire_invitations()")

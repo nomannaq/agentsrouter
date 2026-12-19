@@ -387,6 +387,38 @@ func TestResendAfterVerifyingReturnsToTheInvitation(t *testing.T) {
 	client.Post("/email/verification-notification", nil).AssertRedirect(path)
 }
 
+func TestAnInviteeDeclinesTheInvitation(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	invitee := client.Create(factories.User)
+	other := client.Create(factories.User)
+	token, id, err := tests.Accounts(t).Invite(client.Context(), orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, invitee.Email, accounts.RoleMember)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/invitations/" + token
+
+	client.Post(path+"/decline", nil).AssertRedirect("/login")
+	client.ActingAs(&other).Post(path+"/decline", nil).AssertNotFound()
+
+	client.ActingAs(&invitee).Post(path+"/decline", nil).
+		AssertRedirect("/overview").
+		AssertFlash("status", "Invitation declined.")
+	client.ActingAs(&invitee).Get(path).AssertOK().
+		AssertProp("invitation.state", "declined")
+	client.ActingAs(&invitee).Post(path, nil).AssertRedirect(path)
+
+	ids, err := tests.Accounts(t).OrgIDs(client.Context(), invitee.ID)
+	if err != nil || len(ids) != 0 {
+		t.Fatalf("orgs = %v, %v; want none", ids, err)
+	}
+	tests.InOrg(t, client.Context(), orgID)
+	actor, err := db.SelectOne[int64](client.Context(), "select actor_user_id from audit_events where org_id = ? and action = ? and target_id = ?", orgID, string(accounts.AuditInvitationDeclined), id)
+	if err != nil || actor != invitee.ID {
+		t.Fatalf("declined audit actor = %d, %v; want %d", actor, err, invitee.ID)
+	}
+}
+
 func assertInvitationExists(t *testing.T, ctx context.Context, token string, want bool) {
 	t.Helper()
 

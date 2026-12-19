@@ -9,7 +9,7 @@ import { roleLabel } from '@/lib/roles';
 
 // Auth layout (app.tsx): this route is not behind orgs.Member, so the invitee may have no current org for the sidebar.
 
-type InvitationState = 'pending' | 'accepted' | 'revoked' | 'expired';
+type InvitationState = 'pending' | 'accepted' | 'declined' | 'revoked' | 'expired';
 
 type InvitationDetails = {
     org_name: string;
@@ -28,6 +28,7 @@ type Props = {
 
 const closedMessage: Record<Exclude<InvitationState, 'pending'>, string> = {
     accepted: 'This invitation has already been accepted.',
+    declined: 'You declined this invitation.',
     revoked: 'This invitation was revoked.',
     expired: 'This invitation has expired.',
 };
@@ -135,14 +136,26 @@ function Accept() {
     const { url } = usePage();
 
     return (
-        <Form action={url} method="post">
-            {({ processing }) => (
-                <Button type="submit" disabled={processing}>
-                    {processing ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
-                    Accept
-                </Button>
-            )}
-        </Form>
+        <div className="grid gap-3">
+            <div className="flex gap-2">
+                <Form action={url} method="post">
+                    {({ processing }) => (
+                        <Button type="submit" disabled={processing}>
+                            {processing ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
+                            Accept
+                        </Button>
+                    )}
+                </Form>
+                <Form action={`${url}/decline`} method="post">
+                    {({ processing }) => (
+                        <Button type="submit" variant="outline" disabled={processing}>
+                            Decline
+                        </Button>
+                    )}
+                </Form>
+            </div>
+            <TextLink href="/overview">Decide later</TextLink>
+        </div>
     );
 }
 
@@ -150,7 +163,7 @@ function Closed({ state }: { state: Exclude<InvitationState, 'pending'> }) {
     return (
         <div className="grid gap-3">
             <p className="text-sm">{closedMessage[state]}</p>
-            {state !== 'accepted' && (
+            {(state === 'revoked' || state === 'expired') && (
                 <p className="text-sm text-muted-foreground">Ask the person who invited you to send a new one.</p>
             )}
             <TextLink href="/overview">Go to the dashboard</TextLink>

@@ -75,6 +75,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Post("/invitations/{token}", invitations.Update).
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-accept"))
+		route.Post("/invitations/{token}/decline", invitations.Decline).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-accept"))
 		route.Post("/invitations/{token}/switch", invitations.Switch).
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-switch"))
 	})

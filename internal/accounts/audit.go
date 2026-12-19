@@ -20,6 +20,7 @@ const (
 	AuditInvitationSent     AuditAction = "invitation.sent"
 	AuditInvitationRevoked  AuditAction = "invitation.revoked"
 	AuditInvitationAccepted AuditAction = "invitation.accepted"
+	AuditInvitationDeclined AuditAction = "invitation.declined"
 	AuditMemberRoleChanged  AuditAction = "member.role_changed"
 	AuditMemberRemoved      AuditAction = "member.removed"
 	AuditMemberLeft         AuditAction = "member.left"
@@ -42,6 +43,8 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditInvitationRevoked, nil
 	case AuditInvitationAccepted:
 		return AuditInvitationAccepted, nil
+	case AuditInvitationDeclined:
+		return AuditInvitationDeclined, nil
 	case AuditMemberRoleChanged:
 		return AuditMemberRoleChanged, nil
 	case AuditMemberRemoved:
@@ -94,6 +97,7 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 					when 'invitation.sent' then invitations.email
 					when 'invitation.revoked' then invitations.email
 					when 'invitation.accepted' then invitations.email
+					when 'invitation.declined' then invitations.email
 					when 'member.role_changed' then targets.name
 					when 'member.removed' then targets.name
 					when 'member.left' then targets.name
@@ -108,7 +112,7 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 				and audit_events.action in ('key.created', 'key.revoked')
 			left join invitations on invitations.id = audit_events.target_id
 				and invitations.org_id = audit_events.org_id
-				and audit_events.action in ('invitation.sent', 'invitation.revoked', 'invitation.accepted')
+				and audit_events.action in ('invitation.sent', 'invitation.revoked', 'invitation.accepted', 'invitation.declined')
 			left join users as targets on targets.id = audit_events.target_id
 				and audit_events.action in ('member.role_changed', 'member.removed', 'member.left')
 			where audit_events.org_id = ?

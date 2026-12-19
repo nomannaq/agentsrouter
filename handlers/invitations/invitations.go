@@ -123,6 +123,27 @@ func Update(r *web.Request) *web.Response {
 	return web.RedirectRoute("dashboard")
 }
 
+// Decline turns the invitation down. Only the invitee can: the same token and
+// verified email check as accepting.
+func Decline(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	token := r.PathValue("token")
+	err := services.From(r).Accounts.DeclineInvitation(r, token, user.ID, user.Email)
+	if errors.Is(err, accounts.ErrInvitationNotFound) {
+		return render(nil, http.StatusNotFound)
+	}
+	if errors.Is(err, accounts.ErrInvitationNotPending) {
+		return web.RedirectRoute("invitations.show", token)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "status", "Invitation declined.")
+
+	return web.RedirectRoute("dashboard")
+}
+
 func render(view *accounts.InvitationView, status int) *web.Response {
 	var invitation any
 	if view != nil {
