@@ -427,3 +427,13 @@ func assertInvitationExists(t *testing.T, ctx context.Context, token string, wan
 		t.Fatalf("InvitationExists = %v, %v; want %v", got, err, want)
 	}
 }
+
+// A dead link still offers a way on: logging in for a guest, the dashboard when signed in.
+func TestAnInvalidInvitationOffersAWayOn(t *testing.T) {
+	client := tests.New(t)
+	user, _ := tests.VerifiedUser(t, client)
+
+	client.Get("/invitations/not-a-real-token").AssertNotFound().AssertProp("user", nil)
+	client.ActingAs(&user).Get("/invitations/not-a-real-token").AssertNotFound().
+		AssertProp("user.email", user.Email)
+}

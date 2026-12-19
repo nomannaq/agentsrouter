@@ -56,7 +56,9 @@ func Onboarding(r *web.Request) *web.Response {
 	}
 	invited := make([]string, 0, len(pending))
 	for _, row := range pending {
-		invited = append(invited, row.Email)
+		if row.Pending() {
+			invited = append(invited, row.Email)
+		}
 	}
 
 	return inertia.Render("onboarding/Invite", inertia.Props{

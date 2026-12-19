@@ -17,14 +17,20 @@ import (
 // The invitation email states this same period.
 const invitationTTL = 7 * 24 * time.Hour
 
-// Invitation is a pending invitation as listed. The token is not stored.
+// invitationHistory is how long a declined or expired invitation stays listed,
+// so whoever invited can see what happened and invite again.
+const invitationHistory = 30 * 24 * time.Hour
+
+// Invitation is an invitation as listed. The token is not stored.
 type Invitation struct {
-	ID        int64     `db:"id"`
-	Email     string    `db:"email"`
-	Role      Role      `db:"role"`
-	InvitedBy *int64    `db:"invited_by"`
-	ExpiresAt time.Time `db:"expires_at"`
-	CreatedAt time.Time `db:"created_at"`
+	ID        int64           `db:"id"`
+	Email     string          `db:"email"`
+	Role      Role            `db:"role"`
+	State     InvitationState `db:"state"`
+	InvitedBy *int64          `db:"invited_by"`
+	ExpiresAt time.Time       `db:"expires_at"`
+	CreatedAt time.Time       `db:"created_at"`
+	UpdatedAt time.Time       `db:"updated_at"`
 }
 
 // InvitationView is an invitation found by its token and the invitee's email.
@@ -93,18 +99,23 @@ func (s *Service) Invite(ctx context.Context, orgID int64, actor Actor, email st
 	return token, id, nil
 }
 
-// Invitations returns the org's pending invitations, newest first.
+// Invitations returns the org's open invitations and those declined or expired
+// in the last 30 days, newest first. Accepted ones are members; revoked ones
+// were closed by the org itself. A pending invitation past its expiry is
+// reported as expired, before the hourly sweep gets to it.
 func (s *Service) Invitations(ctx context.Context, orgID int64) ([]Invitation, error) {
 	var rows []Invitation
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		var err error
-		rows, err = db.Table("invitations").
-			Select("id", "email", "role", "invited_by", "expires_at", "created_at").
-			WhereEq("org_id", orgID).
-			WhereEq("state", string(InvitationPending)).
-			OrderByDesc("created_at").
-			OrderByDesc("id").
-			Get[Invitation](ctx)
+		rows, err = db.Select[Invitation](ctx, `
+			select id, email, role, state, invited_by, expires_at, created_at, updated_at
+			from invitations
+			where org_id = ?
+			  and (state = ? or (state = any(?::text[]) and updated_at > ?))
+			order by created_at desc, id desc`,
+			orgID, string(InvitationPending),
+			[]string{string(InvitationDeclined), string(InvitationExpired)},
+			date.Now(ctx).Add(-invitationHistory))
 
 		return err
 	})
@@ -112,7 +123,22 @@ func (s *Service) Invitations(ctx context.Context, orgID int64) ([]Invitation, e
 		return nil, fmt.Errorf("accounts: invitations: %w", err)
 	}
 
+	now := date.Now(ctx)
+	for i := range rows {
+		if _, err := ParseInvitationState(string(rows[i].State)); err != nil {
+			return nil, fmt.Errorf("accounts: invitations: %w", err)
+		}
+		if rows[i].State == InvitationPending && !rows[i].ExpiresAt.After(now) {
+			rows[i].State = InvitationExpired
+		}
+	}
+
 	return rows, nil
+}
+
+// Pending reports whether the invitation is still open.
+func (i Invitation) Pending() bool {
+	return i.State == InvitationPending
 }
 
 // RevokeInvitation moves a pending invitation to revoked.

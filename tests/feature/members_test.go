@@ -267,3 +267,30 @@ func TestSwitchingOrg(t *testing.T) {
 		AssertSessionHas("org_id", second)
 	client.ActingAs(&user).Post("/orgs/nope/switch", nil).AssertNotFound()
 }
+
+// The owner sees that an invitation was declined and can send a new one.
+func TestADeclinedInvitationShowsAndCanBeSentAgain(t *testing.T) {
+	client := tests.New(t)
+	mailtest.New(client)
+	owner, orgID := tests.VerifiedUser(t, client)
+	invitee := client.Create(factories.User)
+	token, _, err := tests.Accounts(t).Invite(client.Context(), orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, invitee.Email, accounts.RoleAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tests.Accounts(t).DeclineInvitation(client.Context(), token, invitee.ID, invitee.Email); err != nil {
+		t.Fatal(err)
+	}
+
+	as := client.ActingAs(&owner)
+	as.Get("/members").AssertOK().
+		AssertPropCount("invitations", 1).
+		AssertProp("invitations.0.state", "declined")
+
+	as.From("/members").Post("/members/invitations", url.Values{"email": {invitee.Email}, "role": {"admin"}}).
+		AssertRedirect("/members").
+		AssertPropCount("invitations", 2).
+		AssertProp("invitations.0.state", "pending").
+		AssertProp("invitations.0.role", "admin").
+		AssertProp("invitations.1.state", "declined")
+}

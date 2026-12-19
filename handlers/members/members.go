@@ -4,6 +4,7 @@ package members
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -27,12 +28,16 @@ type listedMember struct {
 	JoinedAt time.Time `json:"joined_at"`
 }
 
+// listedInvitation is one invitation row. UpdatedAt is when it was declined or
+// expired; for a pending one it is when it was sent.
 type listedInvitation struct {
 	ID        int64     `json:"id"`
 	Email     string    `json:"email"`
 	Role      string    `json:"role"`
+	State     string    `json:"state"`
 	ExpiresAt time.Time `json:"expires_at"`
 	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type roleForm struct {
@@ -63,7 +68,7 @@ func Index(r *web.Request) *web.Response {
 
 	return inertia.Render("Members", inertia.Props{
 		"members":     listMembers(rows),
-		"invitations": listInvitations(pending),
+		"invitations": listInvitations(pending, rows),
 		"can_manage":  can,
 		"my_role":     string(role),
 		"my_user_id":  user.ID,
@@ -166,15 +171,27 @@ func listMembers(rows []accounts.Member) []listedMember {
 	return listed
 }
 
-func listInvitations(rows []accounts.Invitation) []listedInvitation {
+// listInvitations leaves out a declined or expired invitation for someone who
+// has since joined: there is nothing left to do about it.
+func listInvitations(rows []accounts.Invitation, members []accounts.Member) []listedInvitation {
+	joined := make(map[string]bool, len(members))
+	for _, member := range members {
+		joined[strings.ToLower(member.Email)] = true
+	}
+
 	listed := make([]listedInvitation, 0, len(rows))
 	for _, row := range rows {
+		if !row.Pending() && joined[strings.ToLower(row.Email)] {
+			continue
+		}
 		listed = append(listed, listedInvitation{
 			ID:        row.ID,
 			Email:     row.Email,
 			Role:      string(row.Role),
+			State:     string(row.State),
 			ExpiresAt: row.ExpiresAt,
 			CreatedAt: row.CreatedAt,
+			UpdatedAt: row.UpdatedAt,
 		})
 	}
 

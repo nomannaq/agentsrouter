@@ -49,16 +49,7 @@ export default function Invitation({ invitation, wrong_account, signed_in_as, gu
     }
 
     if (!invitation) {
-        return (
-            <section className="grid gap-4">
-                <div className="grid gap-2">
-                    <h1 className="text-xl font-semibold">This invitation isn't valid</h1>
-                    <p className="text-sm text-muted-foreground">
-                        The link may be wrong, or the invitation was revoked or has expired.
-                    </p>
-                </div>
-            </section>
-        );
+        return <Invalid />;
     }
 
     return (
@@ -73,6 +64,32 @@ export default function Invitation({ invitation, wrong_account, signed_in_as, gu
                 )}
             </div>
             {invitation.state === 'pending' ? <Accept /> : <Closed state={invitation.state} />}
+        </section>
+    );
+}
+
+// A dead end still needs a way out: the dashboard when signed in, logging in otherwise.
+function Invalid() {
+    const { user } = usePage<{ user: { name: string; email: string } | null }>().props;
+
+    return (
+        <section className="grid gap-4">
+            <div className="grid gap-2">
+                <h1 className="text-xl font-semibold">This invitation isn't valid</h1>
+                <p className="text-sm text-muted-foreground">
+                    The link may be wrong, or the invitation was revoked or has expired. Ask the person who invited you
+                    to send a new one.
+                </p>
+            </div>
+            {user ? (
+                <Button nativeButton={false} render={<Link href="/overview" />}>
+                    Go to dashboard
+                </Button>
+            ) : (
+                <Button nativeButton={false} render={<Link href="/login" />}>
+                    Log in
+                </Button>
+            )}
         </section>
     );
 }

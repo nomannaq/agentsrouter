@@ -2,11 +2,14 @@
 package overview
 
 import (
+	"slices"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/handlers/orgs"
+	"app/internal/accounts"
 	"app/policies"
 	"app/services"
 )
@@ -34,11 +37,12 @@ func Index(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		pending, err := svc.Invitations(r, orgID)
+		invitations, err := svc.Invitations(r, orgID)
 		if err != nil {
 			return web.Fail(err)
 		}
-		steps = append(steps, setupStep{Title: "Invite your team", Href: "/members", Done: len(members) > 1 || len(pending) > 0})
+		invited := slices.ContainsFunc(invitations, accounts.Invitation.Pending)
+		steps = append(steps, setupStep{Title: "Invite your team", Href: "/members", Done: len(members) > 1 || invited})
 	}
 
 	canKeys, err := auth.Can(r, policies.ManageKeys())
