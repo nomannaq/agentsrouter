@@ -1,6 +1,6 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { GradientAvatar } from '@outpacelabs/avatars';
-import { ChevronsUpDownIcon, PlusIcon } from 'lucide-react';
+import { SortVerticalIcon, AddIcon } from '@solar-icons/react/linear';
 import { useState } from 'react';
 
 import { FormField } from '@/components/form-field';
@@ -67,7 +67,7 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
                             <span className="truncate font-medium">{current.name}</span>
                             <span className="truncate text-xs text-muted-foreground">{roleLabel(current.role)}</span>
                         </div>
-                        <ChevronsUpDownIcon className="ml-auto size-4" />
+                        <SortVerticalIcon className="ml-auto size-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                         className="min-w-56"
@@ -93,7 +93,7 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
                         </DropdownMenuRadioGroup>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => setCreateOpen(true)}>
-                            <PlusIcon />
+                            <AddIcon />
                             Create organisation
                         </DropdownMenuItem>
                     </DropdownMenuContent>

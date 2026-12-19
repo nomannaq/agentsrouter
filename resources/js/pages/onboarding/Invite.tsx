@@ -1,5 +1,5 @@
 import { Form, Link } from '@inertiajs/react';
-import { CheckIcon } from 'lucide-react';
+import { CheckIcon } from '@solar-icons/react/linear';
 
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';

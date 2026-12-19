@@ -1,4 +1,4 @@
-import { CircleCheckIcon, CircleIcon } from 'lucide-react';
+import { CheckCircleIcon, CircleIcon } from '@solar-icons/react/linear';
 
 import { EmptyState } from '@/components/empty-state';
 import { TextLink } from '@/components/text-link';
@@ -34,7 +34,7 @@ function GetStarted({ setup }: { setup: SetupStep[] }) {
                         <li key={step.href} className="flex items-center gap-2">
                             {step.done ? (
                                 <>
-                                    <CircleCheckIcon className="size-4 text-muted-foreground" />
+                                    <CheckCircleIcon className="size-4 text-muted-foreground" />
                                     <span className="text-muted-foreground line-through">{step.title}</span>
                                 </>
                             ) : (

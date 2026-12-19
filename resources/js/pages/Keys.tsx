@@ -1,5 +1,5 @@
 import { Form, router } from '@inertiajs/react';
-import { CheckIcon, CopyIcon, PlusIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, AddIcon } from '@solar-icons/react/linear';
 import { useEffect, useRef, useState } from 'react';
 
 import { EmptyState } from '@/components/empty-state';
@@ -96,7 +96,7 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
                 {can_manage && (
                     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                         <DialogTrigger render={<Button />}>
-                            <PlusIcon data-icon="inline-start" />
+                            <AddIcon data-icon="inline-start" />
                             Create key
                         </DialogTrigger>
                         <DialogContent>

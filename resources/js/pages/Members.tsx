@@ -1,5 +1,5 @@
 import { Form, router, usePage } from '@inertiajs/react';
-import { EllipsisIcon, UserPlusIcon } from 'lucide-react';
+import { MenuDotsIcon, UserPlusIcon } from '@solar-icons/react/linear';
 import { useState } from 'react';
 
 import { FormField } from '@/components/form-field';
@@ -213,7 +213,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                                     />
                                                 }
                                             >
-                                                <EllipsisIcon />
+                                                <MenuDotsIcon />
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
                                                 {grants.map((option) => (

@@ -226,7 +226,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Frontend (resources/js/)
 
-- Inertia 3, React, TypeScript, Tailwind, shadcn/ui (Base UI), Lucide icons. Handlers pass props with `inertia.Render`; there is no separate API for the dashboard.
+- Inertia 3, React, TypeScript, Tailwind, shadcn/ui (Base UI), Solar icons (`@solar-icons/react/linear`; the `ui/` components keep Lucide, because the shadcn CLI cannot generate Solar). Solar's artwork is CC BY 4.0: the product must credit "Icons by 480 Design". Handlers pass props with `inertia.Render`; there is no separate API for the dashboard.
 - `app.tsx` picks the layout: none for pages in `standalone`, `auth-layout` for `pages/auth/`, the dashboard's for the rest.
 - Forms use Inertia's `<Form>` with `components/form-field.tsx`. One-time messages use `inertia.Flash(r, "status", ...)`.
 - `components/ui/` is shadcn-generated: don't hand-edit. Add one with `npx shadcn@latest add <name>`. Regenerating `sidebar` overwrites our `hooks/use-mobile.ts`; restore it.
