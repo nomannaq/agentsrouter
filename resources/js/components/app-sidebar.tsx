@@ -1,8 +1,10 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
+import { GradientAvatar } from '@outpacelabs/avatars';
 import { ChevronsUpDownIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { FormField } from '@/components/form-field';
+import { LiquidNav } from '@/components/liquid-nav';
 import { NavUser } from '@/components/nav-user';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,8 +43,9 @@ import { isActive, nav } from '@/lib/nav';
 import { roleLabel } from '@/lib/roles';
 import type { OrgSummary } from '@/types/inertia';
 
-function initial(name: string) {
-    return name.slice(0, 1).toUpperCase();
+// Seeded by id, so the avatar survives a rename and two orgs with one name differ.
+function OrgAvatar({ id, size }: { id: number; size: number }) {
+    return <GradientAvatar seed={`org:${id}`} size={size} pattern="dither" radius={size / 4} className="shrink-0" />;
 }
 
 function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID: number | null }) {
@@ -59,9 +62,7 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
             <SidebarMenuItem>
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />}>
-                        <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                            {initial(current.name)}
-                        </span>
+                        <OrgAvatar id={current.id} size={32} />
                         <div className="grid flex-1 text-left text-sm leading-tight">
                             <span className="truncate font-medium">{current.name}</span>
                             <span className="truncate text-xs text-muted-foreground">{roleLabel(current.role)}</span>
@@ -85,9 +86,7 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
                             <DropdownMenuLabel>Organisations</DropdownMenuLabel>
                             {list.map((org) => (
                                 <DropdownMenuRadioItem key={org.id} value={String(org.id)}>
-                                    <span className="flex size-6 items-center justify-center rounded-md border text-xs">
-                                        {initial(org.name)}
-                                    </span>
+                                    <OrgAvatar id={org.id} size={24} />
                                     <span className="truncate">{org.name}</span>
                                 </DropdownMenuRadioItem>
                             ))}
@@ -157,25 +156,27 @@ export function AppSidebar() {
                 <OrgSwitcher orgs={props.orgs} currentID={props.current_org_id} />
             </SidebarHeader>
             <SidebarContent>
-                {groups.map(({ label, items }) => (
-                    <SidebarGroup key={label ?? 'overview'}>
-                        {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
-                        <SidebarMenu>
-                            {items.map((item) => (
-                                <SidebarMenuItem key={item.url}>
-                                    <SidebarMenuButton
-                                        tooltip={item.title}
-                                        isActive={isActive(url, item.url)}
-                                        render={<Link href={item.url} prefetch />}
-                                    >
-                                        <item.icon />
-                                        <span>{item.title}</span>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            ))}
-                        </SidebarMenu>
-                    </SidebarGroup>
-                ))}
+                <LiquidNav activeKey={url}>
+                    {groups.map(({ label, items }) => (
+                        <SidebarGroup key={label ?? 'overview'}>
+                            {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
+                            <SidebarMenu>
+                                {items.map((item) => (
+                                    <SidebarMenuItem key={item.url}>
+                                        <SidebarMenuButton
+                                            tooltip={item.title}
+                                            isActive={isActive(url, item.url)}
+                                            render={<Link href={item.url} prefetch />}
+                                        >
+                                            <item.icon />
+                                            <span>{item.title}</span>
+                                        </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                ))}
+                            </SidebarMenu>
+                        </SidebarGroup>
+                    ))}
+                </LiquidNav>
             </SidebarContent>
             <SidebarFooter>{props.user && <NavUser user={props.user} />}</SidebarFooter>
             <SidebarRail />
