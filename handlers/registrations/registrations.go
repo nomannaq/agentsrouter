@@ -2,10 +2,7 @@
 package registrations
 
 import (
-	"context"
-
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -14,7 +11,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
-	"app/services"
 )
 
 type SignUp struct {
@@ -47,15 +43,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	user := models.User{Name: form.Name, Email: form.Email, Password: hashed}
-	err = db.Transaction(r, func(ctx context.Context) error {
-		if err := model.Create(ctx, &user); err != nil {
-			return err
-		}
-
-		_, err := services.From(ctx).Accounts.CreateOrg(ctx, user.ID, form.Name)
-		return err
-	})
-	if err != nil {
+	if err := model.Create(r, &user); err != nil {
 		return web.Fail(err)
 	}
 

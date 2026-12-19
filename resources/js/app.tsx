@@ -11,8 +11,8 @@ const standalone = ['Error'];
 
 function layoutFor(name: string) {
     if (standalone.includes(name)) return null;
-    // Invitation is outside orgs.Member, so the invitee may have no current org for the sidebar.
-    if (name.startsWith('auth/') || name === 'Invitation') return AuthLayout;
+    // Invitation and Onboarding are outside orgs.Member, so there may be no current org for the sidebar.
+    if (name.startsWith('auth/') || name === 'Invitation' || name === 'Onboarding') return AuthLayout;
     return AppLayout;
 }
 

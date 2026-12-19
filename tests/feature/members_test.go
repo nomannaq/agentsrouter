@@ -231,6 +231,20 @@ func TestAMemberCanLeave(t *testing.T) {
 		AssertProp("current_org_id", personal)
 }
 
+func TestLeavingTheOnlyOrgGoesToOnboarding(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	member := client.Create(factories.User)
+	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
+
+	as := client.ActingAs(&member)
+	as.Get("/overview").AssertOK().AssertSessionHas("org_id", orgID)
+	as.Delete(fmt.Sprintf("/members/%d", member.ID)).
+		AssertRedirect("/overview").
+		AssertFlash("status", "You left "+owner.Name+".")
+	as.Get("/overview").AssertRedirect("/onboarding")
+}
+
 func TestSwitchingOrg(t *testing.T) {
 	client := tests.New(t)
 	user, first := tests.VerifiedUser(t, client)

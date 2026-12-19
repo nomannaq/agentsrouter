@@ -15,10 +15,12 @@ import (
 	"app/handlers/invitations"
 	"app/handlers/keys"
 	"app/handlers/members"
+	"app/handlers/onboarding"
 	"app/handlers/orgs"
 	"app/handlers/passwords"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
+	"app/handlers/settings"
 	"app/handlers/verification"
 )
 
@@ -57,10 +59,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
 	})
 
-	// Verified, but not acting in an org: the invitee may belong somewhere else.
+	// Verified, but not acting in an org: creating the first one, or accepting an invitation.
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 		route.Get("/invitations/{token}", invitations.Show).Name("invitations.show").
 			WithHead(head.Head{Title: "Invitation"})
+		route.Get("/onboarding", onboarding.Show).Name("onboarding").
+			WithHead(head.Head{Title: "Create your organisation"})
+		route.Post("/onboarding", onboarding.Store).
+			Middleware(middleware.ThrottlePerMinute(5).WithBucket("onboarding"))
+
 		route.Post("/invitations/{token}", invitations.Update).
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-accept"))
 	})
@@ -83,9 +90,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("invite"))
 		route.Delete("/members/invitations/{id}", invitations.Destroy).Where("id", routing.Number)
 		route.Get("/audit", audit.Index).Name("audit").WithHead(head.Head{Title: "Audit log"})
+		route.Post("/orgs", orgs.Store).
+			Middleware(middleware.ThrottlePerMinute(5).WithBucket("create-org"))
+		route.Patch("/org", orgs.Update)
 		route.Post("/orgs/{id}/switch", orgs.Switch).Where("id", routing.Number)
 		route.Get("/billing", page("Billing")).Name("billing").WithHead(head.Head{Title: "Billing"})
-		route.Get("/settings", page("Settings")).Name("settings").WithHead(head.Head{Title: "Settings"})
+		route.Get("/settings", settings.Index).Name("settings").WithHead(head.Head{Title: "Settings"})
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
@@ -37,16 +36,8 @@ func TestSignUpCreatesAnUnverifiedUserAndSendsALink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ids) != 1 {
-		t.Fatalf("orgs = %v, want 1", ids)
-	}
-	tests.InOrg(t, client.Context(), ids[0])
-	name, err := db.SelectOne[string](client.Context(), "select name from orgs where id = ?", ids[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if name != "Ada" {
-		t.Fatalf("org name = %q, want Ada", name)
+	if len(ids) != 0 {
+		t.Fatalf("orgs = %v, want none", ids)
 	}
 
 	// Unverified people can't reach the dashboard.
@@ -62,7 +53,9 @@ func TestSignUpCreatesAnUnverifiedUserAndSendsALink(t *testing.T) {
 	}
 	client.Get(link.RequestURI() + "x").AssertRedirect("/email/verify") // tampered
 	client.Get(link.RequestURI()).AssertRedirect("/overview")
-	client.Get("/overview").AssertOK().AssertInertia("Overview")
+	client.Get("/overview").AssertRedirect("/onboarding").
+		AssertInertia("Onboarding").
+		AssertProp("suggested_name", "Ada's organisation")
 }
 
 func TestSignUpRefusesBadInput(t *testing.T) {

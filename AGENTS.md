@@ -142,7 +142,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Routes in `routes/web.go` are in three groups: guests only, logged in, and the dashboard (logged in with a verified email). Every new dashboard page goes in the third.
 - Emails are lowercased with `transform:"lowercase"` on every form that takes one, because Postgres compares text exactly.
 - `share()` in `bootstrap/app.go` sends only the user's name and email to the browser. Forms that can be abused have a throttle with its own bucket.
-- Every sign-up creates a personal org with the user as owner.
+- Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation.
 - Agents use our API keys (`ar_live_` + random + checksum): store the display prefix and an HMAC-SHA256 hash keyed with `API_KEY_SECRET`, never the key. The app refuses to start without that secret.
 - Every query for customer data is scoped by the `org_id` from the verified credential or login session, never one taken from the request.
 

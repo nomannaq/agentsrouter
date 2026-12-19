@@ -4,7 +4,6 @@ package orgs
 import (
 	"context"
 	"errors"
-	"net/http"
 
 	"go.laravel.com/web"
 
@@ -58,7 +57,7 @@ func (Member) Handle(r *web.Request, next web.Next) *web.Response {
 		return next(withOrg(r, id, role))
 	}
 
-	return web.Abort(http.StatusForbidden)
+	return web.RedirectRoute("onboarding")
 }
 
 // SetCurrent stores orgID as the org later dashboard requests act in.
