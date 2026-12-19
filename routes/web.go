@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/audit"
 	"app/handlers/invitations"
 	"app/handlers/keys"
 	"app/handlers/members"
@@ -81,6 +82,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/members/invitations", invitations.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("invite"))
 		route.Delete("/members/invitations/{id}", invitations.Destroy).Where("id", routing.Number)
+		route.Get("/audit", audit.Index).Name("audit").WithHead(head.Head{Title: "Audit log"})
 		route.Post("/orgs/{id}/switch", orgs.Switch).Where("id", routing.Number)
 		route.Get("/billing", page("Billing")).Name("billing").WithHead(head.Head{Title: "Billing"})
 		route.Get("/settings", page("Settings")).Name("settings").WithHead(head.Head{Title: "Settings"})

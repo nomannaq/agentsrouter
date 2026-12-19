@@ -37,7 +37,7 @@ func TestAVerifiedUserWithNoOrgIsForbidden(t *testing.T) {
 func TestARemovedMembershipIsNotReused(t *testing.T) {
 	client := tests.New(t)
 	user, first := tests.VerifiedUser(t, client)
-	second, err := tests.Accounts(t).CreatePersonalOrg(client.Context(), user.ID, "Second")
+	second, err := tests.Accounts(t).CreateOrg(client.Context(), user.ID, "Second")
 	if err != nil {
 		t.Fatal(err)
 	}

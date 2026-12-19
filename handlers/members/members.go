@@ -89,7 +89,8 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	orgID, actorRole := orgs.Current(r)
-	err = services.From(r).Accounts.ChangeRole(r, orgID, actorRole, userID, role)
+	actor := accounts.Actor{UserID: models.CurrentUser(r).ID, Role: actorRole}
+	err = services.From(r).Accounts.ChangeRole(r, orgID, actor, userID, role)
 	if err != nil {
 		return failMember(err)
 	}
@@ -121,7 +122,7 @@ func Destroy(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	err = svc.RemoveMember(r, orgID, actorRole, userID)
+	err = svc.RemoveMember(r, orgID, accounts.Actor{UserID: user.ID, Role: actorRole}, userID)
 	if err != nil {
 		return failMember(err)
 	}
@@ -144,7 +145,7 @@ func failMember(err error) *web.Response {
 	case errors.Is(err, accounts.ErrNotMember):
 		return web.Abort(http.StatusNotFound)
 	case errors.Is(err, accounts.ErrLastOwner):
-		return web.Invalid("role", "An org needs at least one owner.")
+		return web.Invalid("role", "An organisation needs at least one owner.")
 	default:
 		return web.Fail(err)
 	}

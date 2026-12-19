@@ -104,7 +104,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
         <>
             <div className="flex items-start justify-between gap-4">
                 <p className="max-w-prose text-sm text-muted-foreground">
-                    People in this org, and invitations that are still open.
+                    People in this organisation, and invitations that are still open.
                 </p>
                 {can_manage && (
                     <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
@@ -115,7 +115,9 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                         <DialogContent>
                             <DialogHeader>
                                 <DialogTitle>Invite someone</DialogTitle>
-                                <DialogDescription>They get an email with a link to join this org.</DialogDescription>
+                                <DialogDescription>
+                                    They get an email with a link to join this organisation.
+                                </DialogDescription>
                             </DialogHeader>
                             <Form
                                 action="/members/invitations"
@@ -232,7 +234,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                                         variant="destructive"
                                                         onClick={() => setPending(member)}
                                                     >
-                                                        {mine ? 'Leave org' : 'Remove'}
+                                                        {mine ? 'Leave organisation' : 'Remove'}
                                                     </DropdownMenuItem>
                                                 )}
                                             </DropdownMenuContent>
@@ -318,11 +320,13 @@ export default function Members({ members, invitations, can_manage, my_role, my_
             >
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>{leaving ? 'Leave this org?' : `Remove ${pending?.name}?`}</AlertDialogTitle>
+                        <AlertDialogTitle>
+                            {leaving ? 'Leave this organisation?' : `Remove ${pending?.name}?`}
+                        </AlertDialogTitle>
                         <AlertDialogDescription>
                             {leaving
-                                ? 'You will lose access to this org, and the API keys you created here will be revoked.'
-                                : 'They will lose access, and the API keys they created in this org will be revoked.'}
+                                ? 'You will lose access to this organisation, and the API keys you created here will be revoked.'
+                                : 'They will lose access, and the API keys they created in this organisation will be revoked.'}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -332,7 +336,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                 {({ processing }) => (
                                     <AlertDialogAction type="submit" variant="destructive" disabled={processing}>
                                         {processing && <Spinner data-icon="inline-start" />}
-                                        {leaving ? 'Leave org' : 'Remove'}
+                                        {leaving ? 'Leave organisation' : 'Remove'}
                                     </AlertDialogAction>
                                 )}
                             </Form>

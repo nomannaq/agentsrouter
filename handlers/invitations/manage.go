@@ -51,7 +51,7 @@ func Store(r *web.Request) *web.Response {
 	orgID, actorRole := orgs.Current(r)
 	user := models.CurrentUser(r)
 	svc := services.From(r).Accounts
-	token, _, err := svc.Invite(r, orgID, user.ID, actorRole, form.Email, role)
+	token, _, err := svc.Invite(r, orgID, accounts.Actor{UserID: user.ID, Role: actorRole}, form.Email, role)
 	if err != nil {
 		return refuseInvite(err)
 	}
@@ -91,7 +91,7 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	orgID, _ := orgs.Current(r)
-	err = services.From(r).Accounts.RevokeInvitation(r, orgID, id)
+	err = services.From(r).Accounts.RevokeInvitation(r, orgID, models.CurrentUser(r).ID, id)
 	if errors.Is(err, accounts.ErrInvitationNotFound) {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -109,7 +109,7 @@ func refuseInvite(err error) *web.Response {
 	case errors.Is(err, accounts.ErrRoleTooHigh):
 		return web.Invalid("role", "You can't grant a role above your own.")
 	case errors.Is(err, accounts.ErrAlreadyMember):
-		return web.Invalid("email", "Already a member of this org.")
+		return web.Invalid("email", "Already a member of this organisation.")
 	case errors.Is(err, accounts.ErrAlreadyInvited):
 		return web.Invalid("email", "Already invited. Revoke the pending invitation to send a new one.")
 	default:

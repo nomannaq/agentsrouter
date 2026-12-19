@@ -56,7 +56,7 @@ func TestAnUnusableKeyIsRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RevokeKey(client.Context(), orgID, revokedID); err != nil {
+	if err := svc.RevokeKey(client.Context(), orgID, user.ID, revokedID); err != nil {
 		t.Fatal(err)
 	}
 

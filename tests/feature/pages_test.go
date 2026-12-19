@@ -36,6 +36,7 @@ func TestDashboardPages(t *testing.T) {
 		"/security":    "Security",
 		"/keys":        "Keys",
 		"/members":     "Members",
+		"/audit":       "Audit",
 		"/billing":     "Billing",
 		"/settings":    "Settings",
 	} {

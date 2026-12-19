@@ -81,7 +81,7 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	orgID, _ := orgs.Current(r)
-	err = services.From(r).Accounts.RevokeKey(r, orgID, id)
+	err = services.From(r).Accounts.RevokeKey(r, orgID, models.CurrentUser(r).ID, id)
 	if errors.Is(err, accounts.ErrKeyNotFound) {
 		return web.Abort(http.StatusNotFound)
 	}

@@ -53,8 +53,11 @@ func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name strin
 		}
 		var err error
 		id, err = db.Table("api_keys").InsertGetID(ctx, values)
+		if err != nil {
+			return err
+		}
 
-		return err
+		return record(ctx, orgID, &userID, AuditKeyCreated, id, "")
 	})
 	if err != nil {
 		return "", 0, fmt.Errorf("accounts: create key: %w", err)
@@ -86,7 +89,7 @@ func (s *Service) Keys(ctx context.Context, orgID int64) ([]Key, error) {
 
 // RevokeKey sets revoked_at. Revoking a key that is already revoked is success.
 // A key that is not in the org is ErrKeyNotFound.
-func (s *Service) RevokeKey(ctx context.Context, orgID, keyID int64) error {
+func (s *Service) RevokeKey(ctx context.Context, orgID, actorID, keyID int64) error {
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		n, err := db.Table("api_keys").
 			WhereEq("id", keyID).
@@ -97,7 +100,7 @@ func (s *Service) RevokeKey(ctx context.Context, orgID, keyID int64) error {
 			return err
 		}
 		if n > 0 {
-			return nil
+			return record(ctx, orgID, &actorID, AuditKeyRevoked, keyID, "")
 		}
 
 		var row struct {

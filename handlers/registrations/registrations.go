@@ -52,7 +52,7 @@ func Store(r *web.Request) *web.Response {
 			return err
 		}
 
-		_, err := services.From(ctx).Accounts.CreatePersonalOrg(ctx, user.ID, form.Name)
+		_, err := services.From(ctx).Accounts.CreateOrg(ctx, user.ID, form.Name)
 		return err
 	})
 	if err != nil {

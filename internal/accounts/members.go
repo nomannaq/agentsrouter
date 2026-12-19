@@ -49,17 +49,26 @@ func (s *Service) Members(ctx context.Context, orgID int64) ([]Member, error) {
 	return rows, nil
 }
 
-// ChangeRole sets userID's role. actorRole must be at least the new role and
+// ChangeRole sets userID's role. actor.Role must be at least the new role and
 // at least the target's current role. Demoting the last owner is refused.
-func (s *Service) ChangeRole(ctx context.Context, orgID int64, actorRole Role, userID int64, role Role) error {
-	if !actorRole.atLeast(role) {
+// A member who already has the role is left unchanged, with no audit row.
+func (s *Service) ChangeRole(ctx context.Context, orgID int64, actor Actor, userID int64, role Role) error {
+	if !actor.Role.atLeast(role) {
 		return fmt.Errorf("accounts: change role: %w", ErrRoleTooHigh)
 	}
 
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
-		if err := guardMember(ctx, orgID, actorRole, userID, role != RoleOwner); err != nil {
+		if err := guardMember(ctx, orgID, actor.Role, userID, role != RoleOwner); err != nil {
 			return err
 		}
+		current, err := memberRole(ctx, orgID, userID)
+		if err != nil {
+			return err
+		}
+		if current == role {
+			return nil
+		}
+
 		n, err := execCount(ctx, `
 			update memberships set role = ?, updated_at = ? where org_id = ? and user_id = ?`,
 			string(role), date.Now(ctx), orgID, userID)
@@ -70,7 +79,7 @@ func (s *Service) ChangeRole(ctx context.Context, orgID int64, actorRole Role, u
 			return ErrNotMember
 		}
 
-		return nil
+		return record(ctx, orgID, &actor.UserID, AuditMemberRoleChanged, userID, role)
 	})
 	if err != nil {
 		return fmt.Errorf("accounts: change role: %w", err)
@@ -81,10 +90,10 @@ func (s *Service) ChangeRole(ctx context.Context, orgID int64, actorRole Role, u
 
 // RemoveMember deletes the membership and revokes the API keys this user
 // created in the org. Removing the last owner is refused. Removing yourself
-// uses the same rules.
-func (s *Service) RemoveMember(ctx context.Context, orgID int64, actorRole Role, userID int64) error {
+// uses the same rules and is recorded as leaving.
+func (s *Service) RemoveMember(ctx context.Context, orgID int64, actor Actor, userID int64) error {
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
-		if err := guardMember(ctx, orgID, actorRole, userID, true); err != nil {
+		if err := guardMember(ctx, orgID, actor.Role, userID, true); err != nil {
 			return err
 		}
 		if _, err := db.Exec(ctx, `
@@ -100,7 +109,12 @@ func (s *Service) RemoveMember(ctx context.Context, orgID int64, actorRole Role,
 			return ErrNotMember
 		}
 
-		return nil
+		action := AuditMemberRemoved
+		if actor.UserID == userID {
+			action = AuditMemberLeft
+		}
+
+		return record(ctx, orgID, &actor.UserID, action, userID, "")
 	})
 	if err != nil {
 		return fmt.Errorf("accounts: remove member: %w", err)

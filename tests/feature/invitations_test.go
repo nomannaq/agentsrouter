@@ -17,7 +17,7 @@ func TestAnInviteeAcceptsTheInvitation(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	invitee := client.Create(factories.User)
-	token, _, err := tests.Accounts(t).Invite(client.Context(), orgID, owner.ID, accounts.RoleOwner, invitee.Email, accounts.RoleMember)
+	token, _, err := tests.Accounts(t).Invite(client.Context(), orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, invitee.Email, accounts.RoleMember)
 	if err != nil {
 		t.Fatal(err)
 	}

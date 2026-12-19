@@ -1,0 +1,59 @@
+// Package audit lists the current org's audit log.
+package audit
+
+import (
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/handlers/orgs"
+	"app/internal/accounts"
+	"app/policies"
+	"app/services"
+)
+
+type listedEvent struct {
+	ID          int64     `json:"id"`
+	Action      string    `json:"action"`
+	ActorName   *string   `json:"actor_name"`
+	TargetLabel *string   `json:"target_label"`
+	Role        *string   `json:"role"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+func Index(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, policies.ViewAudit()); err != nil {
+		return web.Fail(err)
+	}
+
+	orgID, _ := orgs.Current(r)
+	rows, err := services.From(r).Accounts.AuditEvents(r, orgID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Audit", inertia.Props{"events": listEvents(rows)})
+}
+
+func listEvents(rows []accounts.AuditEvent) []listedEvent {
+	listed := make([]listedEvent, 0, len(rows))
+	for _, row := range rows {
+		var role *string
+		if row.Role != nil {
+			value := string(*row.Role)
+			role = &value
+		}
+		listed = append(listed, listedEvent{
+			ID:          row.ID,
+			Action:      string(row.Action),
+			ActorName:   row.ActorName,
+			TargetLabel: row.TargetLabel,
+			Role:        role,
+			CreatedAt:   row.CreatedAt,
+		})
+	}
+
+	return listed
+}

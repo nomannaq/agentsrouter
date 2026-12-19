@@ -48,9 +48,9 @@ type invitationLookup struct {
 
 // Invite creates a pending invitation and returns its token once.
 // The token is never stored and never included in an error.
-func (s *Service) Invite(ctx context.Context, orgID, inviterID int64, inviterRole Role, email string, role Role) (string, int64, error) {
+func (s *Service) Invite(ctx context.Context, orgID int64, actor Actor, email string, role Role) (string, int64, error) {
 	email = normalizeEmail(email)
-	if !inviterRole.atLeast(role) {
+	if !actor.Role.atLeast(role) {
 		return "", 0, fmt.Errorf("accounts: invite: %w", ErrRoleTooHigh)
 	}
 
@@ -76,12 +76,15 @@ func (s *Service) Invite(ctx context.Context, orgID, inviterID int64, inviterRol
 			values (?, ?, ?, ?, ?, ?, ?, ?, ?)
 			on conflict (org_id, email) where state = 'pending' do nothing
 			returning id`,
-			orgID, email, string(role), hashInvitation(token), string(InvitationPending), inviterID, now.Add(invitationTTL), now, now)
+			orgID, email, string(role), hashInvitation(token), string(InvitationPending), actor.UserID, now.Add(invitationTTL), now, now)
 		if db.IsNotFound(err) {
 			return ErrAlreadyInvited
 		}
+		if err != nil {
+			return err
+		}
 
-		return err
+		return record(ctx, orgID, &actor.UserID, AuditInvitationSent, id, role)
 	})
 	if err != nil {
 		return "", 0, fmt.Errorf("accounts: invite: %w", err)
@@ -114,15 +117,18 @@ func (s *Service) Invitations(ctx context.Context, orgID int64) ([]Invitation, e
 
 // RevokeInvitation moves a pending invitation to revoked.
 // Revoking one that is already revoked is success. One in another org is ErrInvitationNotFound.
-func (s *Service) RevokeInvitation(ctx context.Context, orgID, id int64) error {
+func (s *Service) RevokeInvitation(ctx context.Context, orgID, actorID, id int64) error {
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		n, err := execCount(ctx, `
 			update invitations
 			set state = ?, updated_at = ?
 			where id = ? and org_id = ? and state = any(?::text[])`,
 			string(InvitationRevoked), date.Now(ctx), id, orgID, invitationFrom(InvitationRevoked))
-		if err != nil || n > 0 {
+		if err != nil {
 			return err
+		}
+		if n > 0 {
+			return record(ctx, orgID, &actorID, AuditInvitationRevoked, id, "")
 		}
 
 		state, err := db.SelectOne[string](ctx, "select state from invitations where id = ? and org_id = ?", id, orgID)
@@ -220,13 +226,15 @@ func (s *Service) AcceptInvitation(ctx context.Context, token string, userID int
 			return acceptRetry(ctx, view.OrgID, view.ID, userID)
 		}
 
-		_, err = db.Exec(ctx, `
+		if _, err = db.Exec(ctx, `
 			insert into memberships (org_id, user_id, role, created_at, updated_at)
 			values (?, ?, ?, ?, ?)
 			on conflict (org_id, user_id) do nothing`,
-			view.OrgID, userID, string(view.Role), now, now)
+			view.OrgID, userID, string(view.Role), now, now); err != nil {
+			return err
+		}
 
-		return err
+		return record(ctx, view.OrgID, &userID, AuditInvitationAccepted, view.ID, view.Role)
 	})
 	if err != nil {
 		return InvitationView{}, fmt.Errorf("accounts: accept invitation: %w", err)

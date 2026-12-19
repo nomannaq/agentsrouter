@@ -1,4 +1,4 @@
-// Package accounts holds orgs, members, roles, invitations and API keys.
+// Package accounts holds orgs, members, roles, invitations, API keys and the audit log.
 package accounts
 
 import "fmt"
@@ -26,6 +26,12 @@ const (
 	RoleAdmin  Role = "admin"
 	RoleMember Role = "member"
 )
+
+// Actor is the person making a change and the role they hold in that org.
+type Actor struct {
+	UserID int64
+	Role   Role
+}
 
 // atLeast reports whether r is other or a higher role. Owner is highest.
 // A role that is not one of the known values is not high enough.

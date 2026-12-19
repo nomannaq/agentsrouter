@@ -22,10 +22,10 @@ import (
 	"app/tests"
 )
 
-func TestCreatePersonalOrg(t *testing.T) {
+func TestCreateOrg(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	user, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	user, orgID := createOrg(t, ctx, client, "Ada")
 
 	err := accounts.InOrg(client.Context(), orgID, func(ctx context.Context) error {
 		name, err := db.SelectOne[string](ctx, "select name from orgs where id = ?", orgID)
@@ -53,13 +53,62 @@ func TestCreatePersonalOrg(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	event := findEvent(t, auditEvents(t, ctx, orgID), accounts.AuditOrgCreated)
+	wantEvent(t, event, accounts.AuditOrgCreated, user.ID, orgID, "")
+}
+
+func TestRenameOrg(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	svc := tests.Accounts(t)
+	owner, orgID := createOrg(t, ctx, client, "Ada")
+
+	if err := svc.RenameOrg(ctx, orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, "Ada Ltd"); err != nil {
+		t.Fatal(err)
+	}
+	event := findEvent(t, auditEvents(t, ctx, orgID), accounts.AuditOrgRenamed)
+	wantEvent(t, event, accounts.AuditOrgRenamed, owner.ID, orgID, "")
+	if name, _ := orgSnapshot(t, ctx, orgID); name != "Ada Ltd" {
+		t.Fatalf("name = %q, want Ada Ltd", name)
+	}
+
+	admin := client.Create(factories.User)
+	addMember(t, ctx, orgID, admin.ID, accounts.RoleAdmin, time.Now())
+	if err := svc.RenameOrg(ctx, orgID, accounts.Actor{UserID: admin.ID, Role: accounts.RoleAdmin}, "Nope"); !errors.Is(err, accounts.ErrRoleTooHigh) {
+		t.Fatalf("admin rename: %v, want ErrRoleTooHigh", err)
+	}
+
+	member := client.Create(factories.User)
+	addMember(t, ctx, orgID, member.ID, accounts.RoleMember, time.Now())
+	if err := svc.RenameOrg(ctx, orgID, accounts.Actor{UserID: member.ID, Role: accounts.RoleMember}, "Nope"); !errors.Is(err, accounts.ErrRoleTooHigh) {
+		t.Fatalf("member rename: %v, want ErrRoleTooHigh", err)
+	}
+	if n := countAction(auditEvents(t, ctx, orgID), accounts.AuditOrgRenamed); n != 1 {
+		t.Fatalf("org.renamed = %d, want 1", n)
+	}
+
+	_, updated := orgSnapshot(t, ctx, orgID)
+	if err := svc.RenameOrg(ctx, orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, "Ada Ltd"); err != nil {
+		t.Fatal(err)
+	}
+	if n := countAction(auditEvents(t, ctx, orgID), accounts.AuditOrgRenamed); n != 1 {
+		t.Fatalf("org.renamed after the same name = %d, want 1", n)
+	}
+	name, again := orgSnapshot(t, ctx, orgID)
+	if name != "Ada Ltd" {
+		t.Fatalf("name = %q, want Ada Ltd", name)
+	}
+	if !again.Equal(updated) {
+		t.Fatalf("updated_at = %s, want %s", again, updated)
+	}
 }
 
 func TestOrgRowsAreHiddenWithoutTheSetting(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	_, orgA := createPersonalOrg(t, ctx, client, "A")
-	createPersonalOrg(t, ctx, client, "B")
+	_, orgA := createOrg(t, ctx, client, "A")
+	createOrg(t, ctx, client, "B")
 
 	if got := count(t, ctx, "select count(*) from orgs"); got != 0 {
 		t.Fatalf("orgs = %d, want 0", got)
@@ -87,8 +136,8 @@ func TestOrgRowsAreHiddenWithoutTheSetting(t *testing.T) {
 func TestInOrgHidesTheOtherOrg(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	userA, orgA := createPersonalOrg(t, ctx, client, "A")
-	userB, orgB := createPersonalOrg(t, ctx, client, "B")
+	userA, orgA := createOrg(t, ctx, client, "A")
+	userB, orgB := createOrg(t, ctx, client, "B")
 
 	err := accounts.InOrg(ctx, orgA, func(ctx context.Context) error {
 		if got := count(t, ctx, "select count(*) from orgs"); got != 1 {
@@ -127,8 +176,8 @@ func TestInOrgHidesTheOtherOrg(t *testing.T) {
 func TestInOrgRestoresTheOuterOrg(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	_, orgA := createPersonalOrg(t, ctx, client, "A")
-	_, orgB := createPersonalOrg(t, ctx, client, "B")
+	_, orgA := createOrg(t, ctx, client, "A")
+	_, orgB := createOrg(t, ctx, client, "B")
 
 	err := accounts.InOrg(ctx, orgA, func(ctx context.Context) error {
 		if err := accounts.InOrg(ctx, orgB, func(ctx context.Context) error {
@@ -170,15 +219,15 @@ func TestOrgIDs(t *testing.T) {
 		t.Fatalf("orgs = %v, %v; want none", got, err)
 	}
 
-	first, err := svc.CreatePersonalOrg(ctx, user.ID, "First")
+	first, err := svc.CreateOrg(ctx, user.ID, "First")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := svc.CreatePersonalOrg(ctx, user.ID, "Second")
+	second, err := svc.CreateOrg(ctx, user.ID, "Second")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.CreatePersonalOrg(ctx, other.ID, "Other"); err != nil {
+	if _, err := svc.CreateOrg(ctx, other.ID, "Other"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -191,7 +240,7 @@ func TestOrgIDs(t *testing.T) {
 func TestRole(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	user, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	user, orgID := createOrg(t, ctx, client, "Ada")
 	other := client.Create(factories.User)
 	svc := tests.Accounts(t)
 
@@ -235,7 +284,7 @@ func TestCreateKeyAuthenticates(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	svc := tests.Accounts(t)
-	user, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	user, orgID := createOrg(t, ctx, client, "Ada")
 
 	key, id, err := svc.CreateKey(ctx, orgID, user.ID, "ci", nil)
 	if err != nil {
@@ -294,13 +343,13 @@ func TestUnusableKeysAreRejected(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	svc := tests.Accounts(t)
-	user, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	user, orgID := createOrg(t, ctx, client, "Ada")
 
 	revoked, revokedID, err := svc.CreateKey(ctx, orgID, user.ID, "revoked", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RevokeKey(ctx, orgID, revokedID); err != nil {
+	if err := svc.RevokeKey(ctx, orgID, user.ID, revokedID); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := svc.Authenticate(ctx, revoked); !errors.Is(err, accounts.ErrInvalidKey) {
@@ -336,8 +385,8 @@ func TestKeysAreScopedToTheOrg(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	svc := tests.Accounts(t)
-	userA, orgA := createPersonalOrg(t, ctx, client, "A")
-	userB, orgB := createPersonalOrg(t, ctx, client, "B")
+	userA, orgA := createOrg(t, ctx, client, "A")
+	userB, orgB := createOrg(t, ctx, client, "B")
 
 	_, first, err := svc.CreateKey(ctx, orgA, userA.ID, "first", nil)
 	if err != nil {
@@ -374,8 +423,8 @@ func TestRevokeKey(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	svc := tests.Accounts(t)
-	userA, orgA := createPersonalOrg(t, ctx, client, "A")
-	userB, orgB := createPersonalOrg(t, ctx, client, "B")
+	userA, orgA := createOrg(t, ctx, client, "A")
+	userB, orgB := createOrg(t, ctx, client, "B")
 
 	_, id, err := svc.CreateKey(ctx, orgA, userA.ID, "mine", nil)
 	if err != nil {
@@ -386,13 +435,13 @@ func TestRevokeKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := svc.RevokeKey(ctx, orgA, id); err != nil {
+	if err := svc.RevokeKey(ctx, orgA, userA.ID, id); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RevokeKey(ctx, orgA, id); err != nil {
+	if err := svc.RevokeKey(ctx, orgA, userA.ID, id); err != nil {
 		t.Fatalf("second revoke: %v, want nil", err)
 	}
-	if err := svc.RevokeKey(ctx, orgA, otherID); !errors.Is(err, accounts.ErrKeyNotFound) {
+	if err := svc.RevokeKey(ctx, orgA, userA.ID, otherID); !errors.Is(err, accounts.ErrKeyNotFound) {
 		t.Fatalf("revoke org B's key from org A: %v, want ErrKeyNotFound", err)
 	}
 	if _, _, err := svc.Authenticate(ctx, other); err != nil {
@@ -412,7 +461,7 @@ func TestAuthenticateTouchesLastUsedAtOnceAMinute(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	svc := tests.Accounts(t)
-	user, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	user, orgID := createOrg(t, ctx, client, "Ada")
 
 	key, id, err := svc.CreateKey(ctx, orgID, user.ID, "ci", nil)
 	if err != nil {
@@ -463,11 +512,11 @@ func lastUsedAt(t *testing.T, svc *accounts.Service, ctx context.Context, orgID,
 	return nil
 }
 
-func createPersonalOrg(t *testing.T, ctx context.Context, client *laraveltest.Client, name string) (models.User, int64) {
+func createOrg(t *testing.T, ctx context.Context, client *laraveltest.Client, name string) (models.User, int64) {
 	t.Helper()
 
 	user := client.Create(factories.User)
-	orgID, err := tests.Accounts(t).CreatePersonalOrg(ctx, user.ID, name)
+	orgID, err := tests.Accounts(t).CreateOrg(ctx, user.ID, name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -529,7 +578,7 @@ func TestInvitationStateCheckMatchesGo(t *testing.T) {
 func TestInviteAndAcceptCreatesTheMembership(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 	invitee := client.Create(factories.User)
 
 	token, id := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, "  "+strings.ToUpper(invitee.Email)+"  ", accounts.RoleAdmin)
@@ -573,7 +622,7 @@ func TestInviteAndAcceptCreatesTheMembership(t *testing.T) {
 func TestAcceptWithADifferentEmailIsNotFound(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 	invitee := client.Create(factories.User)
 	other := client.Create(factories.User)
 	token, _ := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, invitee.Email, accounts.RoleMember)
@@ -589,7 +638,7 @@ func TestAcceptWithADifferentEmailIsNotFound(t *testing.T) {
 func TestAnExpiredInvitationIsNotPendingAndTheSweepExpiresIt(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 	invitee := client.Create(factories.User)
 	token, id := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, invitee.Email, accounts.RoleMember)
 	if err := accounts.InOrg(ctx, orgID, func(ctx context.Context) error {
@@ -621,15 +670,15 @@ func TestAnExpiredInvitationIsNotPendingAndTheSweepExpiresIt(t *testing.T) {
 func TestARevokedInvitationCannotBeAccepted(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 	invitee := client.Create(factories.User)
 	token, id := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, invitee.Email, accounts.RoleMember)
 
 	svc := tests.Accounts(t)
-	if err := svc.RevokeInvitation(ctx, orgID, id); err != nil {
+	if err := svc.RevokeInvitation(ctx, orgID, owner.ID, id); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RevokeInvitation(ctx, orgID, id); err != nil {
+	if err := svc.RevokeInvitation(ctx, orgID, owner.ID, id); err != nil {
 		t.Fatalf("second revoke: %v, want nil", err)
 	}
 	if _, err := svc.AcceptInvitation(ctx, token, invitee.ID, invitee.Email); !errors.Is(err, accounts.ErrInvitationNotPending) {
@@ -640,9 +689,9 @@ func TestARevokedInvitationCannotBeAccepted(t *testing.T) {
 func TestAnAdminCannotInviteAnOwner(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 
-	if _, _, err := tests.Accounts(t).Invite(client.Context(), orgID, owner.ID, accounts.RoleAdmin, "new@example.com", accounts.RoleOwner); !errors.Is(err, accounts.ErrRoleTooHigh) {
+	if _, _, err := tests.Accounts(t).Invite(client.Context(), orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleAdmin}, "new@example.com", accounts.RoleOwner); !errors.Is(err, accounts.ErrRoleTooHigh) {
 		t.Fatalf("admin invites owner: %v, want ErrRoleTooHigh", err)
 	}
 }
@@ -650,9 +699,9 @@ func TestAnAdminCannotInviteAnOwner(t *testing.T) {
 func TestInvitingAMemberIsRefused(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 
-	_, _, err := tests.Accounts(t).Invite(client.Context(), orgID, owner.ID, accounts.RoleOwner, "  "+strings.ToUpper(owner.Email)+"  ", accounts.RoleMember)
+	_, _, err := tests.Accounts(t).Invite(client.Context(), orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, "  "+strings.ToUpper(owner.Email)+"  ", accounts.RoleMember)
 	if !errors.Is(err, accounts.ErrAlreadyMember) {
 		t.Fatalf("invite member: %v, want ErrAlreadyMember", err)
 	}
@@ -661,17 +710,17 @@ func TestInvitingAMemberIsRefused(t *testing.T) {
 func TestASecondPendingInviteIsRefusedUntilTheFirstIsRevoked(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 	const email = "guest@example.com"
 
 	_, id := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, email, accounts.RoleMember)
-	if _, _, err := tests.Accounts(t).Invite(ctx, orgID, owner.ID, accounts.RoleOwner, email, accounts.RoleAdmin); !errors.Is(err, accounts.ErrAlreadyInvited) {
+	if _, _, err := tests.Accounts(t).Invite(ctx, orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, email, accounts.RoleAdmin); !errors.Is(err, accounts.ErrAlreadyInvited) {
 		t.Fatalf("second invite: %v, want ErrAlreadyInvited", err)
 	}
-	if err := tests.Accounts(t).RevokeInvitation(ctx, orgID, id); err != nil {
+	if err := tests.Accounts(t).RevokeInvitation(ctx, orgID, owner.ID, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := tests.Accounts(t).Invite(ctx, orgID, owner.ID, accounts.RoleOwner, email, accounts.RoleMember); err != nil {
+	if _, _, err := tests.Accounts(t).Invite(ctx, orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, email, accounts.RoleMember); err != nil {
 		t.Fatalf("invite after revoke: %v", err)
 	}
 
@@ -687,11 +736,11 @@ func TestASecondPendingInviteIsRefusedUntilTheFirstIsRevoked(t *testing.T) {
 func TestAnotherOrgCannotRevokeAnInvitation(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgA := createPersonalOrg(t, ctx, client, "A")
-	_, orgB := createPersonalOrg(t, ctx, client, "B")
+	owner, orgA := createOrg(t, ctx, client, "A")
+	other, orgB := createOrg(t, ctx, client, "B")
 	_, id := invite(t, ctx, orgA, owner.ID, accounts.RoleOwner, "a@example.com", accounts.RoleMember)
 
-	if err := tests.Accounts(t).RevokeInvitation(ctx, orgB, id); !errors.Is(err, accounts.ErrInvitationNotFound) {
+	if err := tests.Accounts(t).RevokeInvitation(ctx, orgB, other.ID, id); !errors.Is(err, accounts.ErrInvitationNotFound) {
 		t.Fatalf("revoke from org B: %v, want ErrInvitationNotFound", err)
 	}
 	if got := invitationState(t, ctx, orgA, id); got != string(accounts.InvitationPending) {
@@ -702,7 +751,7 @@ func TestAnotherOrgCannotRevokeAnInvitation(t *testing.T) {
 func TestAcceptKeepsAnExistingRole(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 	invitee := client.Create(factories.User)
 	token, _ := invite(t, ctx, orgID, owner.ID, accounts.RoleOwner, invitee.Email, accounts.RoleMember)
 	if err := accounts.InOrg(ctx, orgID, func(ctx context.Context) error {
@@ -733,7 +782,7 @@ func TestConcurrentInvitationTransition(t *testing.T) {
 func invite(t *testing.T, ctx context.Context, orgID, inviterID int64, inviterRole accounts.Role, email string, role accounts.Role) (string, int64) {
 	t.Helper()
 
-	token, id, err := tests.Accounts(t).Invite(ctx, orgID, inviterID, inviterRole, email, role)
+	token, id, err := tests.Accounts(t).Invite(ctx, orgID, accounts.Actor{UserID: inviterID, Role: inviterRole}, email, role)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -795,8 +844,8 @@ func invitationState(t *testing.T, ctx context.Context, orgID, id int64) string 
 func TestMembersListsOnlyThisOrgOwnersFirst(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
-	_, otherOrg := createPersonalOrg(t, ctx, client, "Other")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
+	_, otherOrg := createOrg(t, ctx, client, "Other")
 	early := client.Create(factories.User)
 	late := client.Create(factories.User)
 	outsider := client.Create(factories.User)
@@ -855,7 +904,7 @@ func TestChangeRole(t *testing.T) {
 			name += " self"
 		}
 		t.Run(name, func(t *testing.T) {
-			owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+			owner, orgID := createOrg(t, ctx, client, "Ada")
 			actorID := owner.ID
 			if step.actor != accounts.RoleOwner {
 				actor := client.Create(factories.User)
@@ -872,7 +921,7 @@ func TestChangeRole(t *testing.T) {
 				addMember(t, ctx, orgID, targetID, step.target, time.Now())
 			}
 
-			err := svc.ChangeRole(ctx, orgID, step.actor, targetID, step.next)
+			err := svc.ChangeRole(ctx, orgID, accounts.Actor{UserID: actorID, Role: step.actor}, targetID, step.next)
 			if step.want != nil {
 				if !errors.Is(err, step.want) {
 					t.Fatalf("change role: %v, want %v", err, step.want)
@@ -896,10 +945,10 @@ func TestChangeRole(t *testing.T) {
 func TestChangeRoleRefusesAMissingMember(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	_, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 	other := client.Create(factories.User)
 
-	err := tests.Accounts(t).ChangeRole(client.Context(), orgID, accounts.RoleOwner, other.ID, accounts.RoleMember)
+	err := tests.Accounts(t).ChangeRole(client.Context(), orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, other.ID, accounts.RoleMember)
 	if !errors.Is(err, accounts.ErrNotMember) {
 		t.Fatalf("change role: %v, want ErrNotMember", err)
 	}
@@ -908,9 +957,9 @@ func TestChangeRoleRefusesAMissingMember(t *testing.T) {
 func TestDemotingTheLastOwnerIsRefused(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 
-	err := tests.Accounts(t).ChangeRole(ctx, orgID, accounts.RoleOwner, owner.ID, accounts.RoleAdmin)
+	err := tests.Accounts(t).ChangeRole(ctx, orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, owner.ID, accounts.RoleAdmin)
 	if !errors.Is(err, accounts.ErrLastOwner) {
 		t.Fatalf("change role: %v, want ErrLastOwner", err)
 	}
@@ -922,11 +971,11 @@ func TestDemotingTheLastOwnerIsRefused(t *testing.T) {
 func TestOneOfTwoOwnersCanBeDemoted(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	_, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 	second := client.Create(factories.User)
 	addMember(t, ctx, orgID, second.ID, accounts.RoleOwner, time.Now())
 
-	if err := tests.Accounts(t).ChangeRole(ctx, orgID, accounts.RoleOwner, second.ID, accounts.RoleAdmin); err != nil {
+	if err := tests.Accounts(t).ChangeRole(ctx, orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, second.ID, accounts.RoleAdmin); err != nil {
 		t.Fatal(err)
 	}
 	if got := membershipRole(t, ctx, orgID, second.ID); got != string(accounts.RoleAdmin) {
@@ -938,8 +987,8 @@ func TestRemoveMemberRevokesKeysInThisOrgOnly(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	svc := tests.Accounts(t)
-	person, home := createPersonalOrg(t, ctx, client, "Home")
-	_, orgID := createPersonalOrg(t, ctx, client, "Work")
+	person, home := createOrg(t, ctx, client, "Home")
+	owner, orgID := createOrg(t, ctx, client, "Work")
 	addMember(t, ctx, orgID, person.ID, accounts.RoleMember, time.Now())
 
 	here, _, err := svc.CreateKey(ctx, orgID, person.ID, "here", nil)
@@ -951,7 +1000,7 @@ func TestRemoveMemberRevokesKeysInThisOrgOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := svc.RemoveMember(ctx, orgID, accounts.RoleOwner, person.ID); err != nil {
+	if err := svc.RemoveMember(ctx, orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, person.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got := membershipCount(t, ctx, orgID, person.ID); got != 0 {
@@ -972,16 +1021,16 @@ func TestRemoveMemberRefusesAHigherRole(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	svc := tests.Accounts(t)
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 	admin := client.Create(factories.User)
 	member := client.Create(factories.User)
 	addMember(t, ctx, orgID, admin.ID, accounts.RoleAdmin, time.Now())
 	addMember(t, ctx, orgID, member.ID, accounts.RoleMember, time.Now())
 
-	if err := svc.RemoveMember(ctx, orgID, accounts.RoleAdmin, owner.ID); !errors.Is(err, accounts.ErrRoleTooHigh) {
+	if err := svc.RemoveMember(ctx, orgID, accounts.Actor{UserID: admin.ID, Role: accounts.RoleAdmin}, owner.ID); !errors.Is(err, accounts.ErrRoleTooHigh) {
 		t.Fatalf("admin removes owner: %v, want ErrRoleTooHigh", err)
 	}
-	if err := svc.RemoveMember(ctx, orgID, accounts.RoleMember, admin.ID); !errors.Is(err, accounts.ErrRoleTooHigh) {
+	if err := svc.RemoveMember(ctx, orgID, accounts.Actor{UserID: member.ID, Role: accounts.RoleMember}, admin.ID); !errors.Is(err, accounts.ErrRoleTooHigh) {
 		t.Fatalf("member removes admin: %v, want ErrRoleTooHigh", err)
 	}
 	if got := membershipCount(t, ctx, orgID, owner.ID); got != 1 {
@@ -992,9 +1041,9 @@ func TestRemoveMemberRefusesAHigherRole(t *testing.T) {
 func TestTheLastOwnerCannotRemoveThemselves(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 
-	err := tests.Accounts(t).RemoveMember(ctx, orgID, accounts.RoleOwner, owner.ID)
+	err := tests.Accounts(t).RemoveMember(ctx, orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, owner.ID)
 	if !errors.Is(err, accounts.ErrLastOwner) {
 		t.Fatalf("remove: %v, want ErrLastOwner", err)
 	}
@@ -1007,7 +1056,7 @@ func TestOneOfTwoOwnersCanBeRemovedAndTheirKeysRevoked(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	svc := tests.Accounts(t)
-	owner, orgID := createPersonalOrg(t, ctx, client, "Ada")
+	owner, orgID := createOrg(t, ctx, client, "Ada")
 	second := client.Create(factories.User)
 	addMember(t, ctx, orgID, second.ID, accounts.RoleOwner, time.Now())
 	secret, _, err := svc.CreateKey(ctx, orgID, second.ID, "theirs", nil)
@@ -1019,7 +1068,7 @@ func TestOneOfTwoOwnersCanBeRemovedAndTheirKeysRevoked(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := svc.RemoveMember(ctx, orgID, accounts.RoleOwner, second.ID); err != nil {
+	if err := svc.RemoveMember(ctx, orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, second.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got := membershipCount(t, ctx, orgID, second.ID); got != 0 {
@@ -1037,12 +1086,12 @@ func TestOrgsReturnsNamesAndRolesOldestFirst(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	svc := tests.Accounts(t)
-	user, first := createPersonalOrg(t, ctx, client, "First")
-	second, err := svc.CreatePersonalOrg(ctx, user.ID, "Second")
+	user, first := createOrg(t, ctx, client, "First")
+	second, err := svc.CreateOrg(ctx, user.ID, "Second")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, third := createPersonalOrg(t, ctx, client, "Third")
+	_, third := createOrg(t, ctx, client, "Third")
 	addMember(t, ctx, third, user.ID, accounts.RoleAdmin, time.Now())
 
 	rows, err := svc.Orgs(ctx, user.ID)
@@ -1083,6 +1132,33 @@ func TestConcurrentLastOwnerDemotion(t *testing.T) {
 	// laraveltest runs each test in a transaction that never commits, so a
 	// second connection cannot see the org. The demotion locks the org row.
 	t.Skip("laraveltest does not offer a committed connection")
+}
+
+func orgSnapshot(t *testing.T, ctx context.Context, orgID int64) (string, time.Time) {
+	t.Helper()
+
+	type row struct {
+		Name      string    `db:"name"`
+		UpdatedAt time.Time `db:"updated_at"`
+	}
+	var got row
+	err := accounts.InOrg(ctx, orgID, func(ctx context.Context) error {
+		rows, err := db.Select[row](ctx, "select name, updated_at from orgs where id = ?", orgID)
+		if err != nil {
+			return err
+		}
+		if len(rows) != 1 {
+			t.Fatalf("orgs = %d, want 1", len(rows))
+		}
+		got = rows[0]
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return got.Name, got.UpdatedAt
 }
 
 func addMember(t *testing.T, ctx context.Context, orgID, userID int64, role accounts.Role, at time.Time) {

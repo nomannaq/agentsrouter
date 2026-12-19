@@ -25,7 +25,7 @@ func database(ctx context.Context) error {
 		return err
 	}
 
-	_, err = services.From(ctx).Accounts.CreatePersonalOrg(ctx, user.ID, user.Name)
+	_, err = services.From(ctx).Accounts.CreateOrg(ctx, user.ID, "Test organisation")
 
 	return err
 }

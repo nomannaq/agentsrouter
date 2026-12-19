@@ -21,7 +21,7 @@ func TestAnOwnerSeesMembersAndInvitations(t *testing.T) {
 	owner, orgID := tests.VerifiedUser(t, client)
 	member := client.Create(factories.User)
 	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
-	if _, _, err := tests.Accounts(t).Invite(client.Context(), orgID, owner.ID, accounts.RoleOwner, "pending@example.com", accounts.RoleMember); err != nil {
+	if _, _, err := tests.Accounts(t).Invite(client.Context(), orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, "pending@example.com", accounts.RoleMember); err != nil {
 		t.Fatal(err)
 	}
 
@@ -110,7 +110,7 @@ func TestInvitingAMemberOrPendingInviteIsRejected(t *testing.T) {
 
 	as.Post("/members/invitations", url.Values{"email": {member.Email}, "role": {"member"}}).
 		AssertRedirectBackWithErrors("email").
-		AssertSee("Already a member of this org.")
+		AssertSee("Already a member of this organisation.")
 	as.Post("/members/invitations", url.Values{"email": {"new@example.com"}, "role": {"member"}}).
 		AssertRedirect("/members")
 	as.Post("/members/invitations", url.Values{"email": {"new@example.com"}, "role": {"admin"}}).
@@ -210,7 +210,7 @@ func TestTheLastOwnerCannotLeave(t *testing.T) {
 
 	client.ActingAs(&owner).From("/members").Delete(fmt.Sprintf("/members/%d", owner.ID)).
 		AssertRedirectBackWithErrors("role").
-		AssertSee("An org needs at least one owner.")
+		AssertSee("An organisation needs at least one owner.")
 	client.ActingAs(&owner).Get("/members").AssertOK().AssertProp("my_role", "owner")
 }
 
@@ -234,7 +234,7 @@ func TestAMemberCanLeave(t *testing.T) {
 func TestSwitchingOrg(t *testing.T) {
 	client := tests.New(t)
 	user, first := tests.VerifiedUser(t, client)
-	second, err := tests.Accounts(t).CreatePersonalOrg(client.Context(), user.ID, "Second")
+	second, err := tests.Accounts(t).CreateOrg(client.Context(), user.ID, "Second")
 	if err != nil {
 		t.Fatal(err)
 	}

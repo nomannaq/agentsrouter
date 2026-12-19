@@ -45,7 +45,7 @@ func VerifiedUser(t testing.TB, client *laraveltest.Client) (models.User, int64)
 	t.Helper()
 
 	user := client.Create(factories.User)
-	orgID, err := Accounts(t).CreatePersonalOrg(client.Context(), user.ID, user.Name)
+	orgID, err := Accounts(t).CreateOrg(client.Context(), user.ID, user.Name)
 	if err != nil {
 		t.Fatal(err)
 	}
