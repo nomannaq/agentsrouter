@@ -1,12 +1,12 @@
 # Plan: the accounts domain
 
-Status: agreed design, not built. Delete this file when the work is done and AGENTS.md describes it.
+Status: steps 1–5 and 7 built; step 6 deferred. Delete this file when the work is done and AGENTS.md describes it.
 
 ## Decisions
 
 | Topic | Decision |
 |---|---|
-| Orgs | Every sign-up creates a personal org, with the new user as its owner. People can belong to several orgs. |
+| Orgs | Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation. People can belong to several orgs. |
 | Roles | `owner`, `admin`, `member`, held on the membership, not the user. No billing role for now. |
 | API key format | `ar_live_` + 26 random base32 characters (`crypto/rand.Text`, 130 bits) + 7-character CRC32 checksum |
 | Key storage | HMAC-SHA256 with a server-side secret, plus a `hash_version` column. The full key is shown once. |
@@ -31,7 +31,7 @@ Accepting needs a logged-in user whose **verified** email equals the invitation'
 
 **api_keys**: `id`, `org_id`, `name`, `display_prefix` (`ar_live_K7Q2`), `hash` (unique), `hash_version`, `created_by`, `created_at`, `last_used_at`, `expires_at` (nullable), `revoked_at` (one-way).
 
-**audit_events**: `id`, `org_id`, `actor_user_id` or `actor_key_id`, `action` (enum with `CHECK`), `target_type`, `target_id`, `created_at`. IDs only: no names, emails, IP addresses or content. Retention to decide.
+**audit_events**: `id`, `org_id`, `actor_user_id` (nullable; no `actor_key_id` yet, because nothing changes accounts with an API key), `action` (enum with `CHECK`; the action implies the target, so there is no `target_type`), `target_id`, `role` (nullable, the same values as a membership), `created_at`. IDs only: no names, emails, IP addresses or content. A name or label is joined when the log is read, and is not stored. Retention to decide.
 
 `users` stays as Laravel Go made it. People never get a role column.
 
@@ -88,8 +88,8 @@ Checked with Laravel Go policies in `policies/`, which call `accounts` for the m
 
 ## Sign-up and the current org
 
-- Registration creates the user, an org named after them, and an owner membership in one transaction.
-- The dashboard keeps the current org ID in the login session. Middleware `orgs.Member` checks the membership on every request and puts the org and role on the request. With no valid membership, it falls back to the user's first org.
+- Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation.
+- The dashboard keeps the current org ID in the login session. Middleware `orgs.Member` checks the membership on every request and puts the org and role on the request. With no valid membership, it falls back to the user's first org. With none, it sends them to onboarding.
 - An org switcher in the sidebar changes the current org.
 
 ## GDPR
@@ -105,11 +105,11 @@ Checked with Laravel Go policies in `policies/`, which call `accounts` for the m
 Each step is one PR with its tests.
 
 1. Database users `owner` and `app`, the Docker init script, and the test setup connecting as `app`.
-2. `orgs` and `memberships`, registration creating the personal org, `orgs.Member` middleware, the policies.
+2. `orgs` and `memberships`, onboarding creating the first org, `orgs.Member` middleware, the policies.
 3. `api_keys` with create, list, revoke and authenticate, and the `api.Key` middleware. The Keys page.
 4. `invitations`, with its state machine in `accounts/state.go`, and the invitation email.
 5. `audit_events`, written by the steps above.
-6. Delete account and export.
+6. Delete account and export. *Deferred: build it later, before launch.*
 7. Org switcher and members page.
 
 ## Tests
