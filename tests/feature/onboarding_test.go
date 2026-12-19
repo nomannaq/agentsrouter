@@ -62,8 +62,8 @@ func TestAVerifiedUserWithNoOrgCreatesOne(t *testing.T) {
 		t.Fatalf("audit = %+v, want actor %d target %d", event, user.ID, orgID)
 	}
 
-	res.AssertRedirect("/overview").
-		AssertInertia("Overview").
+	res.AssertRedirect("/onboarding/invite").
+		AssertInertia("onboarding/Invite").
 		AssertSessionHas("org_id", orgID).
 		AssertProp("current_org_id", orgID)
 	as.Get("/onboarding").AssertRedirect("/overview")

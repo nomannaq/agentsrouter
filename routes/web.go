@@ -17,6 +17,7 @@ import (
 	"app/handlers/members"
 	"app/handlers/onboarding"
 	"app/handlers/orgs"
+	"app/handlers/overview"
 	"app/handlers/passwords"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
@@ -81,13 +82,24 @@ func Web(route *routing.Router, cfg *config.Config) {
 	// The dashboard: logged in, with a verified email
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}, orgs.Member{}).Group(func(route *routing.Router) {
 		// Pages without data stay inline. A page moves to handlers/ when it has data.
-		route.Get("/overview", page("Overview")).Name("dashboard").WithHead(head.Head{Title: "Overview"})
+		route.Get("/overview", overview.Index).Name("dashboard").WithHead(head.Head{Title: "Overview"})
+		// Optional onboarding steps after creating an org. Skipping them is fine:
+		// the Overview checklist shows what is left.
+		route.Get("/onboarding/invite", invitations.Onboarding).Name("onboarding.invite").
+			WithHead(head.Head{Title: "Invite your team"})
+		route.Post("/onboarding/invite", invitations.StoreOnboarding).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("invite"))
+		route.Get("/onboarding/key", keys.Onboarding).Name("onboarding.key").
+			WithHead(head.Head{Title: "Create an API key"})
+		route.Post("/onboarding/key", keys.StoreOnboarding).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Get("/catalog", page("Catalog")).Name("catalog").WithHead(head.Head{Title: "Catalog"})
 		route.Get("/connections", page("Connections")).Name("connections").WithHead(head.Head{Title: "Connections"})
 		route.Get("/activity", page("Activity")).Name("activity").WithHead(head.Head{Title: "Activity"})
 		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
 		route.Get("/keys", keys.Index).Name("keys").WithHead(head.Head{Title: "API keys"})
-		route.Post("/keys", keys.Store)
+		route.Post("/keys", keys.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Delete("/keys/{id}", keys.Destroy)
 		route.Get("/members", members.Index).Name("members").WithHead(head.Head{Title: "Members"})
 		route.Patch("/members/{user}", members.Update).Where("user", routing.Number)

@@ -67,8 +67,8 @@ func TestCreatingAnOrgSwitchesToIt(t *testing.T) {
 	}
 	second := ids[1]
 
-	res.AssertRedirect("/overview").
-		AssertInertia("Overview").
+	res.AssertRedirect("/onboarding/invite").
+		AssertInertia("onboarding/Invite").
 		AssertFlash("status", "Created Second.").
 		AssertSessionHas("org_id", second).
 		AssertProp("current_org_id", second).

@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
+	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -51,23 +52,63 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, policies.ManageKeys()); err != nil {
+	issued, fail := create(r)
+	if fail != nil {
+		return fail
+	}
+
+	// A flash would store the key in the sessions table. Rendering keeps it in this one response only.
+	return render(r, issued).WithHeader("Cache-Control", "no-store")
+}
+
+// Onboarding is the optional key step, the last one after creating an org.
+// Someone who can't create keys goes to the dashboard.
+func Onboarding(r *web.Request) *web.Response {
+	can, err := auth.Can(r, policies.ManageKeys())
+	if err != nil {
 		return web.Fail(err)
+	}
+	if !can {
+		return web.RedirectRoute("dashboard")
+	}
+
+	return inertia.Render("onboarding/Key", inertia.Props{})
+}
+
+// StoreOnboarding is Store for the onboarding step: it shows the new key on that
+// step's page, with the API's URL for a first call. The router builds the URL,
+// so it follows the API wherever it is served.
+func StoreOnboarding(r *web.Request) *web.Response {
+	issued, fail := create(r)
+	if fail != nil {
+		return fail
+	}
+	keyURL, err := urls.Route(r, "api.key")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("onboarding/Key", inertia.Props{"new_key": issued, "key_url": keyURL}).WithHeader("Cache-Control", "no-store")
+}
+
+// create returns the new key, or the response to send instead.
+func create(r *web.Request) (*issuedKey, *web.Response) {
+	if err := auth.Authorize(r, policies.ManageKeys()); err != nil {
+		return nil, web.Fail(err)
 	}
 
 	form, err := r.Validate[createKey]()
 	if err != nil {
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
 
 	orgID, _ := orgs.Current(r)
 	secret, id, err := services.From(r).Accounts.CreateKey(r, orgID, models.CurrentUser(r).ID, form.Name, nil)
 	if err != nil {
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
 
-	// A flash would store the key in the sessions table. Rendering keeps it in this one response only.
-	return render(r, &issuedKey{ID: id, Name: form.Name, Key: secret}).WithHeader("Cache-Control", "no-store")
+	return &issuedKey{ID: id, Name: form.Name, Key: secret}, nil
 }
 
 func Destroy(r *web.Request) *web.Response {

@@ -35,6 +35,42 @@ func (f *invitationForm) Rules() validation.Rules {
 // Store invites an email address and queues the invitation email.
 // The token is only placed in that email.
 func Store(r *web.Request) *web.Response {
+	return invite(r, "members")
+}
+
+// Onboarding is the optional invite step after creating an org. Someone who
+// can't invite goes on to the next step.
+func Onboarding(r *web.Request) *web.Response {
+	can, err := auth.Can(r, policies.ManageMembers())
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !can {
+		return web.RedirectRoute("onboarding.key")
+	}
+
+	orgID, role := orgs.Current(r)
+	pending, err := services.From(r).Accounts.Invitations(r, orgID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	invited := make([]string, 0, len(pending))
+	for _, row := range pending {
+		invited = append(invited, row.Email)
+	}
+
+	return inertia.Render("onboarding/Invite", inertia.Props{
+		"invited": invited,
+		"my_role": string(role),
+	})
+}
+
+// StoreOnboarding is Store for the onboarding step, which it returns to.
+func StoreOnboarding(r *web.Request) *web.Response {
+	return invite(r, "onboarding.invite")
+}
+
+func invite(r *web.Request, back string) *web.Response {
 	if err := auth.Authorize(r, policies.ManageMembers()); err != nil {
 		return web.Fail(err)
 	}
@@ -76,7 +112,7 @@ func Store(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "status", "Invitation sent to "+form.Email+".")
 
-	return web.RedirectRoute("members")
+	return web.RedirectRoute(back)
 }
 
 // Destroy revokes a pending invitation.

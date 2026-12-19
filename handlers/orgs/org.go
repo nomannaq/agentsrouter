@@ -41,7 +41,8 @@ func ManageOrg() auth.Ability[models.User] {
 	}
 }
 
-// Store creates an organisation the signed-in user owns and switches to it.
+// Store creates an organisation the signed-in user owns, switches to it, and
+// goes on to the same optional onboarding steps as the first one.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[NameForm]()
 	if err != nil {
@@ -57,7 +58,7 @@ func Store(r *web.Request) *web.Response {
 	SetCurrent(r, id)
 	inertia.Flash(r, "status", "Created "+form.Name+".")
 
-	return web.RedirectRoute("dashboard")
+	return web.RedirectRoute("onboarding.invite")
 }
 
 // Update renames the current organisation. The id comes from the session, not the request.

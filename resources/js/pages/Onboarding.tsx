@@ -9,6 +9,7 @@ export default function Onboarding({ suggested_name }: { suggested_name: string 
     return (
         <>
             <div className="grid gap-1">
+                <p className="text-sm text-muted-foreground">Step 1 of 3</p>
                 <h1 className="text-xl font-semibold">Create your organisation</h1>
                 <p className="text-sm text-muted-foreground">
                     Your organisation holds your API keys, balance and team. You can rename it and invite people later.

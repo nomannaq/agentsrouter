@@ -12,7 +12,9 @@ const standalone = ['Error'];
 function layoutFor(name: string) {
     if (standalone.includes(name)) return null;
     // Invitation and Onboarding are outside orgs.Member, so there may be no current org for the sidebar.
-    if (name.startsWith('auth/') || name === 'Invitation' || name === 'Onboarding') return AuthLayout;
+    // The optional onboarding/ steps have one, but keep the same focused layout as the first step.
+    if (name.startsWith('auth/') || name.startsWith('onboarding/') || name === 'Invitation' || name === 'Onboarding')
+        return AuthLayout;
     return AppLayout;
 }
 

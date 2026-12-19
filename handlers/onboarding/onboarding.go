@@ -1,4 +1,6 @@
 // Package onboarding is the step that creates a person's first organisation.
+// The optional steps after it (invite, key) live with their resources:
+// invitations.Onboarding and keys.Onboarding.
 package onboarding
 
 import (
@@ -27,7 +29,7 @@ func Show(r *web.Request) *web.Response {
 	})
 }
 
-// Store creates the organisation and switches the dashboard to it.
+// Store creates the organisation, switches the dashboard to it, and goes on to the optional steps.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[orgs.NameForm]()
 	if err != nil {
@@ -42,5 +44,5 @@ func Store(r *web.Request) *web.Response {
 
 	orgs.SetCurrent(r, id)
 
-	return web.RedirectRoute("dashboard")
+	return web.RedirectRoute("onboarding.invite")
 }
