@@ -1,5 +1,7 @@
 {{.InviterName}} invited you to join {{.OrgName}} as {{.Role}}.
 
+Log in or create your account with {{.Email}}. The invitation only works for this address.
+
 Accept the invitation: {{.URL}}
 
 This invitation expires in 7 days. If you weren't expecting it, ignore this email.

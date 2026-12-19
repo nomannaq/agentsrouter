@@ -105,6 +105,7 @@ func invite(r *web.Request, back string) *web.Response {
 		InviterName: user.Name,
 		Role:        string(role),
 		URL:         link,
+		Email:       form.Email,
 	})
 	if err != nil {
 		return web.Fail(err)

@@ -17,4 +17,5 @@ var All = []db.Migration{
 	{Name: "2026_12_18_212315_create_invitation_functions", Run: createInvitationFunctions},
 	{Name: "2026_12_18_230504_create_audit_events_table", Run: createAuditEventsTable},
 	{Name: "2026_12_19_000001_create_invitation_token_exists_function", Run: createInvitationTokenExistsFunction},
+	{Name: "2026_12_19_142647_create_invitation_has_account_function", Run: createInvitationHasAccountFunction},
 }

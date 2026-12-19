@@ -201,6 +201,17 @@ func (s *Service) InvitationExists(ctx context.Context, token string) (bool, err
 	return exists, nil
 }
 
+// InvitationHasAccount reports whether this pending invitation's email already
+// has an account. Like InvitationExists, it does not identify the email or the org.
+func (s *Service) InvitationHasAccount(ctx context.Context, token string) (bool, error) {
+	has, err := db.SelectOne[bool](ctx, "select invitation_has_account(?)", hashInvitation(token))
+	if err != nil {
+		return false, fmt.Errorf("accounts: invitation has account: %w", err)
+	}
+
+	return has, nil
+}
+
 // AcceptInvitation moves a pending invitation to accepted and adds the user
 // with the invitation's role. Someone who is already a member keeps their role.
 // Accepting the same invitation again is success once that membership exists.

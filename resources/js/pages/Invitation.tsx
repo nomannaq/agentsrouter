@@ -23,6 +23,7 @@ type Props = {
     wrong_account?: boolean;
     signed_in_as?: string;
     guest?: boolean;
+    has_account?: boolean;
 };
 
 const closedMessage: Record<Exclude<InvitationState, 'pending'>, string> = {
@@ -37,9 +38,9 @@ function formatWhen(value: string) {
     return dateTimeFormat.format(new Date(value));
 }
 
-export default function Invitation({ invitation, wrong_account, signed_in_as, guest }: Props) {
+export default function Invitation({ invitation, wrong_account, signed_in_as, guest, has_account }: Props) {
     if (guest) {
-        return <Guest />;
+        return <Guest hasAccount={has_account ?? false} />;
     }
 
     if (wrong_account && signed_in_as) {
@@ -75,21 +76,27 @@ export default function Invitation({ invitation, wrong_account, signed_in_as, gu
     );
 }
 
-function Guest() {
+// The server says whether the invited email has an account, so only the step that can work is offered.
+function Guest({ hasAccount }: { hasAccount: boolean }) {
     return (
         <section className="grid gap-4">
             <div className="grid gap-2">
                 <h1 className="text-xl font-semibold">You've been invited to join an organisation on agentsrouter</h1>
                 <p className="text-sm text-muted-foreground">
-                    Create an account or log in with the email address this invitation was sent to.
+                    {hasAccount
+                        ? 'Log in with the email address this invitation was sent to.'
+                        : 'Create an account with the email address this invitation was sent to.'}
                 </p>
             </div>
-            <div className="grid gap-2">
-                <Button render={<Link href="/register" />}>Create account</Button>
-                <Button variant="outline" render={<Link href="/login" />}>
+            {hasAccount ? (
+                <Button nativeButton={false} render={<Link href="/login" />}>
                     Log in
                 </Button>
-            </div>
+            ) : (
+                <Button nativeButton={false} render={<Link href="/register" />}>
+                    Create account
+                </Button>
+            )}
         </section>
     );
 }

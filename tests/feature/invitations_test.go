@@ -27,7 +27,10 @@ func TestAnInviteeAcceptsTheInvitation(t *testing.T) {
 	}
 
 	path := "/invitations/" + token
-	client.Get(path).AssertOK().AssertInertia("Invitation").AssertProp("guest", true)
+	client.Get(path).AssertOK().AssertInertia("Invitation").
+		AssertProp("guest", true).
+		AssertProp("has_account", true).
+		AssertDontSee(invitee.Email)
 
 	other := client.Create(factories.User)
 	client.ActingAs(&other).Get(path).AssertOK().
@@ -49,6 +52,22 @@ func TestAnInviteeAcceptsTheInvitation(t *testing.T) {
 		AssertInertia("Overview").
 		AssertFlash("status", "You joined "+owner.Name+".").
 		AssertSessionHas("org_id", orgID)
+}
+
+// An account stored before emails were lowercased still counts as an account.
+func TestAGuestWithAMixedCaseAccountIsSentToLogIn(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	invitee := client.Create(factories.User)
+	if _, err := db.Exec(client.Context(), "update users set email = ? where id = ?", "Mixed.Case@Example.com", invitee.ID); err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := tests.Accounts(t).Invite(client.Context(), orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, "mixed.case@example.com", accounts.RoleMember)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.Get("/invitations/"+token).AssertOK().AssertProp("has_account", true)
 }
 
 func TestInvitationMailRendersTheOrgAndAcceptURL(t *testing.T) {
@@ -258,7 +277,10 @@ func TestAGuestWhoSignsUpReturnsToTheInvitation(t *testing.T) {
 	}
 	path := "/invitations/" + token
 
-	client.Get(path).AssertOK().AssertProp("guest", true)
+	client.Get(path).AssertOK().
+		AssertProp("guest", true).
+		AssertProp("has_account", false).
+		AssertDontSee(email)
 	client.Post("/register", url.Values{
 		"name":                  {"Ada"},
 		"email":                 {email},
@@ -337,6 +359,32 @@ func TestAnUnverifiedUserReturnsToTheInvitationAfterVerifying(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.Get(link.RequestURI()).AssertRedirect(path)
+}
+
+// Verified in another tab, then pressed Resend here: back to the invitation, not the dashboard.
+func TestResendAfterVerifyingReturnsToTheInvitation(t *testing.T) {
+	client := tests.New(t)
+	mailtest.New(client)
+	owner, orgID := tests.VerifiedUser(t, client)
+	const email = "late@example.com"
+	token, _, err := tests.Accounts(t).Invite(client.Context(), orgID, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, email, accounts.RoleMember)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/invitations/" + token
+
+	client.Get(path).AssertOK()
+	client.Post("/register", url.Values{
+		"name":                  {"Ada"},
+		"email":                 {email},
+		"password":              {"correct horse"},
+		"password_confirmation": {"correct horse"},
+	}).AssertRedirect("/email/verify")
+	if _, err := db.Exec(client.Context(), "update users set email_verified_at = now() where email = ?", email); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Post("/email/verification-notification", nil).AssertRedirect(path)
 }
 
 func assertInvitationExists(t *testing.T, ctx context.Context, token string, want bool) {

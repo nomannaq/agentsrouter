@@ -76,7 +76,7 @@ func TestInvitingSendsTheEmailAndAcceptingJoins(t *testing.T) {
 	if len(sent) != 1 || !sent[0].HasTo(invitee.Email) {
 		t.Fatalf("queued %d invitation emails", len(sent))
 	}
-	if sent[0].Mailable.OrgName != owner.Name || sent[0].Mailable.InviterName != owner.Name || sent[0].Mailable.Role != "admin" {
+	if sent[0].Mailable.OrgName != owner.Name || sent[0].Mailable.InviterName != owner.Name || sent[0].Mailable.Role != "admin" || sent[0].Mailable.Email != email {
 		t.Fatalf("mailable = %+v", sent[0].Mailable)
 	}
 	link, err := url.Parse(sent[0].Mailable.URL)

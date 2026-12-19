@@ -23,7 +23,8 @@ type pageInvitation struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
-// Show renders the invitation. A guest learns only that one exists. A signed-in
+// Show renders the invitation. A guest learns only that one exists, and whether
+// to log in or sign up: sign-up already says when an email is taken. A signed-in
 // user who has not verified their email is sent to do that, and comes back here.
 // A pending invitation for someone else is the wrong-account page, which
 // names neither the invited email nor the org. Every other miss is not valid.
@@ -74,11 +75,15 @@ func showGuest(r *web.Request, token string) *web.Response {
 	if !exists {
 		return render(nil, http.StatusNotFound)
 	}
+	hasAccount, err := services.From(r).Accounts.InvitationHasAccount(r, token)
+	if err != nil {
+		return web.Fail(err)
+	}
 	if err := RememberReturn(r, token); err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Invitation", inertia.Props{"guest": true})
+	return inertia.Render("Invitation", inertia.Props{"guest": true, "has_account": hasAccount})
 }
 
 func invitationMissing(r *web.Request, token, email string) *web.Response {
