@@ -188,8 +188,8 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                         const grants = can_manage
                             ? roles.filter((option) => canGrant(my_role, member.role, option, owners))
                             : [];
-                        const remove = can_manage && canRemove(my_role, member.role, owners);
-                        const showMenu = mine || grants.length > 0 || remove;
+                        const canLeaveOrRemove = (mine || can_manage) && canRemove(my_role, member.role, owners);
+                        const showMenu = grants.length > 0 || canLeaveOrRemove;
 
                         return (
                             <TableRow key={member.user_id}>
@@ -230,8 +230,8 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                                         Make {roleLabel(option)}
                                                     </DropdownMenuItem>
                                                 ))}
-                                                {grants.length > 0 && (mine || remove) && <DropdownMenuSeparator />}
-                                                {(mine || remove) && (
+                                                {grants.length > 0 && canLeaveOrRemove && <DropdownMenuSeparator />}
+                                                {canLeaveOrRemove && (
                                                     <DropdownMenuItem
                                                         variant="destructive"
                                                         onClick={() => setPending(member)}

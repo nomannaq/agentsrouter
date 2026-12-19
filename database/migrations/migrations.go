@@ -20,4 +20,5 @@ var All = []db.Migration{
 	{Name: "2026_12_19_142647_create_invitation_has_account_function", Run: createInvitationHasAccountFunction},
 	{Name: "2026_12_19_143116_add_declined_to_invitations", Run: addDeclinedToInvitations},
 	{Name: "2026_12_19_144758_create_invitations_for_email_function", Run: createInvitationsForEmailFunction},
+	{Name: "2026_12_20_010000_require_org_owner", Run: requireOrgOwner},
 }
