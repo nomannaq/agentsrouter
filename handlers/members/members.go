@@ -150,7 +150,7 @@ func failMember(err error) *web.Response {
 	case errors.Is(err, accounts.ErrNotMember):
 		return web.Abort(http.StatusNotFound)
 	case errors.Is(err, accounts.ErrLastOwner):
-		return web.Invalid("role", "An organisation needs at least one owner.")
+		return web.Invalid("role", "A workspace needs at least one owner.")
 	default:
 		return web.Fail(err)
 	}

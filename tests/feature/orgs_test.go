@@ -86,7 +86,7 @@ func TestAnOwnerRenamesTheCurrentOrg(t *testing.T) {
 	client.ActingAs(&user).Patch("/org", url.Values{"name": {"Renamed"}}).
 		AssertRedirect("/settings").
 		AssertInertia("Settings").
-		AssertFlash("status", "Organisation renamed.").
+		AssertFlash("status", "Workspace renamed.").
 		AssertProp("org_name", "Renamed").
 		AssertProp("can_rename", true)
 }

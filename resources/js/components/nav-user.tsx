@@ -26,12 +26,14 @@ export function NavUser({ user }: { user: User }) {
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />}>
                         {/* The browser gets no user id (see share()); the email is just as stable. */}
-                        <GradientAvatar seed={user.email} size={32} pattern="dither" className="shrink-0" />
-                        <div className="grid flex-1 text-left text-sm leading-tight">
+                        <span className="shrink-0">
+                            <GradientAvatar seed={user.email} size={36} pattern="dither" />
+                        </span>
+                        <div className="grid min-w-0 flex-1 text-left leading-tight">
                             <span className="truncate font-medium">{user.name}</span>
-                            <span className="truncate text-xs">{user.email}</span>
+                            <span className="truncate text-[0.8125rem] text-muted-foreground">{user.email}</span>
                         </div>
-                        <SortVerticalIcon className="ml-auto size-4" />
+                        <SortVerticalIcon className="ml-auto" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent side={isMobile ? 'bottom' : 'right'} align="end" sideOffset={4}>
                         <DropdownMenuItem onClick={logOut}>

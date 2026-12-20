@@ -148,7 +148,7 @@ func refuseInvite(err error) *web.Response {
 	case errors.Is(err, accounts.ErrRoleTooHigh):
 		return web.Invalid("role", "You can't grant a role above your own.")
 	case errors.Is(err, accounts.ErrAlreadyMember):
-		return web.Invalid("email", "Already a member of this organisation.")
+		return web.Invalid("email", "Already a member of this workspace.")
 	case errors.Is(err, accounts.ErrAlreadyInvited):
 		return web.Invalid("email", "Already invited. Revoke the pending invitation to send a new one.")
 	default:

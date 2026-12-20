@@ -86,7 +86,7 @@ func TestAVerifiedUserWithNoOrgCreatesOne(t *testing.T) {
 
 	as.Get("/overview").AssertRedirect("/onboarding")
 	as.Get("/onboarding").AssertOK().AssertInertia("Onboarding").
-		AssertProp("suggested_name", user.Name+"'s organisation")
+		AssertProp("suggested_name", user.Name+"'s workspace")
 
 	as.From("/onboarding").Post("/onboarding", url.Values{"name": {"   "}}).
 		AssertRedirectBackWithErrors("name")

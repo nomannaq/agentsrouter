@@ -35,7 +35,6 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
-    SidebarRail,
     useSidebar,
 } from '@/components/ui/sidebar';
 import { Spinner } from '@/components/ui/spinner';
@@ -64,10 +63,9 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
         <SidebarMenu>
             <SidebarMenuItem>
                 <DropdownMenu>
-                    <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />}>
-                        <OrgAvatar id={current.id} size={32} />
+                    <DropdownMenuTrigger render={<SidebarMenuButton className="aria-expanded:bg-muted" />}>
                         <span className="min-w-0 flex-1 truncate font-medium">{current.name}</span>
-                        <SortVerticalIcon className="ml-auto size-4" />
+                        <SortVerticalIcon className="ml-auto" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                         className="min-w-56"
@@ -83,7 +81,7 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
                                 }
                             }}
                         >
-                            <DropdownMenuLabel>Organisations</DropdownMenuLabel>
+                            <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
                             {list.map((org) => (
                                 <DropdownMenuRadioItem key={org.id} value={String(org.id)}>
                                     <OrgAvatar id={org.id} size={24} />
@@ -94,14 +92,14 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => setCreateOpen(true)}>
                             <AddIcon />
-                            Create organisation
+                            Create workspace
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>Create organisation</DialogTitle>
+                            <DialogTitle>Create workspace</DialogTitle>
                             <DialogDescription>
                                 You'll be its owner. You can invite people from Members.
                             </DialogDescription>
@@ -151,7 +149,7 @@ export function AppSidebar() {
         .filter((group) => group.items.length > 0);
 
     return (
-        <Sidebar collapsible="icon" variant="inset">
+        <Sidebar>
             <SidebarHeader>
                 <OrgSwitcher orgs={props.orgs} currentID={props.current_org_id} />
             </SidebarHeader>
@@ -179,7 +177,6 @@ export function AppSidebar() {
                 </LiquidNav>
             </SidebarContent>
             <SidebarFooter>{props.user && <NavUser user={props.user} />}</SidebarFooter>
-            <SidebarRail />
         </Sidebar>
     );
 }

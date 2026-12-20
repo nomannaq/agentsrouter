@@ -21,6 +21,7 @@ Architecture: a **modular monolith** on Laravel Go: one Go module, one program, 
 
 ## Words
 
+- **Workspace:** the customer-facing name for an org. Use “workspace” in product copy.
 - **Provider:** the outside company (Exa). Not "vendor".
 - **Tool:** one thing a provider offers. **Catalog:** the whole collection.
 - **Call:** one request and one answer. v1 has only calls; the dashboard lists them under Activity.

@@ -71,7 +71,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	// Someone who already has an org may answer one too; the invitation's email is the check.
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 		route.Get("/onboarding", onboarding.Show).Name("onboarding").
-			WithHead(head.Head{Title: "Create your organisation"})
+			WithHead(head.Head{Title: "Create your workspace"})
 		route.Post("/onboarding", onboarding.Store).
 			Middleware(middleware.ThrottlePerMinute(5).WithBucket("onboarding"))
 		route.Post("/onboarding/invitations/{id}", onboarding.Join).Where("id", routing.Number).

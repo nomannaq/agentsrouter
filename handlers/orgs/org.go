@@ -81,7 +81,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Organisation renamed.")
+	inertia.Flash(r, "status", "Workspace renamed.")
 
 	return web.RedirectRoute("settings")
 }

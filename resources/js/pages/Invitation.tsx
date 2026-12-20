@@ -98,7 +98,7 @@ function Guest({ hasAccount }: { hasAccount: boolean }) {
     return (
         <section className="grid gap-4">
             <div className="grid gap-2">
-                <h1 className="text-xl font-semibold">You've been invited to join an organisation on agentsrouter</h1>
+                <h1 className="text-xl font-semibold">You've been invited to join a workspace on agentsrouter</h1>
                 <p className="text-sm text-muted-foreground">
                     {hasAccount
                         ? 'Log in with the email address this invitation was sent to.'
