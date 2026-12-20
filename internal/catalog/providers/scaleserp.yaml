@@ -1,0 +1,36 @@
+id: scaleserp
+name: Scale SERP
+homepage: https://trajectdata.com/pricing/scaleserp-api
+base_url: https://api.scaleserp.com
+auth: { type: query, name: api_key }
+data_region: unknown
+# Prices use the entry plan: $23 a month (billed annually) for 1,000 searches ($0.023 each)
+# (https://trajectdata.com/pricing/scaleserp-api). Only successful searches count; we charge every call for now.
+# Left out: include_ai_overview (+1 credit), ads_optimized (+3), order_online (2), max_page (several pages
+# in one request), infinite_scroll, and search types other than web.
+tools:
+  - id: google-search
+    name: Google search
+    description: Google web results as JSON, one page per call.
+    category: search
+    method: GET
+    path: /search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: q, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: location, type: string, max_length: 200, description: Location to search from }
+      - { name: google_domain, type: string, max_length: 50, description: Google domain (default google.com) }
+      - { name: gl, type: string, max_length: 2, description: Country code (default us) }
+      - { name: hl, type: string, max_length: 10, description: Language code (default en) }
+      - { name: time_period, type: string, enum: [last_hour, last_day, last_week, last_month, last_year], description: Time filter }
+      - { name: safe, type: string, enum: [active, "off"], description: Safe search }
+      - { name: page, type: integer, min: 1, max: 3, default: 1, description: Page number }
+    example: { q: "EU AI Act" }
+    pricing:
+      source: https://trajectdata.com/pricing/scaleserp-api
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &scaleserp_search
+        - { name: request, amount_micro: 23000 }
+      price: *scaleserp_search

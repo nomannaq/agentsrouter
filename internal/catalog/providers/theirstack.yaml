@@ -1,0 +1,81 @@
+id: theirstack
+name: TheirStack
+homepage: https://theirstack.com
+base_url: https://api.theirstack.com/v1
+auth: { type: bearer }
+data_region: unknown
+# Prices use the cheapest plan: $19 a month for 1,500 credits ($0.012667 each, rounded up)
+# (https://theirstack.com/en/pricing). A search that finds nothing is free. tech_filters and
+# job_filters objects are left out for now.
+tools:
+  - id: job-search
+    name: Job search
+    description: Search job postings by title, country, technology and age.
+    category: data
+    method: POST
+    path: /jobs/search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: posted_at_max_age_days, type: integer, min: 1, max: 365, required: true, description: Only jobs posted in the last N days }
+      - { name: job_title_or, type: array, max_items: 20, items: { type: string, max_length: 200 }, description: Job titles to match }
+      - { name: job_country_code_or, type: array, max_items: 50, items: { type: string, max_length: 2 }, description: Two-letter country codes }
+      - { name: job_technology_slug_or, type: array, max_items: 20, items: { type: string, max_length: 100 }, description: Technology slugs }
+      - { name: job_description_contains_or, type: array, max_items: 20, items: { type: string, max_length: 200 }, description: Words the description contains }
+      - { name: company_domain_or, type: array, max_items: 50, items: { type: string, max_length: 255 }, description: Company domains }
+      - &ts_limit { name: limit, type: integer, min: 1, max: 500, default: 25, description: Maximum records }
+      - &ts_page { name: page, type: integer, min: 0, max: 10000, default: 0, description: Page number }
+    example: { posted_at_max_age_days: 7, job_title_or: ["data engineer"], limit: 10 }
+    pricing:
+      source: https://theirstack.com/en/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      # 1 credit per job returned.
+      cost: &ts_jobs
+        - { name: jobs, amount_micro: 12667, units: { param: limit, response: data, free: 0, per: 1 } }
+      price: *ts_jobs
+  - id: company-search
+    name: Company search
+    description: Search companies by name, domain and country.
+    category: data
+    method: POST
+    path: /companies/search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: company_name_or, type: array, max_items: 50, items: { type: string, max_length: 200 }, description: Company names }
+      - { name: company_domain_or, type: array, max_items: 50, items: { type: string, max_length: 255 }, description: Company domains }
+      - { name: company_country_code_or, type: array, max_items: 50, items: { type: string, max_length: 2 }, description: Two-letter country codes }
+      - *ts_limit
+      - *ts_page
+    example: { company_country_code_or: ["DE"], limit: 10 }
+    pricing:
+      source: https://theirstack.com/en/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      # 3 credits per company returned.
+      cost: &ts_companies
+        - { name: companies, amount_micro: 38001, units: { param: limit, response: data, free: 0, per: 1 } }
+      price: *ts_companies
+  - id: technographics
+    name: Company technologies
+    description: List the technologies a company uses, found from its job postings.
+    category: data
+    method: POST
+    path: /companies/technologies
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: company_domain, type: string, max_length: 255, description: Company domain }
+      - { name: company_name, type: string, max_length: 200, description: Company name }
+      - { name: company_linkedin_url, type: string, max_length: 500, description: Company LinkedIn URL }
+      - *ts_limit
+    example: { company_domain: "example.com" }
+    pricing:
+      source: https://theirstack.com/en/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      # 3 credits per lookup.
+      cost: &ts_tech
+        - { name: request, amount_micro: 38001 }
+      price: *ts_tech

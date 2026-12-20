@@ -1,0 +1,218 @@
+id: yelp
+name: Yelp Places API
+homepage: https://business.yelp.com/data/products/places-api/
+base_url: https://api.yelp.com/v3
+auth: { type: bearer }
+data_region: unknown
+# Yelp's privacy policy describes international transfers without identifying a Places API region.
+# Premium covers all tools below, including Review Highlights. The plan costs $643 per month
+# plus $14.13 per 1,000 additional calls. We use the $0.01413 overage rate for every call.
+# Where Yelp gives no maximum string length, the length limit is a catalog input cap.
+# Left out: deprecated Service Offerings, partner-only Engagement Metrics and the Yelp AI
+# preview, which has a separate daily allowance and no confirmed paid overage rate.
+tools:
+  - id: search
+    name: Business search
+    description: Find businesses by keyword and location.
+    category: search
+    method: GET
+    path: /businesses/search
+    timeout: 15s
+    guard: scan
+    # Location text replaces decimal latitude and longitude. Job filters require partner access.
+    params:
+      - { name: location, type: string, required: true, max_length: 250, description: City or address }
+      - { name: term, type: string, max_length: 300, description: Search term }
+      - { name: categories, type: string, max_length: 250, description: Comma-separated category aliases }
+      - { name: radius, type: integer, min: 0, max: 40000, description: Suggested radius in meters }
+      - { name: limit, type: integer, min: 0, max: 50, description: Maximum businesses to return }
+      - { name: offset, type: integer, min: 0, max: 1000, description: Result offset }
+      - { name: sort_by, type: string, enum: [best_match, rating, review_count, distance], description: Sort order }
+      - { name: open_now, type: boolean, description: Filter to businesses open now }
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+    example: { location: "San Francisco", term: "delis" }
+    pricing: &yelp_pricing
+      source: https://business.yelp.com/data/products/places-api/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &yelp_premium
+        - { name: request, amount_micro: 14130 }
+      price: *yelp_premium
+  - id: phone-search
+    name: Business phone search
+    description: Find businesses that have a given phone number.
+    category: search
+    method: GET
+    path: /businesses/search/phone
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: phone, type: string, required: true, max_length: 32, description: Phone number with a leading plus and country code }
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+    example: { phone: "+14155550123" }
+    pricing: *yelp_pricing
+  - id: business-match
+    name: Business match
+    description: Match a known business name and address to a Yelp listing.
+    category: enrichment
+    method: GET
+    path: /businesses/matches
+    timeout: 15s
+    guard: scan
+    # Coordinates are omitted because the schema has no decimal parameters.
+    params:
+      - { name: name, type: string, required: true, max_length: 64, description: Business name }
+      - { name: address1, type: string, required: true, max_length: 64, description: First address line }
+      - { name: address2, type: string, max_length: 64, description: Second address line }
+      - { name: address3, type: string, max_length: 64, description: Third address line }
+      - { name: city, type: string, required: true, max_length: 64, description: City }
+      - { name: state, type: string, required: true, max_length: 3, description: State or province code }
+      - { name: country, type: string, required: true, max_length: 2, description: Two-letter country code }
+      - { name: postal_code, type: string, max_length: 12, description: Postal code }
+      - { name: phone, type: string, max_length: 32, description: Business phone number }
+      - { name: limit, type: integer, min: 1, max: 10, description: Maximum matches to return }
+      - { name: match_threshold, type: string, enum: [none, default, strict], description: Match quality threshold }
+    example: { name: "Molinari Delicatessen", address1: "373 Columbus Ave", city: "San Francisco", state: "CA", country: "US" }
+    pricing: *yelp_pricing
+  - id: business-details
+    name: Business details
+    description: Get a Yelp listing including its rating and business hours.
+    category: enrichment
+    method: GET
+    path: /businesses/{business_id_or_alias}
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: business_id_or_alias, type: string, required: true, max_length: 250, description: Yelp business ID or alias }
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+    example: { business_id_or_alias: "molinari-delicatessen-san-francisco" }
+    pricing: *yelp_pricing
+  - id: delivery-search
+    name: Food delivery search
+    description: Find Yelp businesses that offer food delivery in the United States.
+    category: search
+    method: GET
+    path: /transactions/delivery/search
+    timeout: 15s
+    guard: scan
+    # Location text replaces decimal latitude and longitude.
+    params:
+      - { name: location, type: string, required: true, max_length: 250, description: US city or address }
+      - { name: term, type: string, max_length: 300, description: Search term }
+      - { name: categories, type: string, max_length: 250, description: Comma-separated category aliases }
+    example: { location: "San Francisco", term: "pizza" }
+    pricing: *yelp_pricing
+  - id: reviews
+    name: Business review excerpts
+    description: Get Yelp review excerpts for a business.
+    category: data
+    method: GET
+    path: /businesses/{business_id_or_alias}/reviews
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: business_id_or_alias, type: string, required: true, max_length: 250, description: Yelp business ID or alias }
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+    example: { business_id_or_alias: "molinari-delicatessen-san-francisco" }
+    pricing: *yelp_pricing
+  - id: review-highlights
+    name: Business review highlights
+    description: Get excerpts that highlight common topics in reviews of a business.
+    category: data
+    method: GET
+    path: /businesses/{business_id_or_alias}/review_highlights
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: business_id_or_alias, type: string, required: true, max_length: 250, description: Yelp business ID or alias }
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+      - { name: count, type: integer, min: 1, max: 5, description: Maximum highlights to return }
+    example: { business_id_or_alias: "molinari-delicatessen-san-francisco" }
+    pricing: *yelp_pricing
+  - id: event-search
+    name: Event search
+    description: Find Yelp events in a city or near an address.
+    category: search
+    method: GET
+    path: /events
+    timeout: 15s
+    guard: scan
+    # Location text replaces decimal latitude and longitude.
+    params:
+      - { name: location, type: string, required: true, max_length: 250, description: City or address }
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+      - { name: limit, type: integer, min: 0, max: 50, description: Maximum events to return }
+      - { name: offset, type: integer, min: 0, max: 1000, description: Result offset }
+      - { name: radius, type: integer, min: 0, max: 40000, description: Search radius in meters }
+      - { name: is_free, type: boolean, description: Filter by whether the event is free }
+      - { name: sort_on, type: string, enum: [popularity, time_start], description: Sort criterion }
+      - { name: sort_by, type: string, enum: [asc, desc], description: Sort direction }
+    example: { location: "San Francisco" }
+    pricing: *yelp_pricing
+  - id: event-details
+    name: Event details
+    description: Get details for an event returned by Yelp event search.
+    category: data
+    method: GET
+    path: /events/{event_id}
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: event_id, type: string, required: true, max_length: 250, description: Yelp event ID }
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+    example: { event_id: "san-francisco-sample-event" }
+    pricing: *yelp_pricing
+  - id: featured-event
+    name: Featured event
+    description: Get the Yelp featured event for a place.
+    category: data
+    method: GET
+    path: /events/featured
+    timeout: 15s
+    guard: scan
+    # Location text replaces decimal latitude and longitude.
+    params:
+      - { name: location, type: string, required: true, max_length: 250, description: City or address }
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+    example: { location: "San Francisco" }
+    pricing: *yelp_pricing
+  - id: categories
+    name: Business categories
+    description: List the categories Yelp uses to classify businesses.
+    category: data
+    method: GET
+    path: /categories
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+    example: { locale: "en_US" }
+    pricing: *yelp_pricing
+  - id: category-details
+    name: Business category details
+    description: Get details about a Yelp business category by alias.
+    category: data
+    method: GET
+    path: /categories/{alias}
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: alias, type: string, required: true, max_length: 250, description: Yelp category alias }
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+    example: { alias: "delis" }
+    pricing: *yelp_pricing
+  - id: autocomplete
+    name: Business autocomplete
+    description: Get Yelp suggestions for a partial search term.
+    category: search
+    method: GET
+    path: /autocomplete
+    timeout: 15s
+    guard: scan
+    # Yelp’s Places guide describes location bias as optional for autocomplete.
+    # Decimal latitude and longitude are omitted.
+    params:
+      - { name: text, type: string, required: true, max_length: 300, description: Partial search term }
+      - { name: locale, type: string, max_length: 6, description: Yelp locale code }
+    example: { text: "del" }
+    pricing: *yelp_pricing

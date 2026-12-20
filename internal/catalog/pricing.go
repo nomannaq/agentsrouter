@@ -81,7 +81,7 @@ func blockCount(u *Units, args Args, count func(string) (int64, error)) (int64, 
 	if u == nil {
 		return 1, nil
 	}
-	n, ok := args.values[u.Param].(int64)
+	n, ok := unitCount(args.values[u.Param])
 	if !ok {
 		return 0, fmt.Errorf("%w: %s", ErrInvalidArgs, u.Param)
 	}
@@ -96,6 +96,17 @@ func blockCount(u *Units, args Args, count func(string) (int64, error)) (int64, 
 		return 0, nil
 	}
 	return 1 + (n-u.Free-1)/u.Per, nil
+}
+
+// unitCount reads a units param: an integer, or an array counted by its length.
+func unitCount(v any) (int64, bool) {
+	switch v := v.(type) {
+	case int64:
+		return v, true
+	case []any:
+		return int64(len(v)), true
+	}
+	return 0, false
 }
 
 func addCharge(total, amount Micro, blocks int64) (Micro, error) {

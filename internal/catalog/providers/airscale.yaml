@@ -1,0 +1,32 @@
+id: airscale
+name: Airscale
+homepage: https://www.airscale.io/
+base_url: https://api.airscale.io/v1
+auth: { type: bearer }
+data_region: unknown
+# Prices use the Starter plan: $49 a month for 4,000 credits ($0.01225 each) (https://www.airscale.io/pricing).
+# Email finder: 2 credits on success, not_found is free; we charge every call for now.
+# Left out: mobile finder (40 credits; endpoint not documented on the pages read).
+tools:
+  - id: email-finder
+    name: Find an email
+    description: Find a person's professional email from a LinkedIn URL, or a name and company.
+    category: enrichment
+    method: POST
+    path: /email
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: linkedin_profile_url, type: string, max_length: 500, description: LinkedIn profile URL }
+      - { name: first_name, type: string, max_length: 100, description: First name }
+      - { name: last_name, type: string, max_length: 100, description: Last name }
+      - { name: domain, type: string, max_length: 255, description: Company domain }
+      - { name: company_name, type: string, max_length: 200, description: Company name }
+    example: { first_name: "Jane", last_name: "Doe", domain: "example.com" }
+    pricing:
+      source: https://docs.airscale.io/api-reference/email-finder.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &airscale_email
+        - { name: request, amount_micro: 24500 }
+      price: *airscale_email

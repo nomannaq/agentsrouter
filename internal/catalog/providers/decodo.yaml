@@ -1,0 +1,32 @@
+id: decodo
+name: Decodo
+homepage: https://decodo.com/
+base_url: https://data.decodo.com/v1
+auth: { type: bearer }
+data_region: unknown
+# Prices use the $19 a month plan: $0.50 per 1,000 standard requests and $1.00 per 1,000 premium
+# (https://help.decodo.com/docs/web-data-api-billing). Failed requests (500, 524, 613) are free at Decodo;
+# we charge every call for now.
+# Left out: headless (JS rendering raises the price, and leaving it unset is how to turn it off), target
+# templates (LLM templates cost $1.50), and geo and output options (on a parameters page not read yet).
+tools:
+  - id: scrape
+    name: Scrape a page
+    description: Fetch a web page through Decodo's proxies.
+    category: scraping
+    method: POST
+    path: /scrape
+    timeout: 90s
+    guard: scan
+    params:
+      - { name: url, type: string, required: true, max_length: 2000, description: Page URL }
+      - { name: proxy_pool, type: string, enum: [standard, premium], default: premium, description: Proxy pool }
+    example: { url: "https://example.com" }
+    pricing:
+      source: https://help.decodo.com/docs/web-data-api-billing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &decodo_scrape
+        - { name: standard, amount_micro: 500, when: { param: proxy_pool, in: [standard] } }
+        - { name: premium, amount_micro: 1000, when: { param: proxy_pool, in: [premium] } }
+      price: *decodo_scrape

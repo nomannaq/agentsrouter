@@ -148,7 +148,8 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Money and state rules (do not break)
 
-- Money is `catalog.Micro`, an `int64` of micro-USD. It moves to `internal/money` when `billing` or `relay` needs it. Never `float64`. Round once, at settle time, in one function.
+- Money is `catalog.Micro`, an `int64` of millionths of a currency unit. It moves to `internal/money` when `billing` or `relay` needs it. Never `float64`. Round once, at settle time, in one function.
+- Every catalog price has a `currency` (`USD` or `EUR` for now): a provider is priced in the currency it publishes, never converted by hand. We will run a multi-currency system and settle currencies through Stripe; until that exists, never add amounts of different currencies together.
 - `ledger_entries` is append-only. Corrections are new entries.
 - Balance changes are a single conditional `UPDATE ... WHERE balance_micro - reserved_micro - $amt >= floor_micro`. Never load, modify, save.
 - Every money mutation carries an idempotency key with a unique index. Insert with `ON CONFLICT DO NOTHING RETURNING`; never "try and catch the error" (it aborts the transaction).
@@ -169,7 +170,10 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - A tool whose cost can't be capped before the call (a crawl, a PDF billed per page) doesn't go in v1.
 - Take prices from the provider's official page. Record it in `source` with the date in `verified_at`.
 - `data_region` is where the provider processes data. Use `unknown` unless an official document says otherwise, and link it in `data_region_source`. An EU-only filter excludes everything but `eu`.
-- Build outbound URLs only from the catalog's `base_url` and `path`. Nothing from a request may change the host or path, or our key could be sent elsewhere.
+- Build outbound URLs only from the catalog's `base_url` and `path`. Nothing from a request may change the host or the fixed parts of the path, or our key could be sent elsewhere. A `{name}` placeholder is filled from a required string parameter as exactly one escaped segment, only through `Tool.RequestPath`.
+- Parameters are `string`, `integer`, `boolean`, `array` (with `items` and `max_items`) or `object` (with `properties`). Nested values are checked as strictly as top-level ones: unknown or duplicate keys are rejected.
+- Providers often charge only when they find a result; for now we charge every call, and say so in the YAML.
+- We will support however a tool works (async jobs, extra headers, other auth shapes and so on). Until the relay or the format supports what a tool needs, leave it out and list it in [docs/catalog-backlog.md](docs/catalog-backlog.md) under that capability, and in the provider's YAML comment if the provider is already in the catalog.
 
 ## Security rules (prompt injection)
 

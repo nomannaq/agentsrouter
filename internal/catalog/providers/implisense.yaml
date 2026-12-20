@@ -1,0 +1,50 @@
+id: implisense
+name: Implisense
+homepage: https://implisense.com/
+base_url: https://api.implisense.com/v2
+auth: { type: bearer }
+data_region: eu
+data_region_source: https://implisense.com/de/produkte/api
+# German company data (HRA, HRB, GnR, PR registers) from Implisense GmbH, Berlin; "Server in Deutschland".
+# Prices use the smallest Implicent pack: €49 for 500 (€0.098 each, https://implisense.com/de/preise).
+# Implicents per call: https://implisense.com/de/produkte/api#preise. Free accounts see the first 20
+# search hits, Plus up to 1,000.
+# Left out: search filters and facets (full reference not readable), profile includes (people +1,
+# announcements +1, financials +4), peers, group, financials, contacts (a job), batch resolve.
+tools:
+  - id: search
+    name: Search German companies
+    description: Full-text search over German register companies.
+    category: data
+    method: POST
+    path: /search
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: query, type: string, required: true, max_length: 500, description: Search text }
+      - { name: size, type: integer, min: 1, max: 20, default: 10, description: Results to return }
+    example: { query: "Siemens", size: 10 }
+    pricing:
+      source: https://implisense.com/de/produkte/api
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &implisense_one
+        - { name: request, amount_micro: 98000 }
+      price: *implisense_one
+  - id: company
+    name: German company profile
+    description: Basic profile of one German company by Implisense ID.
+    category: data
+    method: GET
+    path: /companies/{id}
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: id, type: string, required: true, max_length: 100, description: Implisense company ID (from search) }
+    example: { id: "id-from-search" }
+    pricing:
+      source: https://implisense.com/de/produkte/api
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: *implisense_one
+      price: *implisense_one

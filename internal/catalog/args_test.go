@@ -3,6 +3,7 @@ package catalog
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -56,5 +57,56 @@ func TestParseArgs(t *testing.T) {
 	data, err = json.Marshal(args)
 	if err != nil || string(data) != `{"flag":true,"mode":"a","n":9007199254740993,"q":"ok"}` {
 		t.Fatalf("exact JSON = %s, %v", data, err)
+	}
+}
+
+func TestNestedArgs(t *testing.T) {
+	data := strings.Replace(valid, "      - {name: flag, type: boolean, default: false, description: Flag}\n",
+		"      - {name: tags, type: array, max_items: 2, items: {type: string, enum: [x, y]}, default: [x], description: Tags}\n"+
+			"      - {name: opts, type: object, properties: [{name: deep, type: boolean, required: true, description: Deep}, {name: k, type: integer, min: 1, max: 3, default: 1, description: K}], description: Options}\n", 1)
+	data = strings.Replace(data, "path: /find", "path: /find/{q}", 1)
+	c, err := load(fixture(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, tool, _ := c.Tool("demo", "find")
+	for _, raw := range []string{
+		`{"q":"ok","tags":"x"}`,
+		`{"q":"ok","tags":["secret"]}`,
+		`{"q":"ok","tags":["x","y","x"]}`,
+		`{"q":"ok","tags":[["x"]]}`,
+		`{"q":"ok","tags":[1]}`,
+		`{"q":"ok","tags":["x"}`,
+		`{"q":"ok","opts":{}}`,
+		`{"q":"ok","opts":[]}`,
+		`{"q":"ok","opts":{"deep":true,"deep":false}}`,
+		`{"q":"ok","opts":{"deep":true,"secret":1}}`,
+		`{"q":"ok","opts":{"deep":true,"k":4}}`,
+		`{"q":"ok","opts":{"deep":true}`,
+	} {
+		_, err := tool.ParseArgs([]byte(raw))
+		if !errors.Is(err, ErrInvalidArgs) || strings.Contains(err.Error(), "secret") {
+			t.Errorf("unexpected error for %s: %v", raw, err)
+		}
+	}
+	args := parse(t, tool, `{"q":"ok","tags":[],"opts":{"deep":true}}`)
+	out, err := json.Marshal(args)
+	if err != nil || string(out) != `{"mode":"a","n":2,"opts":{"deep":true,"k":1},"q":"ok","tags":[]}` {
+		t.Fatalf("nested JSON = %s, %v", out, err)
+	}
+	args = parse(t, tool, `{"q":"ok"}`)
+	args.values["tags"].([]any)[0] = "y"
+	if out, _ := json.Marshal(parse(t, tool, `{"q":"ok"}`)); !strings.Contains(string(out), `"tags":["x"]`) {
+		t.Fatalf("default mutated: %s", out)
+	}
+
+	for _, tc := range []struct{ q, want string }{{"ok", "/find/ok"}, {"a/", "/find/a%2F"}, {"%", "/find/%25"}, {".", ""}, {"..", ""}} {
+		path, err := tool.RequestPath(parse(t, tool, fmt.Sprintf(`{"q":%q}`, tc.q)))
+		if path != tc.want || (tc.want == "") != errors.Is(err, ErrInvalidArgs) {
+			t.Errorf("RequestPath(%q) = %q, %v", tc.q, path, err)
+		}
+	}
+	if _, err := tool.RequestPath(Args{}); !errors.Is(err, ErrInvalidArgs) {
+		t.Error("accepted zero Args")
 	}
 }

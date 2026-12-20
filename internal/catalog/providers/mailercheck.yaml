@@ -1,0 +1,29 @@
+id: mailercheck
+name: MailerCheck
+homepage: https://www.mailercheck.com/
+base_url: https://app.mailercheck.com/api
+auth: { type: bearer }
+data_region: eu
+data_region_source: https://www.mailercheck.com/legal/privacy-policy
+# Pay as you go: $0.01 a credit, 1,000 credits minimum; 1 credit per verification
+# (https://www.mailercheck.com/pricing). The privacy policy says its data storage centers are in the
+# European Union (section 9.2). Left out: the async single check (/check/single-async) and list checks.
+tools:
+  - id: verify
+    name: Verify an email
+    description: Check whether an email address can receive mail.
+    category: enrichment
+    method: POST
+    path: /check/single
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: email, type: string, required: true, max_length: 320, description: Email address }
+    example: { email: "jane@example.com" }
+    pricing:
+      source: https://www.mailercheck.com/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &mailercheck_verify
+        - { name: request, amount_micro: 10000 }
+      price: *mailercheck_verify

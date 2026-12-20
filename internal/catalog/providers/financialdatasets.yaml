@@ -1,0 +1,53 @@
+id: financialdatasets
+name: Financial Datasets
+homepage: https://www.financialdatasets.ai
+base_url: https://api.financialdatasets.ai
+auth: { type: header, name: X-API-KEY }
+data_region: unknown
+# Prices use pay-as-you-go credits: $20 for 1,000 requests ($0.02 each). Premium endpoints (company
+# KPIs, guidance, IPOs, non-GAAP) cost 8 requests and are not listed yet.
+# Licensing: the Personal plan has no redistribution rights; serving others needs Professional.
+tools:
+  - id: prices
+    name: Historical stock prices
+    description: Open, high, low, close and volume for a ticker over a date range.
+    category: data
+    method: GET
+    path: /prices/
+    timeout: 30s
+    guard: scan
+    params:
+      - &fd_ticker { name: ticker, type: string, required: true, max_length: 20, description: Stock ticker such as AAPL }
+      - { name: interval, type: string, enum: [day, week, month, year], required: true, description: Bar interval }
+      - { name: start_date, type: string, required: true, max_length: 10, description: Start date YYYY-MM-DD }
+      - { name: end_date, type: string, required: true, max_length: 10, description: End date YYYY-MM-DD }
+      - &fd_cursor { name: cursor, type: string, max_length: 1000, description: Page token from the previous response }
+    example: { ticker: "AAPL", interval: "day", start_date: "2026-01-02", end_date: "2026-01-31" }
+    pricing:
+      source: https://www.financialdatasets.ai/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &fd_request
+        - { name: request, amount_micro: 20000 }
+      price: *fd_request
+  - id: income-statements
+    name: Income statements
+    description: A company's income statements, annual, quarterly or trailing twelve months.
+    category: data
+    method: GET
+    path: /financials/income-statements
+    timeout: 30s
+    guard: scan
+    # limit is capped at one page (10) so a call is one request.
+    params:
+      - *fd_ticker
+      - { name: period, type: string, enum: [annual, quarterly, ttm], required: true, description: Reporting period }
+      - { name: limit, type: integer, min: 1, max: 10, default: 4, description: Number of statements }
+      - *fd_cursor
+    example: { ticker: "AAPL", period: "annual" }
+    pricing:
+      source: https://www.financialdatasets.ai/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *fd_request
+      price: *fd_request

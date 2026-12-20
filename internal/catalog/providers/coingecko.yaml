@@ -1,0 +1,75 @@
+id: coingecko
+name: CoinGecko
+homepage: https://www.coingecko.com/en/api
+base_url: https://pro-api.coingecko.com/api/v3
+auth: { type: header, name: x-cg-pro-api-key }
+data_region: unknown
+# Prices use the Basic plan: $35 a month for 100,000 call credits ($0.00035 each). "1 call = 1 credit.
+# Calling any endpoint will only count as 1 call." (https://www.coingecko.com/en/api/pricing)
+tools:
+  - id: simple-price
+    name: Coin prices
+    description: Current prices of one or more coins in one or more currencies.
+    category: data
+    method: GET
+    path: /simple/price
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: ids, type: string, required: true, max_length: 5000, description: Comma-separated coin IDs such as bitcoin }
+      - { name: vs_currencies, type: string, required: true, max_length: 200, description: Comma-separated currencies such as usd }
+      - { name: include_market_cap, type: boolean, default: false, description: Include market cap }
+      - { name: include_24hr_vol, type: boolean, default: false, description: Include 24 hour volume }
+      - { name: include_24hr_change, type: boolean, default: false, description: Include 24 hour change }
+      - { name: include_last_updated_at, type: boolean, default: false, description: Include last update time }
+    example: { ids: "bitcoin,ethereum", vs_currencies: "usd,eur" }
+    pricing:
+      source: https://www.coingecko.com/en/api/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &coingecko_call
+        - { name: request, amount_micro: 350 }
+      price: *coingecko_call
+  - id: markets
+    name: Coin markets
+    description: Prices, market caps and volumes of coins, ranked and paginated.
+    category: data
+    method: GET
+    path: /coins/markets
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: vs_currency, type: string, required: true, max_length: 10, description: Currency such as usd }
+      - { name: ids, type: string, max_length: 5000, description: Comma-separated coin IDs }
+      - { name: category, type: string, max_length: 100, description: Coin category }
+      - { name: order, type: string, enum: [market_cap_asc, market_cap_desc, volume_asc, volume_desc, id_asc, id_desc], default: market_cap_desc, description: Sort order }
+      - { name: per_page, type: integer, min: 1, max: 250, default: 100, description: Results per page }
+      - { name: page, type: integer, min: 1, max: 10000, default: 1, description: Page number }
+    example: { vs_currency: "usd", per_page: 10 }
+    pricing:
+      source: https://www.coingecko.com/en/api/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *coingecko_call
+      price: *coingecko_call
+  - id: market-chart
+    name: Coin price history
+    description: Historical prices, market caps and volumes of one coin.
+    category: data
+    method: GET
+    path: /coins/{id}/market_chart
+    timeout: 30s
+    guard: scan
+    # The 5m and 1m intervals are Enterprise only and are left out.
+    params:
+      - { name: id, type: string, required: true, max_length: 100, description: Coin ID such as bitcoin }
+      - { name: vs_currency, type: string, required: true, max_length: 10, description: Currency such as usd }
+      - { name: days, type: string, required: true, max_length: 5, description: Number of days back or max }
+      - { name: interval, type: string, enum: [daily, hourly], description: Data interval; hourly covers the past 100 days }
+    example: { id: "bitcoin", vs_currency: "usd", days: "30" }
+    pricing:
+      source: https://www.coingecko.com/en/api/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *coingecko_call
+      price: *coingecko_call

@@ -1,0 +1,269 @@
+id: rainforest
+name: Rainforest API
+homepage: https://trajectdata.com/ecommerce/rainforest-api/
+base_url: https://api.rainforestapi.com
+auth: { type: query, name: api_key }
+data_region: us
+data_region_source: https://trajectdata.com/privacy-policy/
+# Traject charges per credit. Rainforest charges successful requests; we charge every call.
+# Use one page per request. max_page, reviewer_profile_pages and include_products_count can add credits.
+# Omit skip_gtin_cache, variant_prices, variants_flat, include_summarization_attributes,
+# include_safety_product_resources, include_all_book_formats, include_image_block_videos and
+# Leave out sales estimates, legacy reviews and Q&A modes pending current endpoint documentation.
+# Formats and editions can bill by the number of formats found.
+# Omit legacy reviews and Q&A modes pending current endpoint documentation. Collections and Batches
+# are async. Categories, Account and Zipcodes are separate APIs without a published positive call price.
+# String lengths are catalog input bounds where the provider leaves them unspecified.
+# Prices use the cheapest plan, Hobbyist: $23 a month (billed annually) for 500 credits ($0.046 each).
+tools:
+  - id: product
+    name: Product details
+    description: Get Amazon listing details, prices, and top reviews for an ASIN.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [product], default: "product", description: Provider request type }
+      - { name: asin, type: string, required: true, max_length: 10, description: Amazon product ASIN }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { asin: "B073JYC4XM" }
+    pricing: &rainforest_standard
+      source: https://trajectdata.com/ecommerce/rainforest-api/#pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &rainforest_standard_lines
+        - { name: request, amount_micro: 46000 }
+      price: *rainforest_standard_lines
+  - id: search
+    name: Product search
+    description: Search Amazon products by keyword.
+    category: search
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [search], default: "search", description: Provider request type }
+      - { name: search_term, type: string, required: true, max_length: 250, description: Search keywords }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+      - { name: exclude_sponsored, type: boolean, description: Exclude sponsored search results }
+    example: { search_term: "memory cards" }
+    pricing: *rainforest_standard
+  - id: offers
+    name: Product offers
+    description: Get marketplace seller offers for an Amazon product.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [offers], default: "offers", description: Provider request type }
+      - { name: asin, type: string, required: true, max_length: 10, description: Amazon product ASIN }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+      - { name: show_different_asins, type: boolean, description: Include offers for related ASINs }
+    example: { asin: "B073JYC4XM" }
+    pricing: *rainforest_standard
+  - id: stock-estimate
+    name: Stock estimate
+    description: Estimate stock for an Amazon product.
+    category: data
+    method: GET
+    path: /request
+    timeout: 90s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [stock_estimation], default: "stock_estimation", description: Provider request type }
+      - { name: asin, type: string, required: true, max_length: 10, description: Amazon product ASIN }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { asin: "B073JYC4XM" }
+    # Stock estimation uses four provider credits.
+    pricing: &rainforest_stock
+      source: https://trajectdata.com/ecommerce/rainforest-api/#pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &rainforest_stock_lines
+        - { name: request, amount_micro: 184000 }
+      price: *rainforest_stock_lines
+  - id: bestsellers
+    name: Best sellers
+    description: Get Amazon best sellers for a category.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [bestsellers], default: "bestsellers", description: Provider request type }
+      - { name: category_id, type: string, required: true, max_length: 80, description: Retailer category ID }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { category_id: "516866" }
+    pricing: *rainforest_standard
+  - id: category
+    name: Category listings
+    description: Get products listed in an Amazon category.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [category], default: "category", description: Provider request type }
+      - { name: category_id, type: string, required: true, max_length: 80, description: Retailer category ID }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { category_id: "172282" }
+    pricing: *rainforest_standard
+  - id: also-bought
+    name: Also bought
+    description: Get products frequently bought with an Amazon listing.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [also_bought], default: "also_bought", description: Provider request type }
+      - { name: asin, type: string, required: true, max_length: 10, description: Amazon product ASIN }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { asin: "B073JYC4XM" }
+    pricing: *rainforest_standard
+  - id: seller-profile
+    name: Seller profile
+    description: Get an Amazon marketplace seller profile.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [seller_profile], default: "seller_profile", description: Provider request type }
+      - { name: seller_id, type: string, required: true, max_length: 40, description: Marketplace seller ID }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { seller_id: "A2SITDWYE2UYD" }
+    pricing: *rainforest_standard
+  - id: seller-feedback
+    name: Seller feedback
+    description: Get feedback for an Amazon marketplace seller.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [seller_feedback], default: "seller_feedback", description: Provider request type }
+      - { name: seller_id, type: string, required: true, max_length: 40, description: Marketplace seller ID }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { seller_id: "A2SITDWYE2UYD" }
+    pricing: *rainforest_standard
+  - id: seller-products
+    name: Seller products
+    description: Get products listed by an Amazon marketplace seller.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [seller_products], default: "seller_products", description: Provider request type }
+      - { name: seller_id, type: string, required: true, max_length: 40, description: Marketplace seller ID }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { seller_id: "A2SITDWYE2UYD" }
+    pricing: *rainforest_standard
+  - id: reviewer-profile
+    name: Reviewer profile
+    description: Get an Amazon reviewer’s public profile.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [reviewer_profile], default: "reviewer_profile", description: Provider request type }
+      - { name: reviewer_id, type: string, required: true, max_length: 80, description: Amazon reviewer profile ID }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { reviewer_id: "AHBEI6Q4F4WHRIFK5CWQMRVPOQMA" }
+    pricing: *rainforest_standard
+  - id: autocomplete
+    name: Search suggestions
+    description: Get Amazon search suggestions for a partial keyword.
+    category: search
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [autocomplete], default: "autocomplete", description: Provider request type }
+      - { name: search_term, type: string, required: true, max_length: 250, description: Search keywords }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { search_term: "memory" }
+    pricing: *rainforest_standard
+  - id: author
+    name: Author page
+    description: Get an Amazon author page by author ASIN.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [author_page], default: "author_page", description: Provider request type }
+      - { name: asin, type: string, required: true, max_length: 10, description: Amazon author ASIN }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { asin: "B000APVZ7W" }
+    pricing: *rainforest_standard
+  - id: brand-store
+    name: Brand store
+    description: Get an Amazon brand store page by store ID.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [store], default: "store", description: Provider request type }
+      - { name: store_id, type: string, required: true, max_length: 36, description: Amazon brand store ID }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { store_id: "70F3122D-4966-4242-A8A6-871C8D7E6F8B" }
+    pricing: *rainforest_standard
+  - id: charts
+    name: Book charts
+    description: Get the book rankings on an Amazon Charts page.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [charts], default: "charts", description: Provider request type }
+      - { name: url, type: string, enum: [https://www.amazon.com/charts], default: "https://www.amazon.com/charts", description: Amazon Charts page }
+    example: { url: "https://www.amazon.com/charts" }
+    pricing: *rainforest_standard
+  - id: gtin-from-asin
+    name: GTIN from ASIN
+    description: Look up identifiers such as UPC or ISBN for an Amazon listing.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [asin_to_gtin], default: "asin_to_gtin", description: Provider request type }
+      - { name: asin, type: string, required: true, max_length: 10, description: Amazon product ASIN }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: { asin: "B073JYC4XM" }
+    pricing: *rainforest_standard
+  - id: deals
+    name: Deals
+    description: Get a page of Amazon deals for a marketplace.
+    category: data
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [deals], default: "deals", description: Provider request type }
+      - { name: amazon_domain, type: string, enum: [amazon.com, amazon.ca, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.co.jp, amazon.in, amazon.com.au, amazon.com.br, amazon.com.mx, amazon.nl, amazon.se, amazon.pl, amazon.ae, amazon.sa, amazon.sg, amazon.eg, amazon.cn, amazon.com.be, amazon.ie, amazon.co.za, amazon.com.tr], default: "amazon.com", description: Amazon marketplace }
+    example: {}
+    pricing: *rainforest_standard

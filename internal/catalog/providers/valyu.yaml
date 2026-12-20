@@ -1,0 +1,57 @@
+id: valyu
+name: Valyu
+homepage: https://www.valyu.ai/
+base_url: https://api.valyu.ai/v1
+auth: { type: header, name: x-api-key }
+data_region: unknown
+# Prices use pay-as-you-go: $10 for 1,600 credits ($0.00625 each) (https://docs.valyu.ai/pricing.md).
+# Search: 0.1 credit per web or news result. Contents: 0.2 credit per extracted URL; failed URLs are free.
+# Left out: search_type all and proprietary, and included_sources (SEC filings, patents and other
+# datasets cost up to 4.8 credits per result); contents summary and JSON extraction (0.6 credits);
+# relevance_threshold and max_price (decimal numbers, which the catalog has no type for).
+tools:
+  - id: search
+    name: Web search
+    description: Search the web or news with Valyu.
+    category: search
+    method: POST
+    path: /search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: search_type, type: string, enum: [web, news], default: web, description: Where to search }
+      - { name: max_num_results, type: integer, min: 1, max: 20, default: 5, description: Maximum results }
+      - { name: excluded_sources, type: array, max_items: 50, items: { type: string, max_length: 255 }, description: Domains to exclude }
+      - { name: start_date, type: string, max_length: 10, description: Earliest date (YYYY-MM-DD) }
+      - { name: end_date, type: string, max_length: 10, description: Latest date (YYYY-MM-DD) }
+      - { name: response_length, type: string, enum: [short, medium, large, max], default: short, description: Content length per result }
+      - { name: fast_mode, type: boolean, default: false, description: Faster and shorter results }
+    example: { query: "EU AI Act" }
+    pricing:
+      source: https://docs.valyu.ai/pricing.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &valyu_search
+        - { name: results, amount_micro: 625, units: { param: max_num_results, response: results, free: 0, per: 1 } }
+      price: *valyu_search
+  - id: contents
+    name: Extract pages
+    description: Get the content of up to 10 web pages.
+    category: scraping
+    method: POST
+    path: /contents
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: urls, type: array, required: true, min_items: 1, max_items: 10, items: { type: string, max_length: 2000 }, description: Page URLs }
+      - { name: extract_effort, type: string, enum: [auto, normal, high], default: auto, description: Extraction effort }
+      - { name: response_length, type: string, enum: [short, medium, large, max], default: short, description: Content length per page }
+    example: { urls: ["https://example.com"] }
+    pricing:
+      source: https://docs.valyu.ai/api-reference/endpoint/contents.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &valyu_contents
+        - { name: pages, amount_micro: 1250, units: { param: urls, response: results, free: 0, per: 1 } }
+      price: *valyu_contents

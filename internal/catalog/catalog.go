@@ -3,8 +3,16 @@ package catalog
 
 import "time"
 
-// Micro is an amount in millionths of a US dollar (1 USD = 1_000_000 micro-USD).
+// Micro is an amount in millionths of a currency unit (1 USD = 1_000_000 micro-USD).
+// Pricing.Currency says which currency a price line is in.
 type Micro int64
+
+type Currency string
+
+const (
+	CurrencyUSD Currency = "USD"
+	CurrencyEUR Currency = "EUR"
+)
 
 type AuthType string
 
@@ -52,6 +60,8 @@ const (
 	ParamString  ParamType = "string"
 	ParamInteger ParamType = "integer"
 	ParamBoolean ParamType = "boolean"
+	ParamArray   ParamType = "array"
+	ParamObject  ParamType = "object"
 )
 
 type Provider struct {
@@ -95,11 +105,18 @@ type Param struct {
 	Max         *int64
 	MaxLength   *int `yaml:"max_length"`
 	Default     any
+	// Items describes each element of an array; MinItems and MaxItems bound its length.
+	Items    *Param
+	MinItems *int `yaml:"min_items"`
+	MaxItems *int `yaml:"max_items"`
+	// Properties are the only keys an object may hold.
+	Properties []Param
 }
 
 type Pricing struct {
 	Source     string
-	VerifiedAt string      `yaml:"verified_at"`
+	VerifiedAt string `yaml:"verified_at"`
+	Currency   Currency
 	Cost       []PriceLine `json:"-"`
 	Price      []PriceLine
 }

@@ -1,0 +1,55 @@
+id: datagma
+name: Datagma
+homepage: https://datagma.com/
+base_url: https://gateway.datagma.net/api/ingress
+auth: { type: query, name: apiId }
+data_region: unknown
+# Prices use the Regular plan: $49 a month for 3,000 credits ($0.016333 each, rounded up to 16,334 micro-USD)
+# (https://datagma.com/pricing). Find email: 1 credit per verified email. Full enrichment: 2 credits per match.
+# Empty results are free at Datagma; we charge every call for now.
+# Left out: phone search (30 credits per phone, count not capped), and the companyPremium, companyFull,
+# personFull, phoneFull and whatsappCheck options of full enrichment (their extra cost is not stated).
+# Datagma is based in Paris (https://datagma.com/en/trust), but no document says where data is processed.
+tools:
+  - id: find-email
+    name: Find an email
+    description: Find a person's verified work email from their name and company.
+    category: enrichment
+    method: GET
+    path: /v6/findEmail
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: fullName, type: string, required: true, max_length: 200, description: Full name }
+      - { name: company, type: string, max_length: 255, description: Company name or domain }
+      - { name: linkedInSlug, type: string, max_length: 200, description: LinkedIn profile slug }
+    example: { fullName: "Jane Doe", company: "example.com" }
+    pricing:
+      source: https://datagma.com/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &datagma_email
+        - { name: request, amount_micro: 16334 }
+      price: *datagma_email
+  - id: enrich
+    name: Enrich a person or company
+    description: Person and company data from a profile URL or email, or from a name and company.
+    category: enrichment
+    method: GET
+    path: /v2/full
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: data, type: string, max_length: 500, description: Profile URL or email }
+      - { name: firstName, type: string, max_length: 100, description: First name }
+      - { name: lastName, type: string, max_length: 100, description: Last name }
+      - { name: fullName, type: string, max_length: 200, description: Full name }
+      - { name: company, type: string, max_length: 255, description: Company name or domain }
+    example: { data: "jane@example.com" }
+    pricing:
+      source: https://datagma.com/en/api
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &datagma_full
+        - { name: request, amount_micro: 32668 }
+      price: *datagma_full

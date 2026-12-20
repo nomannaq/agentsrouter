@@ -1,0 +1,81 @@
+id: scrapegraphai
+name: ScrapeGraphAI
+homepage: https://scrapegraphai.com
+base_url: https://v2-api.scrapegraphai.com/api
+auth: { type: header, name: SGAI-APIKEY }
+data_region: us
+data_region_source: https://scrapegraphai.com/privacy
+# Prices use the Starter plan: $20 a month for 10,000 credits ($0.002 each)
+# (https://scrapegraphai.com/pricing). fetchConfig.stealth adds 5 credits and is left out everywhere.
+tools:
+  - id: extract
+    name: Extract from a page
+    description: Fetch a web page and extract the data described in a prompt as JSON.
+    category: scraping
+    method: POST
+    path: /extract
+    timeout: 2m
+    guard: scan
+    # 5 credits. schema is an object and is left out; html and markdown inputs are left out.
+    params:
+      - { name: url, type: string, required: true, max_length: 2048, description: Full URL of the page }
+      - { name: prompt, type: string, required: true, max_length: 4000, description: What to extract }
+    example: { url: "https://example.com", prompt: "Return the page title and main heading" }
+    pricing:
+      source: https://docs.scrapegraphai.com/api-reference/endpoint/extract.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &scrapegraphai_extract
+        - { name: request, amount_micro: 10000 }
+      price: *scrapegraphai_extract
+  - id: search
+    name: Web search
+    description: Search the web and return the content of each result page.
+    category: search
+    method: POST
+    path: /search
+    timeout: 2m
+    guard: scan
+    # 2 credits per result. A prompt raises it to 5 per result and is left out.
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: numResults, type: integer, min: 1, max: 20, default: 3, description: Maximum results }
+      - { name: format, type: string, enum: [markdown, html], default: markdown, description: Format of the page content }
+    example: { query: "latest EU AI Act guidance", numResults: 3 }
+    pricing:
+      source: https://docs.scrapegraphai.com/api-reference/endpoint/search.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &scrapegraphai_search
+        - { name: results, amount_micro: 4000, units: { param: numResults, response: results, free: 0, per: 1 } }
+      price: *scrapegraphai_search
+  - id: scrape
+    name: Scrape a page
+    description: Fetch one web page as Markdown.
+    category: scraping
+    method: POST
+    path: /scrape
+    timeout: 2m
+    guard: scan
+    # Markdown costs 1 credit. Other formats either cost more (screenshot 2, branding 25) or have no
+    # published cost, and the price of several formats in one call isn't stated, so only one is allowed.
+    params:
+      - { name: url, type: string, required: true, max_length: 2048, description: Full URL of the page }
+      - name: formats
+        type: array
+        min_items: 1
+        max_items: 1
+        items:
+          type: object
+          properties:
+            - { name: type, type: string, enum: [markdown], required: true, description: Output format }
+        default: [{ type: markdown }]
+        description: Output format
+    example: { url: "https://example.com" }
+    pricing:
+      source: https://docs.scrapegraphai.com/api-reference/endpoint/scrape.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &scrapegraphai_scrape
+        - { name: request, amount_micro: 2000 }
+      price: *scrapegraphai_scrape

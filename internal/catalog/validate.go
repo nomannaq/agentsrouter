@@ -98,9 +98,6 @@ func (v *problems) tool(t Tool, now time.Time) {
 	default:
 		v.add("invalid method")
 	}
-	if !strings.HasPrefix(t.Path, "/") || strings.Contains(t.Path, "//") || strings.Contains(t.Path, "..") || strings.ContainsAny(t.Path, "?#\\%{}") {
-		v.add("invalid path")
-	}
 	if t.Timeout <= 0 || t.Timeout > 2*time.Minute {
 		v.add("invalid timeout")
 	}
@@ -109,14 +106,8 @@ func (v *problems) tool(t Tool, now time.Time) {
 	default:
 		v.add("unknown guard")
 	}
-	params := map[string]Param{}
-	for _, p := range t.Params {
-		if _, ok := params[p.Name]; ok || blank(p.Name) {
-			v.add("empty or duplicate param %q", p.Name)
-		}
-		v.param(p)
-		params[p.Name] = p
-	}
+	params := v.params(t.Params)
+	v.path(t.Path, params)
 	raw, err := json.Marshal(t.Example)
 	if err == nil {
 		_, err = t.ParseArgs(raw)
@@ -127,9 +118,48 @@ func (v *problems) tool(t Tool, now time.Time) {
 	v.pricing(t.Pricing, params, now)
 }
 
+// path allows {name} only as a whole segment filled from a required string
+// param. RequestPath escapes the value, so it stays inside that segment.
+func (v *problems) path(path string, params map[string]Param) {
+	for _, segment := range strings.Split(path, "/") {
+		if !strings.ContainsAny(segment, "{}") {
+			continue
+		}
+		m := placeholder.FindStringSubmatch(segment)
+		if m == nil || m[0] != segment {
+			v.add("invalid path placeholder")
+			continue
+		}
+		if p := params[m[1]]; p.Type != ParamString || !p.Required {
+			v.add("path placeholder %s needs a required string param", m[0])
+		}
+	}
+	rest := placeholder.ReplaceAllString(path, "x")
+	if !strings.HasPrefix(rest, "/") || strings.Contains(rest, "//") || strings.Contains(rest, "..") || strings.ContainsAny(rest, "?#\\%{}") {
+		v.add("invalid path")
+	}
+}
+
+func (v *problems) params(list []Param) map[string]Param {
+	params := map[string]Param{}
+	for _, p := range list {
+		if _, ok := params[p.Name]; ok || blank(p.Name) {
+			v.add("empty or duplicate param %q", p.Name)
+		}
+		v.param(p)
+		params[p.Name] = p
+	}
+	return params
+}
+
 func (v *problems) pricing(pricing Pricing, params map[string]Param, now time.Time) {
 	if !httpsURL(pricing.Source) {
 		v.add("invalid pricing source")
+	}
+	switch pricing.Currency {
+	case CurrencyUSD, CurrencyEUR:
+	default:
+		v.add("unknown currency")
 	}
 	date, err := time.Parse(time.DateOnly, pricing.VerifiedAt)
 	// A reviewer east of UTC may already be on the next calendar day.
@@ -149,6 +179,12 @@ func (v *problems) param(p Param) {
 	}
 	if p.Type != ParamInteger && (p.Min != nil || p.Max != nil) {
 		v.add("%s: min and max require integer", p.Name)
+	}
+	if p.Type != ParamArray && (p.Items != nil || p.MinItems != nil || p.MaxItems != nil) {
+		v.add("%s: items, min_items and max_items require array", p.Name)
+	}
+	if p.Type != ParamObject && p.Properties != nil {
+		v.add("%s: properties require object", p.Name)
 	}
 	switch p.Type {
 	case ParamString:
@@ -171,6 +207,13 @@ func (v *problems) param(p Param) {
 			v.add("%s: invalid integer bounds", p.Name)
 		}
 	case ParamBoolean:
+	case ParamArray:
+		v.array(p)
+	case ParamObject:
+		if len(p.Properties) == 0 {
+			v.add("%s: properties required", p.Name)
+		}
+		v.params(p.Properties)
 	default:
 		v.add("%s: unknown parameter type", p.Name)
 	}
@@ -183,6 +226,25 @@ func (v *problems) param(p Param) {
 	if _, ok := p.check(p.Default); !ok {
 		v.add("%s: invalid default", p.Name)
 	}
+}
+
+func (v *problems) array(p Param) {
+	if p.Items == nil || p.MaxItems == nil || *p.MaxItems < 1 {
+		v.add("%s: items and positive max_items required", p.Name)
+		return
+	}
+	if p.MinItems != nil && (*p.MinItems < 0 || *p.MinItems > *p.MaxItems) {
+		v.add("%s: invalid min_items", p.Name)
+	}
+	item := *p.Items
+	if item.Name != "" || item.Required || item.Default != nil {
+		v.add("%s: items take only a type and its limits", p.Name)
+	}
+	item.Name = p.Name + "[]"
+	if blank(item.Description) {
+		item.Description = p.Description
+	}
+	v.param(item)
 }
 
 func unique(values []string) bool {
@@ -229,11 +291,38 @@ func (v *problems) line(kind string, line PriceLine, params map[string]Param) {
 	if u == nil {
 		return
 	}
-	p := params[u.Param]
-	if p.Type != ParamInteger || p.Min == nil || p.Max == nil || (!p.Required && p.Default == nil) ||
-		!responsePattern.MatchString(u.Response) || u.Free < 0 || u.Per < 1 {
+	if !validUnits(params[u.Param]) || !responsePattern.MatchString(u.Response) || u.Free < 0 || u.Per < 1 {
 		v.add("%s %s: invalid units", kind, line.Name)
 	}
+}
+
+// validUnits accepts a bounded integer, or a bounded array counted by its length.
+func validUnits(p Param) bool {
+	if !p.Required && p.Default == nil {
+		return false
+	}
+	switch p.Type {
+	case ParamInteger:
+		return p.Min != nil && p.Max != nil
+	case ParamArray:
+		return p.MaxItems != nil
+	case ParamString, ParamBoolean, ParamObject:
+		return false
+	default:
+		return false
+	}
+}
+
+// unitBounds gives the smallest and largest unit values a request can carry.
+func unitBounds(p Param) (low, high any) {
+	if p.Type != ParamArray {
+		return *p.Min, *p.Max
+	}
+	n := 0
+	if p.MinItems != nil {
+		n = *p.MinItems
+	}
+	return make([]any, n), make([]any, *p.MaxItems)
 }
 
 func validWhen(p Param, values []string) bool {
@@ -258,8 +347,7 @@ func hasCoverage(lines []PriceLine, params map[string]Param) bool {
 			enums = append(enums, params[w.Param])
 		}
 		if u := line.Units; u != nil {
-			p := params[u.Param]
-			low.values[p.Name], high.values[p.Name] = *p.Min, *p.Max
+			low.values[u.Param], high.values[u.Param] = unitBounds(params[u.Param])
 		}
 	}
 	// Charges are monotone in unit counts. The endpoints catch free calls and overflow.

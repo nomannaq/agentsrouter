@@ -83,14 +83,34 @@ func readProvider(fsys fs.FS, name string) (Provider, error) {
 func normalize(p *Provider) {
 	for i := range p.Tools {
 		p.Tools[i].ProviderID = p.ID
-		// YAML uses native integers, while ParseArgs stores int64.
-		for j := range p.Tools[i].Params {
-			param := &p.Tools[i].Params[j]
-			if n, ok := param.Default.(int); ok {
-				param.Default = int64(n)
-			}
+		normalizeParams(p.Tools[i].Params)
+	}
+}
+
+// normalizeParams converts YAML's native integers in defaults to the int64 ParseArgs stores.
+func normalizeParams(params []Param) {
+	for i := range params {
+		p := &params[i]
+		p.Default = normalizeValue(p.Default)
+		if p.Items != nil {
+			items := []Param{*p.Items}
+			normalizeParams(items)
+			p.Items = &items[0]
+		}
+		normalizeParams(p.Properties)
+	}
+}
+
+func normalizeValue(v any) any {
+	switch v := v.(type) {
+	case int:
+		return int64(v)
+	case []any:
+		for i := range v {
+			v[i] = normalizeValue(v[i])
 		}
 	}
+	return v
 }
 
 // Tools returns copies ordered by provider ID, then by position in the file.
@@ -128,19 +148,54 @@ func clonePtr[T any](p *T) *T {
 }
 
 func (t Tool) clone() Tool {
-	// Validated examples and defaults contain only scalars.
-	t.Example = maps.Clone(t.Example)
-	t.Params = slices.Clone(t.Params)
-	for i := range t.Params {
-		p := &t.Params[i]
+	if t.Example != nil {
+		t.Example = cloneValue(t.Example).(map[string]any)
+	}
+	t.Params = cloneParams(t.Params)
+	t.Pricing.Cost = cloneLines(t.Pricing.Cost)
+	t.Pricing.Price = cloneLines(t.Pricing.Price)
+	return t
+}
+
+func cloneParams(params []Param) []Param {
+	if params == nil {
+		return nil
+	}
+	out := make([]Param, len(params))
+	for i, p := range params {
 		p.Enum = slices.Clone(p.Enum)
 		p.Min = clonePtr(p.Min)
 		p.Max = clonePtr(p.Max)
 		p.MaxLength = clonePtr(p.MaxLength)
+		p.MinItems = clonePtr(p.MinItems)
+		p.MaxItems = clonePtr(p.MaxItems)
+		p.Default = cloneValue(p.Default)
+		if p.Items != nil {
+			p.Items = &cloneParams([]Param{*p.Items})[0]
+		}
+		p.Properties = cloneParams(p.Properties)
+		out[i] = p
 	}
-	t.Pricing.Cost = cloneLines(t.Pricing.Cost)
-	t.Pricing.Price = cloneLines(t.Pricing.Price)
-	return t
+	return out
+}
+
+// cloneValue deep-copies the maps and slices found in examples and defaults.
+func cloneValue(v any) any {
+	switch v := v.(type) {
+	case []any:
+		out := make([]any, len(v))
+		for i, x := range v {
+			out[i] = cloneValue(x)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, x := range v {
+			out[k] = cloneValue(x)
+		}
+		return out
+	}
+	return v
 }
 
 func cloneLines(lines []PriceLine) []PriceLine {

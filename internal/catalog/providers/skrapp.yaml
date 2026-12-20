@@ -1,0 +1,36 @@
+id: skrapp
+name: Skrapp
+homepage: https://skrapp.io/
+base_url: https://api.skrapp.io/api/v3
+auth: { type: header, name: X-Access-Key }
+data_region: unknown
+# Prices use the Enterprise plan, the cheapest with API access: $262 a month (billed annually) for 50,000 credits
+# ($0.00524 each) (https://skrapp.io/pricing). Email finder: 1 credit per new email found; not found is free and
+# a 408 timeout is not charged (https://skrapp.io/api). We charge every call for now.
+# Left out: bulk (array body), companyId, includeCompanyData.
+tools:
+  - id: email-finder
+    name: Find an email
+    description: Find a person's work email from their name and company.
+    category: enrichment
+    method: GET
+    path: /people/email
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: firstName, type: string, max_length: 100, description: First name (or fullName) }
+      - { name: lastName, type: string, max_length: 100, description: Last name (or fullName) }
+      - { name: fullName, type: string, max_length: 200, description: Full name }
+      - { name: domain, type: string, max_length: 255, description: Company domain (or company) }
+      - { name: company, type: string, max_length: 200, description: Company name }
+      - { name: linkedinUrl, type: string, max_length: 500, description: LinkedIn profile URL }
+      - { name: country, type: string, max_length: 100, description: Country }
+      - { name: waitVerifier, type: boolean, default: true, description: Wait for verification }
+    example: { firstName: "Jane", lastName: "Doe", domain: "example.com" }
+    pricing:
+      source: https://skrapp.io/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &skrapp_email
+        - { name: request, amount_micro: 5240 }
+      price: *skrapp_email

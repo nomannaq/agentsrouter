@@ -1,0 +1,33 @@
+id: zerobounce
+name: ZeroBounce
+homepage: https://www.zerobounce.net
+base_url: https://api-us.zerobounce.net/v2
+auth: { type: query, name: api_key }
+# "validations and other interactions only occur within the United States" on this endpoint.
+# The EU endpoint is the zerobounce-eu provider.
+data_region: us
+data_region_source: https://www.zerobounce.net/docs/api-dashboard/api-endpoints
+tools:
+  - id: validate
+    name: Validate an email
+    description: Check whether an email address is valid, invalid, catch-all, a spam trap or disposable.
+    category: enrichment
+    method: GET
+    path: /validate
+    timeout: 70s
+    guard: scan
+    # activity_data and verify_plus have no published price and are left out.
+    params:
+      - { name: email, type: string, required: true, max_length: 320, description: Email address to check }
+      - { name: ip_address, type: string, max_length: 45, description: IP address the email was signed up from }
+      - { name: timeout, type: integer, min: 3, max: 60, default: 30, description: Seconds to try before answering unknown }
+    example: { email: "jane.doe@example.com" }
+    pricing:
+      source: https://www.zerobounce.net/email-validation-pricing
+      verified_at: 2026-12-20
+      currency: USD
+      # 1 credit per address. The pricing page gives both $0.0138 and $39 for 2,000 ($0.0195) as the
+      # entry pay-as-you-go rate; we use the higher one. Unknown results are free at ZeroBounce.
+      cost: &zerobounce_credit
+        - { name: request, amount_micro: 19500 }
+      price: *zerobounce_credit

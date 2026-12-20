@@ -1,0 +1,38 @@
+id: tinyfish
+name: TinyFish
+homepage: https://www.tinyfish.ai/
+base_url: https://api.search.tinyfish.ai
+auth: { type: header, name: X-API-Key }
+data_region: unknown
+# Prices use the Builder plan: TinySearch $0.005 per search (https://www.tinyfish.ai/pricing).
+# Left out: TinyFetch ($0.001 per URL; parameters not read yet), TinyAgent and TinyBrowser (billed per step
+# or minute, not capped before the call).
+tools:
+  - id: search
+    name: Web search
+    description: Search the web, news or research papers with TinySearch.
+    category: search
+    method: GET
+    path: /
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: purpose, type: string, max_length: 2000, description: What the results are for }
+      - { name: location, type: string, max_length: 10, description: Country to search from (default US) }
+      - { name: language, type: string, max_length: 10, description: Result language (default en) }
+      - { name: include_domains, type: string, max_length: 1000, description: Comma-separated domains to include }
+      - { name: exclude_domains, type: string, max_length: 1000, description: Comma-separated domains to exclude }
+      - { name: recency_minutes, type: integer, min: 1, max: 5256000, description: Only results this recent }
+      - { name: after_date, type: string, max_length: 10, description: Earliest date (YYYY-MM-DD) }
+      - { name: before_date, type: string, max_length: 10, description: Latest date (YYYY-MM-DD) }
+      - { name: domain_type, type: string, enum: [web, news, research_paper], default: web, description: Kind of results }
+      - { name: page, type: integer, min: 0, max: 10, default: 0, description: Page number }
+    example: { query: "EU AI Act" }
+    pricing:
+      source: https://www.tinyfish.ai/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &tinyfish_search
+        - { name: request, amount_micro: 5000 }
+      price: *tinyfish_search

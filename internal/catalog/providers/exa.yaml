@@ -21,8 +21,31 @@ tools:
     pricing:
       source: https://exa.ai/docs/reference/pricing
       verified_at: 2026-12-15
+      currency: USD
       cost: &exa_search
         - { name: request, amount_micro: 7000, when: { param: type, in: [auto] } }
         - { name: request_lite, amount_micro: 4000, when: { param: type, in: [lite] } }
         - { name: extra_result, amount_micro: 1000, units: { param: numResults, response: results, free: 10, per: 1 } }
       price: *exa_search
+  - id: answer
+    name: Answer
+    description: Answer a question from web search, with citations.
+    category: search
+    method: POST
+    path: /answer
+    timeout: 60s
+    guard: scan
+    # $5 per 1,000 requests (https://exa.ai/pricing). Left out: model (exa-research and exa-pro may cost
+    # more), stream (streaming), outputSchema and userLocation.
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Question }
+      - { name: text, type: boolean, default: false, description: Include the text of cited pages }
+      - { name: systemPrompt, type: string, max_length: 4000, description: Instructions for the answer }
+    example: { query: "What does the EU AI Act require of providers?" }
+    pricing:
+      source: https://exa.ai/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &exa_answer
+        - { name: request, amount_micro: 5000 }
+      price: *exa_answer

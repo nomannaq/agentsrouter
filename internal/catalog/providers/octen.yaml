@@ -1,0 +1,56 @@
+id: octen
+name: Octen
+homepage: https://octen.ai/
+base_url: https://api.octen.ai
+auth: { type: bearer }
+data_region: unknown
+# Pay-as-you-go: Web Search $1 per 1,000 calls; Broad Search $1 per 1,000 sub-queries (https://octen.ai/pricing).
+# Left out: full_content (adds $0.5 per 1,000 results beyond 10 free per call), highlight, broad search
+# search_options (can turn on full_content), and the Pulse, image, video, news and business endpoints.
+tools:
+  - id: search
+    name: Web search
+    description: Search the web with Octen.
+    category: search
+    method: POST
+    path: /search
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: query, type: string, required: true, max_length: 1000, description: Search query }
+      - { name: count, type: integer, min: 1, max: 100, default: 5, description: Maximum results }
+      - { name: result_type, type: string, enum: [standard, dynamic], default: standard, description: Result type }
+      - { name: include_domains, type: array, max_items: 1200, items: { type: string, max_length: 255 }, description: Domains to include }
+      - { name: exclude_domains, type: array, max_items: 1200, items: { type: string, max_length: 255 }, description: Domains to exclude }
+      - { name: time_range, type: string, enum: [day, week, month, year], description: Time filter }
+      - { name: start_time, type: string, max_length: 30, description: Earliest time (ISO 8601) }
+      - { name: end_time, type: string, max_length: 30, description: Latest time (ISO 8601) }
+      - { name: format, type: string, enum: [markdown, text], default: text, description: Content format }
+      - { name: safesearch, type: string, enum: [off, strict], default: strict, description: Safe search }
+    example: { query: "EU AI Act" }
+    pricing:
+      source: https://octen.ai/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &octen_search
+        - { name: request, amount_micro: 1000 }
+      price: *octen_search
+  - id: broad-search
+    name: Broad search
+    description: Split a question into several searches and return each one's results.
+    category: search
+    method: POST
+    path: /broad-search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: query, type: string, required: true, max_length: 1000, description: Question or topic }
+      - { name: max_queries, type: integer, min: 1, max: 30, default: 5, description: Maximum sub-queries }
+    example: { query: "EU AI Act obligations for startups" }
+    pricing:
+      source: https://octen.ai/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &octen_broad
+        - { name: sub_queries, amount_micro: 1000, units: { param: max_queries, response: data.search_results, free: 0, per: 1 } }
+      price: *octen_broad

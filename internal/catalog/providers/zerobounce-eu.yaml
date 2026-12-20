@@ -1,0 +1,32 @@
+id: zerobounce-eu
+name: ZeroBounce (EU)
+homepage: https://www.zerobounce.net
+base_url: https://api-eu.zerobounce.net/v2
+auth: { type: query, name: api_key }
+# "This is an endpoint where validations and other interactions only occur within the European Union
+# (EU)." Servers in Frankfurt, Germany.
+data_region: eu
+data_region_source: https://www.zerobounce.net/docs/api-dashboard/api-endpoints
+tools:
+  - id: validate
+    name: Validate an email (EU)
+    description: Check in the EU whether an email address is valid, invalid, catch-all, a spam trap or disposable.
+    category: enrichment
+    method: GET
+    path: /validate
+    timeout: 70s
+    guard: scan
+    # activity_data and verify_plus have no published price and are left out.
+    params:
+      - { name: email, type: string, required: true, max_length: 320, description: Email address to check }
+      - { name: ip_address, type: string, max_length: 45, description: IP address the email was signed up from }
+      - { name: timeout, type: integer, min: 3, max: 60, default: 30, description: Seconds to try before answering unknown }
+    example: { email: "jane.doe@example.com" }
+    pricing:
+      source: https://www.zerobounce.net/email-validation-pricing
+      verified_at: 2026-12-20
+      currency: USD
+      # Same rate as the zerobounce provider: $39 for 2,000 credits, 1 credit per address.
+      cost: &zerobounce_credit
+        - { name: request, amount_micro: 19500 }
+      price: *zerobounce_credit

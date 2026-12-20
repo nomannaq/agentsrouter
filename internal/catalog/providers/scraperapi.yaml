@@ -1,0 +1,32 @@
+id: scraperapi
+name: ScraperAPI
+homepage: https://www.scraperapi.com
+base_url: https://api.scraperapi.com
+auth: { type: query, name: api_key }
+data_region: unknown
+tools:
+  - id: scrape
+    name: Scrape a page
+    description: Fetch one web page through rotating proxies and return its HTML, Markdown or text.
+    category: scraping
+    method: GET
+    path: /
+    timeout: 70s
+    guard: scan
+    # Some domains cost more than one credit whatever the parameters (Google 25, LinkedIn 30,
+    # Amazon 5, bot-protection bypass +10). max_cost is fixed at 1, so ScraperAPI refuses those
+    # requests with a 403 instead of charging more. render, premium, ultra_premium and screenshot
+    # cost extra and are not accepted.
+    params:
+      - { name: url, type: string, required: true, max_length: 2048, description: Full URL of the page to fetch }
+      - { name: output_format, type: string, enum: [markdown, text], default: markdown, description: Format of the returned page }
+      - { name: max_cost, type: integer, min: 1, max: 1, default: 1, description: Credit cap per request (always 1) }
+    example: { url: "https://example.com" }
+    pricing:
+      source: https://docs.scraperapi.com/getting-started/quick-start/credits-and-requests-costs
+      verified_at: 2026-12-20
+      currency: USD
+      # 1 credit per plain request. Hobby plan (https://www.scraperapi.com/pricing/): $49 for 100,000 credits.
+      cost: &scraperapi_scrape
+        - { name: request, amount_micro: 490 }
+      price: *scraperapi_scrape

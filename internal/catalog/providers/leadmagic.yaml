@@ -1,0 +1,54 @@
+id: leadmagic
+name: LeadMagic
+homepage: https://leadmagic.io/
+base_url: https://api.leadmagic.io/v1/people
+auth: { type: header, name: X-API-Key }
+data_region: unknown
+# Prices use the Essential plan: $99 a month for 5,000 credits ($0.0198 each) (https://leadmagic.io/pricing).
+# Email Finder costs 1 credit per valid email, Email Validation 0.25 credit per definitive result; failed and
+# unknown lookups are free at LeadMagic. We charge every call for now.
+# Left out: bypass_cache (a fresh lookup may cost them more), phone and other endpoints not read yet.
+tools:
+  - id: email-finder
+    name: Find an email
+    description: Find a person's work email from their name and company.
+    category: enrichment
+    method: POST
+    path: /email-finder
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: first_name, type: string, max_length: 100, description: First name (or full_name) }
+      - { name: last_name, type: string, max_length: 100, description: Last name (or full_name) }
+      - { name: full_name, type: string, max_length: 200, description: Full name }
+      - { name: domain, type: string, max_length: 255, description: Company domain (or company_name) }
+      - { name: company_name, type: string, max_length: 200, description: Company name }
+      - { name: profile_url, type: string, max_length: 500, description: LinkedIn profile URL }
+      - { name: allow_domain_mismatch, type: boolean, default: false, description: Allow an email at another domain }
+      - { name: strict_domain, type: boolean, default: false, description: Only return emails at the given domain }
+    example: { first_name: "Jane", last_name: "Doe", domain: "example.com" }
+    pricing:
+      source: https://leadmagic.io/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &leadmagic_finder
+        - { name: request, amount_micro: 19800 }
+      price: *leadmagic_finder
+  - id: email-validation
+    name: Validate an email
+    description: Check whether an email address can receive mail.
+    category: enrichment
+    method: POST
+    path: /email-validation
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: email, type: string, required: true, max_length: 320, description: Email address }
+    example: { email: "jane@example.com" }
+    pricing:
+      source: https://leadmagic.io/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &leadmagic_validation
+        - { name: request, amount_micro: 4950 }
+      price: *leadmagic_validation

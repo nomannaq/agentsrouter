@@ -1,0 +1,107 @@
+id: companyenrich
+name: CompanyEnrich
+homepage: https://companyenrich.com
+base_url: https://api.companyenrich.com/v2
+auth: { type: bearer }
+# "Production compute, databases, backups, and replicas are hosted in Finland, with Hetzner in Helsinki."
+data_region: eu
+data_region_source: https://docs.companyenrich.com/docs/data-sources.md
+# Prices use the Starter plan: $49 a month for 5,000 credits ($0.0098 each)
+# (https://companyenrich.com/pricing). expand (1 credit per extra section) is left out everywhere.
+# Structured filter objects are left out for now; searches use the semantic query.
+# A search that finds nothing still costs one result, so each search line charges one result up
+# front and the rest per result returned.
+tools:
+  - id: company
+    name: Company enrichment
+    description: Look up a company by its domain and return its profile.
+    category: enrichment
+    method: GET
+    path: /companies/enrich
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: domain, type: string, required: true, max_length: 255, description: Company domain }
+    example: { domain: "example.com" }
+    pricing:
+      source: https://docs.companyenrich.com/docs/company-enrichment-api.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &ce_enrich
+        - { name: request, amount_micro: 9800 }
+      price: *ce_enrich
+  - id: company-search
+    name: Company search
+    description: Find companies matching a description in plain language.
+    category: enrichment
+    method: POST
+    path: /companies/search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: semantic, type: string, required: true, max_length: 500, description: Description of the companies to find }
+      - &ce_page_size { name: pageSize, type: integer, min: 1, max: 100, default: 10, description: Results per page }
+      - &ce_cursor { name: cursor, type: string, max_length: 1000, description: Page token from the previous response }
+    example: { semantic: "European fintech startups offering payroll software", pageSize: 5 }
+    pricing:
+      source: https://docs.companyenrich.com/docs/company-search-api.md
+      verified_at: 2026-12-20
+      currency: USD
+      # 2 credits per company.
+      cost: &ce_semantic
+        - { name: first, amount_micro: 19600 }
+        - { name: companies, amount_micro: 19600, units: { param: pageSize, response: items, free: 1, per: 1 } }
+      price: *ce_semantic
+  - id: similar-companies
+    name: Similar companies
+    description: Find companies similar to up to 10 example domains.
+    category: enrichment
+    method: POST
+    path: /companies/search
+    timeout: 60s
+    guard: scan
+    params:
+      - name: lookalike
+        type: object
+        required: true
+        description: Example companies
+        properties:
+          - name: domains
+            type: array
+            min_items: 1
+            max_items: 10
+            items: { type: string, max_length: 255 }
+            required: true
+            description: Domains of example companies
+      - *ce_page_size
+      - *ce_cursor
+    example: { lookalike: { domains: ["example.com"] }, pageSize: 5 }
+    pricing:
+      source: https://docs.companyenrich.com/docs/similar-companies-api.md
+      verified_at: 2026-12-20
+      currency: USD
+      # 5 credits per company.
+      cost: &ce_lookalike
+        - { name: first, amount_micro: 49000 }
+        - { name: companies, amount_micro: 49000, units: { param: pageSize, response: items, free: 1, per: 1 } }
+      price: *ce_lookalike
+  - id: people-search
+    name: People search
+    description: Find people matching a description in plain language.
+    category: enrichment
+    method: POST
+    path: /people/search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: semantic, type: string, required: true, max_length: 500, description: Description of the people to find }
+      - *ce_page_size
+      - *ce_cursor
+    example: { semantic: "Heads of finance at German logistics companies", pageSize: 5 }
+    pricing:
+      source: https://docs.companyenrich.com/docs/people-search-api.md
+      verified_at: 2026-12-20
+      currency: USD
+      # 2 credits per person.
+      cost: *ce_semantic
+      price: *ce_semantic

@@ -1,0 +1,50 @@
+id: aiark
+name: AI Ark
+homepage: https://ai-ark.com/
+base_url: https://api.ai-ark.com/api/developer-portal/v1
+auth: { type: header, name: X-TOKEN }
+data_region: unknown
+# Prices use the Builder plan, the cheapest with API access: $219 a month for 60,000 credits ($0.00365 each)
+# (https://ai-ark.com/pricing). Export single: 1 credit when a valid email is found. Mobile phone finder:
+# 5 credits per phone found. Both answer 404 when nothing is found; we charge every call for now.
+# Left out: email finder and people export (async).
+tools:
+  - id: export-person
+    name: Export a person
+    description: A person's profile and verified email from their AI Ark ID or LinkedIn URL.
+    category: enrichment
+    method: POST
+    path: /people/export/single
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: id, type: string, max_length: 100, description: AI Ark person ID (or url) }
+      - { name: url, type: string, max_length: 500, description: LinkedIn profile URL }
+    example: { url: "https://www.linkedin.com/in/janedoe" }
+    pricing:
+      source: https://docs.ai-ark.com/reference/people-export-single.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &aiark_export
+        - { name: request, amount_micro: 3650 }
+      price: *aiark_export
+  - id: mobile-phone
+    name: Find a mobile phone
+    description: Find a person's mobile number from a LinkedIn URL, or a domain and name.
+    category: enrichment
+    method: POST
+    path: /people/mobile-phone-finder
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: linkedin, type: string, max_length: 500, description: LinkedIn profile URL }
+      - { name: domain, type: string, max_length: 255, description: Company domain (with name) }
+      - { name: name, type: string, max_length: 200, description: Full name (with domain) }
+    example: { linkedin: "https://www.linkedin.com/in/janedoe" }
+    pricing:
+      source: https://docs.ai-ark.com/reference/people-mobile-phone-finder.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &aiark_phone
+        - { name: request, amount_micro: 18250 }
+      price: *aiark_phone

@@ -1,0 +1,116 @@
+id: x
+name: X API
+homepage: https://docs.x.com/x-api/introduction
+base_url: https://api.x.com/2
+auth: { type: bearer }
+data_region: unknown
+# Pay-per-usage: reads are charged "per resource returned in the response": Posts $0.005, Users $0.010
+# (https://docs.x.com/x-api/getting-started/pricing). App-only Bearer tokens can call these reads.
+# X deduplicates resources within a 24-hour UTC window, so its cost can be lower than our price.
+# Left out: expansions, user.fields, post.fields and the other field selectors (expansions return extra
+# Users, each charged), and owned reads. Pay-per-usage is capped at 3 million Post reads a month.
+# With no results X omits "data", so the call is unpriceable and not charged, which is also the right amount.
+tools:
+  - id: post
+    name: Post lookup
+    description: Get one post by its ID.
+    category: data
+    method: GET
+    path: /tweets/{id}
+    timeout: 15s
+    guard: scan
+    params:
+      - &x_id { name: id, type: string, required: true, max_length: 19, description: Numeric ID }
+    example: { id: "20" }
+    pricing:
+      source: https://docs.x.com/x-api/getting-started/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &x_post
+        - { name: post, amount_micro: 5000 }
+      price: *x_post
+  - id: user
+    name: User lookup
+    description: Get one user by numeric ID.
+    category: data
+    method: GET
+    path: /users/{id}
+    timeout: 15s
+    guard: scan
+    params:
+      - *x_id
+    example: { id: "12" }
+    pricing:
+      source: https://docs.x.com/x-api/getting-started/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &x_user
+        - { name: user, amount_micro: 10000 }
+      price: *x_user
+  - id: user-by-username
+    name: User lookup by username
+    description: Get one user by username.
+    category: data
+    method: GET
+    path: /users/by/username/{username}
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: username, type: string, required: true, max_length: 20, description: Username without @ }
+    example: { username: "XDevelopers" }
+    pricing:
+      source: https://docs.x.com/x-api/getting-started/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *x_user
+      price: *x_user
+  - id: search-recent
+    name: Recent search
+    description: Search posts from the last 7 days.
+    category: search
+    method: GET
+    path: /tweets/search/recent
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: query, type: string, required: true, max_length: 4096, description: Search query }
+      - { name: max_results, type: integer, min: 10, max: 100, default: 10, description: Posts to return }
+      - { name: sort_order, type: string, enum: [recency, relevancy], description: Sort order }
+      - { name: start_time, type: string, max_length: 30, description: Oldest time (RFC 3339) within the last 7 days }
+      - { name: end_time, type: string, max_length: 30, description: Newest time (RFC 3339) }
+      - { name: since_id, type: string, max_length: 19, description: Return posts newer than this ID }
+      - { name: until_id, type: string, max_length: 19, description: Return posts older than this ID }
+      - { name: next_token, type: string, max_length: 200, description: Page token }
+    example: { query: "from:XDevelopers" }
+    pricing:
+      source: https://docs.x.com/x-api/getting-started/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &x_search
+        - { name: posts, amount_micro: 5000, units: { param: max_results, response: data, free: 0, per: 1 } }
+      price: *x_search
+  - id: user-posts
+    name: User timeline
+    description: Posts by one user, newest first.
+    category: data
+    method: GET
+    path: /users/{id}/tweets
+    timeout: 30s
+    guard: scan
+    params:
+      - *x_id
+      # X states no default for max_results; we send 10 so the charge is capped.
+      - { name: max_results, type: integer, min: 5, max: 100, default: 10, description: Posts to return }
+      - { name: start_time, type: string, max_length: 30, description: Oldest time (RFC 3339) }
+      - { name: end_time, type: string, max_length: 30, description: Newest time (RFC 3339) }
+      - { name: since_id, type: string, max_length: 19, description: Return posts newer than this ID }
+      - { name: until_id, type: string, max_length: 19, description: Return posts older than this ID }
+      - { name: pagination_token, type: string, max_length: 200, description: Page token }
+    example: { id: "2244994945" }
+    pricing:
+      source: https://docs.x.com/x-api/getting-started/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &x_timeline
+        - { name: posts, amount_micro: 5000, units: { param: max_results, response: data, free: 0, per: 1 } }
+      price: *x_timeline

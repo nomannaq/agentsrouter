@@ -1,0 +1,28 @@
+id: reoon
+name: Reoon Email Verifier
+homepage: https://emailverifier.reoon.com/
+base_url: https://emailverifier.reoon.com/api/v1
+auth: { type: query, name: key }
+data_region: unknown
+# Prices use the Instant Credits pack: $11.90 one-time for 10,000 verifications ($0.00119 each)
+# (https://emailverifier.reoon.com/). Unknown results are free at Reoon; we charge every call for now.
+tools:
+  - id: verify
+    name: Verify an email
+    description: Check whether an email address can receive mail. Power mode runs the full checks.
+    category: enrichment
+    method: GET
+    path: /verify
+    timeout: 90s
+    guard: scan
+    params:
+      - { name: email, type: string, required: true, max_length: 320, description: Email address }
+      - { name: mode, type: string, enum: [quick, power], default: quick, description: Quick or full checks }
+    example: { email: "jane@example.com", mode: "power" }
+    pricing:
+      source: https://emailverifier.reoon.com/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &reoon_verify
+        - { name: request, amount_micro: 1190 }
+      price: *reoon_verify

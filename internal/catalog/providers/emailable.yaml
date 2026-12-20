@@ -1,0 +1,31 @@
+id: emailable
+name: Emailable
+homepage: https://emailable.com/
+base_url: https://api.emailable.com/v1
+auth: { type: query, name: api_key }
+data_region: unknown
+# Pay-as-you-go: $38 for 5,000 credits ($0.0076 each); 1 credit per verification (https://emailable.com/pricing).
+# A slow check answers HTTP 249 and must be retried for up to 5 minutes; we charge every call for now.
+# Left out: captcha_response.
+tools:
+  - id: verify
+    name: Verify an email
+    description: Check whether an email address can receive mail.
+    category: enrichment
+    method: GET
+    path: /verify
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: email, type: string, required: true, max_length: 320, description: Email address }
+      - { name: smtp, type: boolean, default: true, description: Run the SMTP check }
+      - { name: accept_all, type: boolean, default: false, description: Run the accept-all check }
+      - { name: timeout, type: integer, min: 2, max: 10, default: 5, description: Seconds to wait }
+    example: { email: "jane@example.com" }
+    pricing:
+      source: https://emailable.com/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &emailable_verify
+        - { name: request, amount_micro: 7600 }
+      price: *emailable_verify

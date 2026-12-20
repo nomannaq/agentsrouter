@@ -1,0 +1,36 @@
+id: mapbox
+name: Mapbox
+homepage: https://www.mapbox.com/
+base_url: https://api.mapbox.com/search/geocode/v6
+auth: { type: query, name: access_token }
+data_region: unknown
+# Temporary Geocoding: $0.75 per 1,000 requests at the first paid tier (100,001-500,000 a month; the first
+# 100,000 are free) (https://www.mapbox.com/pricing). The page shows "$" for this US company's prices.
+# Left out: permanent (permanent geocoding costs $5 per 1,000 and allows storing results), entrances (preview).
+tools:
+  - id: forward-geocode
+    name: Geocode an address
+    description: Coordinates and place details for an address or place name.
+    category: data
+    method: GET
+    path: /forward
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: q, type: string, required: true, max_length: 256, description: Address or place (up to 20 words) }
+      - { name: limit, type: integer, min: 1, max: 10, default: 5, description: Maximum results }
+      - { name: country, type: string, max_length: 200, description: Comma-separated ISO country codes }
+      - { name: types, type: string, max_length: 200, description: "Comma-separated feature types: country, region, postcode, district, place, locality, neighborhood, street, address" }
+      - { name: autocomplete, type: boolean, default: true, description: Return partial matches }
+      - { name: proximity, type: string, max_length: 50, description: "Bias toward lon,lat" }
+      - { name: bbox, type: string, max_length: 100, description: "Bounding box: minLon,minLat,maxLon,maxLat" }
+      - { name: language, type: string, max_length: 50, description: Language tags }
+      - { name: worldview, type: string, enum: [ar, cn, in, jp, ma, rs, ru, tr, us], default: us, description: Boundaries worldview }
+    example: { q: "Alexanderplatz Berlin" }
+    pricing:
+      source: https://www.mapbox.com/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &mapbox_geocode
+        - { name: request, amount_micro: 750 }
+      price: *mapbox_geocode

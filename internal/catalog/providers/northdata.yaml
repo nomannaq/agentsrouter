@@ -1,0 +1,162 @@
+id: northdata
+name: North Data
+homepage: https://www.northdata.com/_data
+base_url: https://www.northdata.com/_api
+auth: { type: header, name: X-Api-Key }
+data_region: unknown
+# Data API from €500 a month (12-month minimum) with 5,000 requests included (€0.10 each), then
+# €0.10 per request up to 20,000. North Data bills successful unique entities per calendar month and discounts
+# volume. We charge each call at the stated rate without monthly deduplication.
+# Billing, reference and suggestions have no published positive per-call price. Publication
+# text beyond the included period is excluded because its price is available on request.
+tools:
+  - id: company-lookup
+    name: Company lookup
+    description: Retrieve a registered company by name and optionally its city.
+    category: data
+    method: GET
+    path: /company/v1/company
+    timeout: 20s
+    guard: scan
+    # Optional premium data and third-party extras are excluded.
+    params:
+      - { name: name, type: string, required: true, max_length: 250, description: Registered company name }
+      - { name: address, type: string, max_length: 150, description: City of the registered address }
+      - { name: history, type: boolean, description: Include historic names }
+      - { name: fuzzyMatch, type: boolean, description: Allow similar names and nearby addresses }
+    example: {"name":"North Data GmbH","address":"Hamburg"}
+    pricing:
+      source: https://www.northdata.com/_data
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &northdata_company_lookup
+        - { name: request, amount_micro: 100000 }
+      price: *northdata_company_lookup
+  - id: company-publications
+    name: Company publications
+    description: Retrieve registry publication metadata for a named company.
+    category: data
+    method: GET
+    path: /company/v1/publications
+    timeout: 20s
+    guard: scan
+    # Raw publication text and attachments are excluded.
+    params:
+      - { name: name, type: string, required: true, max_length: 250, description: Registered company name }
+      - { name: address, type: string, max_length: 150, description: City of the registered address }
+      - { name: source, type: string, max_length: 80, default: Hrb, description: Publication source code }
+      - { name: minPublicationDate, type: string, max_length: 10, description: Earliest publication date in YYYY-MM-DD format }
+      - { name: maxPublicationDate, type: string, max_length: 10, description: Latest publication date in YYYY-MM-DD format }
+      - { name: limit, type: integer, min: 1, max: 15, default: 15, description: Maximum publications }
+    example: {"name":"North Data GmbH","address":"Hamburg"}
+    pricing:
+      source: https://www.northdata.com/_data
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &northdata_company_publications
+        - { name: request, amount_micro: 100000 }
+      price: *northdata_company_publications
+  - id: person-lookup
+    name: Registry person lookup
+    description: Retrieve a registry person using the North Data identifier from a company record.
+    category: data
+    method: GET
+    path: /person/v1/person
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: personId, type: string, required: true, max_length: 80, description: North Data person identifier }
+      - { name: history, type: boolean, description: Include historic information }
+    example: {"personId":"12345"}
+    pricing:
+      source: https://www.northdata.com/_data
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &northdata_person_lookup
+        - { name: request, amount_micro: 100000 }
+      price: *northdata_person_lookup
+  - id: person-publications
+    name: Person publications
+    description: Retrieve registry publication metadata for a North Data person identifier.
+    category: data
+    method: GET
+    path: /person/v1/publications
+    timeout: 20s
+    guard: scan
+    # Raw publication text and attachments are excluded.
+    params:
+      - { name: personId, type: string, required: true, max_length: 80, description: North Data person identifier }
+      - { name: source, type: string, max_length: 80, default: Hrb, description: Publication source code }
+      - { name: minPublicationDate, type: string, max_length: 10, description: Earliest publication date in YYYY-MM-DD format }
+      - { name: maxPublicationDate, type: string, max_length: 10, description: Latest publication date in YYYY-MM-DD format }
+      - { name: limit, type: integer, min: 1, max: 15, default: 15, description: Maximum publications }
+    example: {"personId":"12345"}
+    pricing:
+      source: https://www.northdata.com/_data
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &northdata_person_publications
+        - { name: request, amount_micro: 100000 }
+      price: *northdata_person_publications
+  - id: publication-lookup
+    name: Registry publication lookup
+    description: Retrieve metadata for one North Data publication identifier.
+    category: data
+    method: GET
+    path: /pub/v1/publications
+    timeout: 20s
+    guard: scan
+    # List mode and raw text are excluded. The required identifier selects a single publication.
+    params:
+      - { name: id, type: string, required: true, max_length: 160, description: North Data publication identifier }
+      - { name: source, type: string, max_length: 80, default: Hrb, description: Publication source code }
+    example: {"id":"publication-id"}
+    pricing:
+      source: https://www.northdata.com/_data
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &northdata_publication_lookup
+        - { name: request, amount_micro: 100000 }
+      price: *northdata_publication_lookup
+  - id: search
+    name: Company search
+    description: Search North Data for matching legal entities.
+    category: search
+    method: GET
+    path: /search/v1/universal
+    timeout: 20s
+    guard: scan
+    # The catalog caps each page at the documented default of 15. Premium extras are excluded.
+    params:
+      - { name: query, type: string, required: true, max_length: 250, description: Company name or registry reference }
+      - { name: domain, type: string, enum: [company], default: company, description: Restrict results to companies }
+      - { name: limit, type: integer, min: 1, max: 15, default: 15, description: Maximum results }
+    example: {"query":"North Data","limit":5}
+    pricing:
+      source: https://www.northdata.com/_data
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &northdata_search
+        - { name: result, amount_micro: 100000, units: { param: limit, response: results, free: 0, per: 1 } }
+      price: *northdata_search
+  - id: advanced-search
+    name: Company keyword search
+    description: Search registered companies by activity keywords and optional city.
+    category: search
+    method: GET
+    path: /search/v1/power
+    timeout: 20s
+    guard: scan
+    # The catalog caps pages at 15. Geospatial decimals and premium extras are excluded.
+    params:
+      - { name: keywords, type: string, required: true, max_length: 250, description: Keywords in the company activity }
+      - { name: address, type: string, max_length: 150, description: City of the registered address }
+      - { name: limit, type: integer, min: 1, max: 15, default: 15, description: Maximum results }
+    example: {"keywords":"Software","limit":5}
+    pricing:
+      source: https://www.northdata.com/_data
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &northdata_advanced_search
+        - { name: result, amount_micro: 100000, units: { param: limit, response: results, free: 0, per: 1 } }
+      price: *northdata_advanced_search

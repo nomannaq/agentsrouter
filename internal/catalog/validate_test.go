@@ -31,6 +31,7 @@ tools:
     pricing:
       source: https://example.org
       verified_at: 2020-01-01
+      currency: USD
       cost: &lines
         - {name: item, amount_micro: 2, when: {param: mode, in: [a, b]}, units: {param: n, response: data.items, free: 0, per: 1}}
       price: *lines
@@ -87,6 +88,19 @@ func TestValidation(t *testing.T) {
 		{"source: https", "source: http"},
 		{"2020-01-01", "2021-02-29"},
 		{"2020-01-01", "9999-12-31"},
+		{"currency: USD", "currency: GBP"},
+		{"\n      currency: USD", ""},
+		{"type: boolean", "type: array"},
+		{"type: boolean", "type: object"},
+		{"type: boolean", "type: boolean, max_items: 1"},
+		{"type: boolean", "type: boolean, properties: [{name: a, type: boolean, description: A}]"},
+		{"type: boolean, default: false", "type: array, max_items: 1, items: {type: string}"},
+		{"type: boolean, default: false", "type: array, max_items: 0, items: {type: string, max_length: 1}"},
+		{"type: boolean, default: false", "type: array, max_items: 1, items: {name: x, type: string, max_length: 1}"},
+		{"type: boolean, default: false", "type: array, max_items: 1, items: {type: string, max_length: 1}, default: [ab]"},
+		{"type: boolean, default: false", "type: object, properties: []"},
+		{"type: boolean, default: false", "type: object, properties: [{name: a, type: string, description: A}]"},
+		{"type: boolean, default: false", "type: object, properties: [{name: a, type: boolean, description: A}], default: {b: true}"},
 		{"price: *lines", "price: []"},
 
 		{"price: *lines", "price: [{name: x, amount_micro: 1}, {name: x, amount_micro: 2}]"},
@@ -127,7 +141,7 @@ func TestValidation(t *testing.T) {
 			t.Errorf("accepted base %s", base)
 		}
 	}
-	for _, path := range []string{"find", "//find", "/a//b", "/..", "/a?", "/a#", "/a\\b", "/%20", "/{id}"} {
+	for _, path := range []string{"find", "//find", "/a//b", "/..", "/a?", "/a#", "/a\\b", "/%20", "/{id}", "/{q}x", "/{mode}", "/{n}", "/{q"} {
 		if _, err := load(fixture(strings.Replace(valid, "/find", "'"+path+"'", 1))); err == nil {
 			t.Errorf("accepted path %s", path)
 		}
