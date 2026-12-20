@@ -10,11 +10,13 @@ import (
 // one. A provider without one has no free check: its keys stay unverified
 // until their first real call.
 type KeyCheck struct {
-	// BaseURL replaces the provider's base_url when the check lives on another
-	// host of the provider's own domain. Empty means the provider's.
-	BaseURL string `yaml:"base_url"`
-	Method  Method
-	Path    string
+	// BaseURL can change the base path, while retaining the provider's origin.
+	BaseURL     string `yaml:"base_url"`
+	Method      Method
+	Path        string
+	ContentType string `yaml:"content_type"`
+	Forbidden   KeyCheckError
+
 	// Require is a dotted response field a good answer carries, not null, for
 	// providers that answer 200 to a missing or bad key.
 	Require string
@@ -23,11 +25,18 @@ type KeyCheck struct {
 	CheckedAt string `yaml:"checked_at"`
 }
 
+// KeyCheckError identifies a documented invalid-key response on HTTP 403.
+// A zero value leaves every 403 unverified.
+type KeyCheckError struct {
+	Field string // dotted response field containing the code
+	Code  string // exact provider error code
+}
+
 type KeyStatus string
 
 const (
 	KeyValid    KeyStatus = "valid"    // the provider accepted the key
-	KeyRejected KeyStatus = "rejected" // 401 or 403: the key is wrong or revoked
+	KeyRejected KeyStatus = "rejected" // the provider rejected the credential
 	KeyUnknown  KeyStatus = "unknown"  // anything else: rate limit, outage, redirect, odd answer
 )
 
@@ -48,23 +57,33 @@ func (p Provider) KeyCheckURL() string {
 // redirect to a login page is not an accepted key.
 func (k KeyCheck) Result(status int, body []byte) KeyStatus {
 	switch {
-	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+	case status == http.StatusUnauthorized:
 		return KeyRejected
+	case status == http.StatusForbidden && k.Forbidden.Code != "":
+		code, _ := keyCheckField(body, k.Forbidden.Field).(string)
+		if code == k.Forbidden.Code {
+			return KeyRejected
+		}
+		return KeyUnknown
 	case status < 200 || status > 299:
 		return KeyUnknown
 	case k.Require == "":
 		return KeyValid
 	}
-	var node any
-	if json.Unmarshal(body, &node) != nil {
-		return KeyUnknown
-	}
-	for key := range strings.SplitSeq(k.Require, ".") {
-		object, _ := node.(map[string]any)
-		node = object[key]
-	}
-	if node == nil {
+	if keyCheckField(body, k.Require) == nil {
 		return KeyUnknown
 	}
 	return KeyValid
+}
+
+func keyCheckField(body []byte, path string) any {
+	var node any
+	if json.Unmarshal(body, &node) != nil {
+		return nil
+	}
+	for key := range strings.SplitSeq(path, ".") {
+		object, _ := node.(map[string]any)
+		node = object[key]
+	}
+	return node
 }

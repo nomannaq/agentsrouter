@@ -13,7 +13,8 @@ key_check:
   method: GET
   path: /billing
   require: account
-  source: https://docs.keenable.ai/api-reference/billing.md
+  forbidden: { field: code, code: credentials_forbidden }
+  source: https://docs.keenable.ai/api-reference/billing
   checked_at: 2026-12-21
 # Pay-as-you-go: $4 per 1,000 requests; each search call is 1 credit ($0.004) whatever max_results or mode
 # (https://keenable.ai/pricing). Left out: fetch (per-URL billing not stated), query_time and objective.

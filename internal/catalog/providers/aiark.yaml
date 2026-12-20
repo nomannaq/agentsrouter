@@ -11,7 +11,8 @@ approval:
 key_check:
   method: GET
   path: /payments/credits
-  source: https://docs.ai-ark.com/reference/fetch-credit.md
+  content_type: application/json
+  source: https://docs.ai-ark.com/reference/fetch-credit
   checked_at: 2026-12-21
 # Prices use the Builder plan, the cheapest with API access: $219 a month for 60,000 credits ($0.00365 each)
 # (https://ai-ark.com/pricing). Export single: 1 credit when a valid email is found. Mobile phone finder:

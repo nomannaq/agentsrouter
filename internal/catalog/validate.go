@@ -123,7 +123,13 @@ func (v *problems) keyCheck(k KeyCheck, providerBase string, now time.Time) {
 		v.add("key_check: invalid method")
 	}
 	if k.BaseURL != "" && (!validBaseURL(k.BaseURL) || !sameSite(k.BaseURL, providerBase)) {
-		v.add("key_check: base_url must be on the provider's own domain")
+		v.add("key_check: base_url must match the provider's origin")
+	}
+	if k.ContentType != "" && k.ContentType != "application/json" {
+		v.add("key_check: content_type must be application/json")
+	}
+	if k.Forbidden != (KeyCheckError{}) && (!responsePattern.MatchString(k.Forbidden.Field) || blank(k.Forbidden.Code)) {
+		v.add("key_check: forbidden requires a valid field and code")
 	}
 	before := len(v.errs)
 	v.path(k.Path, nil)
@@ -142,19 +148,14 @@ func (v *problems) keyCheck(k KeyCheck, providerBase string, now time.Time) {
 	}
 }
 
-// sameSite reports whether a's host is b's host or a sibling of it
-// (platform.trestleiq.com for api.trestleiq.com), so a typo can't send our
-// customers' keys to another company.
-// ponytail: drops b's first label, so b must be a subdomain; fine for every provider so far.
+// sameSite requires the exact origin to which the provider's credentials are sent.
 func sameSite(a, b string) bool {
 	ua, errA := url.Parse(a)
 	ub, errB := url.Parse(b)
 	if errA != nil || errB != nil {
 		return false
 	}
-	host := ub.Hostname()
-	_, parent, ok := strings.Cut(host, ".")
-	return ua.Hostname() == host || (ok && strings.Contains(parent, ".") && strings.HasSuffix(ua.Hostname(), "."+parent))
+	return ua.Scheme == ub.Scheme && strings.EqualFold(ua.Host, ub.Host)
 }
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }

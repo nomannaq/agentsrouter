@@ -11,7 +11,8 @@ approval:
 key_check:
   method: POST
   path: /credits
-  source: https://docs.airscale.io/api-reference/credit-count.md
+  content_type: application/json
+  source: https://docs.airscale.io/api-reference/credit-count
   checked_at: 2026-12-21
 # Prices use the Starter plan: $49 a month for 4,000 credits ($0.01225 each) (https://www.airscale.io/pricing).
 # Email finder: 2 credits on success, not_found is free; we charge every call for now.

@@ -6,14 +6,14 @@ research agents; no API key was used. "Not mentioned in pricing" does not count 
 `key_check:` blocks (see "In the catalog" below; plan in [the BYOK plan](plans/byok.md)). Re-check a provider's page before relying
 on a row: docs change.
 
-## Free checks found (11)
+## Candidate checks (11)
 
 | Provider | Request | Key sent as | Proof it's free | Bad key |
 |---|---|---|---|---|
 | hunter | `GET /v2/usage` (or `/v2/account`) | header `X-API-KEY` | "This call is free and does not consume any credits." [docs](https://hunter.io/api-documentation/v2) | 401 |
 | serpapi | `GET https://serpapi.com/account.json` | query `api_key` | "Account API is free of charge, and using it will not be counted toward your monthly quota." [docs](https://serpapi.com/account-api) | not documented |
 | search1api | `GET /usage` | bearer | "`GET /usage` \| free" [docs](https://s1.dev/docs/essentials/credits-and-limits) | 401 |
-| trestle | `GET https://platform.trestleiq.com/1.0/get_key_details` (another host) | header `x-api-key` | "Calls to the Usage API are free." [docs](https://docs.trestleiq.com/api-reference/usage-api) | 403 `AUTHENTICATION_FAILED` |
+| trestle | `GET https://platform.trestleiq.com/1.0/get_key_details` (separate host) | header `client-api-key` | Requires enterprise enablement and counts towards key quota and rate limits. [Usage API guide](https://trestleiq.com/knowledge-base/everything-to-know-about-usage-api/) | Deferred |
 | scrapegraphai | `GET https://v2-api.scrapegraphai.com/api/credits` | header `SGAI-APIKEY` | "the call costs no credits" [docs](https://docs.scrapegraphai.com/api-reference/endpoint/credits) | 403 `auth_invalid_key` (401 = missing) |
 | numlookupapi | `GET /v1/status` | header `apikey` | "Requests to this endpoint do not count against your quota or rate limit." [docs](https://numlookupapi.com/docs/status/) | 401 `invalid_api_key` |
 | keenable | `GET /v1/billing` | header `X-API-Key` | "The call is read-only and free, and it takes no parameters." [docs](https://docs.keenable.ai/api-reference/billing.md) | 401 `invalid_api_key`; 403 revoked. **No key = 200 with `account: null`**: check the field, not the status |
@@ -37,12 +37,17 @@ These keys stay "Saved · not yet verified" until their first real call.
 
 ## In the catalog
 
-The 9 checks without a caveat are `key_check:` blocks in the providers' YAML (pinned by
-`TestKeyChecks`): method, path, an optional `base_url` for another host on the provider's own
-domain (trestle), and an optional `require` field a good answer must carry (keenable).
-`KeyCheck.Result` reads the answer: 401 or 403 means rejected, a 2xx (with the field, if required)
-means valid, anything else (redirect, 429, 5xx, timeout) leaves the key unverified. Not added:
-icypeas (needs the account's email) and scrapecreators (reportedly accepts any key).
+Eight checks have `key_check:` blocks in the providers' YAML, pinned by `TestKeyChecks`.
+The optional `base_url` can change the base path within the provider's origin. The optional
+`content_type` accepts `application/json`, which the relay must send for Airscale and AI Ark.
+Keenable requires a non-null `account` field on a successful response.
+
+`KeyCheck.Result` treats 401 as rejected and 2xx as valid when any required field is present and non-null.
+A 403 is rejected only if its JSON matches the provider's documented `forbidden` field and code.
+Other results leave the key unverified.
+
+Trestle is deferred because it needs enterprise enablement, a separate host and a separate credential header.
+Icypeas needs the account's email, and ScrapeCreators needs direct confirmation that its check rejects bad keys.
 
 Nothing calls them yet: the call goes out with the relay, through its HTTP client and credential
 injection. Before trusting a check, call it once with a real key and once with a made-up one, and

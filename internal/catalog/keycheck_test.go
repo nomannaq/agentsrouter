@@ -9,6 +9,8 @@ import (
 func TestKeyCheckResult(t *testing.T) {
 	plain := KeyCheck{}
 	field := KeyCheck{Require: "account.id"}
+	keenable := KeyCheck{Forbidden: KeyCheckError{Field: "code", Code: "credentials_forbidden"}}
+	scrapegraph := KeyCheck{Forbidden: KeyCheckError{Field: "error.type", Code: "auth_invalid_key"}}
 	for _, tc := range []struct {
 		check  KeyCheck
 		status int
@@ -18,7 +20,15 @@ func TestKeyCheckResult(t *testing.T) {
 		{plain, 200, `{}`, KeyValid},
 		{plain, 204, ``, KeyValid},
 		{plain, 401, `{}`, KeyRejected},
-		{plain, 403, `{}`, KeyRejected},
+		{plain, 403, `{}`, KeyUnknown},
+		{keenable, 403, `{"code":"credentials_forbidden"}`, KeyRejected},
+		{keenable, 403, `{"code":"access_denied"}`, KeyUnknown},
+		{keenable, 403, `{"code":{"value":"credentials_forbidden"}}`, KeyUnknown},
+		{keenable, 403, `{"code":"credentials_forbidden"} {}`, KeyUnknown},
+		{keenable, 502, `{"code":"credentials_forbidden"}`, KeyUnknown},
+		{scrapegraph, 403, `{"error":{"type":"auth_invalid_key"}}`, KeyRejected},
+		{scrapegraph, 403, `{"type":"auth_invalid_key"}`, KeyUnknown},
+		{scrapegraph, 403, `<html>Access denied</html>`, KeyUnknown},
 		{plain, 302, ``, KeyUnknown}, // a redirect to a login page is not acceptance
 		{plain, 400, `{}`, KeyUnknown},
 		{plain, 429, `{}`, KeyUnknown},
@@ -48,12 +58,17 @@ func TestKeyCheckValidation(t *testing.T) {
 	if p, _ := c.Provider("demo"); p.KeyCheckURL() != "https://example.org/v1/account" {
 		t.Errorf("KeyCheckURL = %q", p.KeyCheckURL())
 	}
-	sibling := strings.Replace(base, "{method", "{base_url: https://api.example.org, method", 1)
-	sibling = strings.Replace(sibling, "base_url: https://example.org/v1", "base_url: https://www.example.org/v1", 1)
-	if c, err := load(fixture(sibling)); err != nil {
-		t.Errorf("sibling host: %v", err)
-	} else if p, _ := c.Provider("demo"); p.KeyCheckURL() != "https://api.example.org/account" {
-		t.Errorf("sibling KeyCheckURL = %q", p.KeyCheckURL())
+	sameOrigin := strings.Replace(base, "{method", "{base_url: https://example.org, method", 1)
+	if c, err := load(fixture(sameOrigin)); err != nil {
+		t.Errorf("same origin: %v", err)
+	} else if p, _ := c.Provider("demo"); p.KeyCheckURL() != "https://example.org/account" {
+		t.Errorf("same-origin KeyCheckURL = %q", p.KeyCheckURL())
+	}
+
+	sibling := strings.Replace(base, "base_url: https://example.org/v1", "base_url: https://www.example.org/v1", 1)
+	sibling = strings.Replace(sibling, "{method", "{base_url: https://api.example.org, method", 1)
+	if _, err := load(fixture(sibling)); err == nil {
+		t.Error("accepted a different host on the same domain")
 	}
 	for _, tc := range []struct{ from, to string }{
 		{"method: GET", "method: PUT"},
@@ -68,6 +83,11 @@ func TestKeyCheckValidation(t *testing.T) {
 		{"{method", "{base_url: https://evil.example.com, method"},
 		{"{method", "{base_url: https://example.org.evil.com, method"},
 		{"{method", "{base_url: http://example.org, method"},
+		{"{method", "{base_url: https://example.org:8443, method"},
+		{"{method", "{content_type: text/plain, method"},
+		{"{method", "{forbidden: {field: code}, method"},
+		{"{method", "{forbidden: {code: revoked}, method"},
+		{"{method", "{forbidden: {field: '1x', code: revoked}, method"},
 		{"{method", "{base_url: https://example.org/, method"},
 		{"{method", "{body: {a: 1}, method"},
 	} {
@@ -96,10 +116,28 @@ func TestKeyChecks(t *testing.T) {
 		"scrapegraphai GET https://v2-api.scrapegraphai.com/api/credits",
 		"search1api GET https://api.search1api.com/usage",
 		"serpapi GET https://serpapi.com/account.json",
-		"trestle GET https://platform.trestleiq.com/1.0/get_key_details",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("key checks:\n got %q\nwant %q", got, want)
+	}
+	for _, tc := range []struct {
+		id          string
+		contentType string
+		forbidden   KeyCheckError
+	}{
+		{id: "aiark", contentType: "application/json"},
+		{id: "airscale", contentType: "application/json"},
+		{id: "keenable", forbidden: KeyCheckError{Field: "code", Code: "credentials_forbidden"}},
+		{id: "scrapegraphai", forbidden: KeyCheckError{Field: "error.type", Code: "auth_invalid_key"}},
+	} {
+		p, ok := embedded(t).Provider(tc.id)
+		if !ok || p.KeyCheck == nil {
+			t.Errorf("%s: missing key check", tc.id)
+			continue
+		}
+		if p.KeyCheck.ContentType != tc.contentType || p.KeyCheck.Forbidden != tc.forbidden {
+			t.Errorf("%s: ContentType = %q, Forbidden = %+v, want %q and %+v", tc.id, p.KeyCheck.ContentType, p.KeyCheck.Forbidden, tc.contentType, tc.forbidden)
+		}
 	}
 	for id, p := range embedded(t).providers {
 		if p.KeyCheck != nil && !p.OwnKeyAllowed() {
