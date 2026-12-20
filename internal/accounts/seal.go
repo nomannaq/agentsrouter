@@ -64,7 +64,7 @@ func (k Keyring) seal(aad, plaintext []byte) (version uint8, ciphertext []byte, 
 	if err != nil {
 		return 0, nil, fmt.Errorf("accounts: seal provider key: %w", ErrInvalidKeyring)
 	}
-	return k.current, gcm.Seal(nil, nil, plaintext, aad), nil
+	return k.current, gcm.Seal(nil, nil, plaintext, aad), nil //nolint:gosec // G407: NewGCMWithRandomNonce makes a random nonce per Seal and requires nil here
 }
 
 func (k Keyring) open(version uint8, aad, ciphertext []byte) ([]byte, error) {
@@ -94,5 +94,5 @@ func providerKeyAAD(orgID int64, providerID string, kid []byte) []byte {
 
 // Format keeps key bytes out of logs and error messages, whatever the verb.
 func (k Keyring) Format(f fmt.State, _ rune) {
-	fmt.Fprintf(f, "accounts.Keyring{current: %d, versions: %d}", k.current, len(k.keys))
+	_, _ = fmt.Fprintf(f, "accounts.Keyring{current: %d, versions: %d}", k.current, len(k.keys))
 }

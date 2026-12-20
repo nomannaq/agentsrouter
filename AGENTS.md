@@ -37,7 +37,7 @@ Architecture: a **modular monolith** on Laravel Go: one Go module, one program, 
 | `make migrate:fresh` / `make migrate:status` / `make db:seed` | Drop everything, migrate and seed; list migrations; seed. Use these, not `laravel ...`: migrations need `--database owner` |
 | `make dev` | Dashboard and API (`/v1`) on :8000, with the queue worker and Vite (`laravel dev`, as `app`) |
 | `make test` | Build the frontend (feature tests render its manifest), then `go test -race -count=1 ./...` (needs `make up`) |
-| `make lint` | golangci-lint, including the boundary rules. Needs a build made with Go 1.27 or newer. |
+| `make lint` | golangci-lint, including the boundary rules. Needs v2.16 or newer built with Go 1.27 or newer: `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest` (older builds fail on Go 1.27 export data). |
 | `npm run check` / `npm run check:fix` | Format, lint and type-check the frontend |
 | `make check` | All of the above checks, then fail on any unstaged change. Stage your work, then run it before every commit. |
 | `make eval-security` | *(planned)* Run the prompt-injection evaluation set; required for changes in `internal/security/` |

@@ -35,7 +35,7 @@ type ProviderCredential struct {
 
 // Format keeps the secret out of logs and error messages, whatever the verb.
 func (c ProviderCredential) Format(f fmt.State, _ rune) {
-	fmt.Fprintf(f, "accounts.ProviderCredential{ID: %d, CredentialRevision: %d}", c.ID, c.CredentialRevision)
+	_, _ = fmt.Fprintf(f, "accounts.ProviderCredential{ID: %d, CredentialRevision: %d}", c.ID, c.CredentialRevision)
 }
 
 // PutProviderKey saves or replaces the org's key for an approved provider.
