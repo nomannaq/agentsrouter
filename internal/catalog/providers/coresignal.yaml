@@ -4,6 +4,10 @@ homepage: https://coresignal.com
 base_url: https://api.coresignal.com/cdapi/v2
 auth: { type: header, name: apikey }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.coresignal.com/self-service/account-management/authentication-and-api-keys
+  reviewed_at: 2026-12-20
 # Prices use the Mini plan: $49 a month for 2,500 credits ($0.0196 each)
 # (https://coresignal.com/pricing/). Search endpoints have no published credit cost and are left out.
 # Bundle and field selection are left out; calls return the full record.

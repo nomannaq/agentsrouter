@@ -6,6 +6,10 @@ auth: { type: bearer }
 # "we transfer the data, including Personal Data, to Germany and process it there."
 data_region: eu
 data_region_source: https://www.findymail.com/privacy
+approval:
+  byok: denied
+  byok_evidence: https://www.findymail.com/acceptable-use-policy/
+  reviewed_at: 2026-12-20
 # Prices use the Starter plan: $99 a month for 5,000 finder credits ($0.0198 each)
 # (https://www.findymail.com/pricing). Findymail charges only when it finds a result; we charge
 # every call. The verifier uses a separate credit pool with no separate price and is left out.

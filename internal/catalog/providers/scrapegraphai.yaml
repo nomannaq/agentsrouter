@@ -5,6 +5,10 @@ base_url: https://v2-api.scrapegraphai.com/api
 auth: { type: header, name: SGAI-APIKEY }
 data_region: us
 data_region_source: https://scrapegraphai.com/privacy
+approval:
+  byok: allowed
+  byok_evidence: https://docs.scrapegraphai.com/integrations/n8n
+  reviewed_at: 2026-12-20
 # Prices use the Starter plan: $20 a month for 10,000 credits ($0.002 each)
 # (https://scrapegraphai.com/pricing). fetchConfig.stealth adds 5 credits and is left out everywhere.
 tools:

@@ -34,8 +34,11 @@ type listedConnection struct {
 }
 
 type listedProvider struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Homepage   string `json:"homepage"`
+	DataRegion string `json:"data_region"`
+	ToolCount  int    `json:"tool_count"`
 }
 
 type storeConnection struct {
@@ -100,7 +103,13 @@ func Index(r *web.Request) *web.Response {
 	providers := []listedProvider{}
 	for _, provider := range svc.Catalog.Providers() {
 		if provider.OwnKeyAllowed() {
-			providers = append(providers, listedProvider{ID: provider.ID, Name: provider.Name})
+			providers = append(providers, listedProvider{
+				ID:         provider.ID,
+				Name:       provider.Name,
+				Homepage:   provider.Homepage,
+				DataRegion: string(provider.DataRegion),
+				ToolCount:  len(provider.Tools),
+			})
 		}
 	}
 	slices.SortStableFunc(providers, func(a, b listedProvider) int {

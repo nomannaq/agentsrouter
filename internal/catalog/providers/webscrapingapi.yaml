@@ -4,6 +4,10 @@ homepage: https://www.webscrapingapi.com/
 base_url: https://api.webscrapingapi.com
 auth: { type: query, name: api_key }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://www.webscrapingapi.com/legal/terms-of-service
+  reviewed_at: 2026-12-20
 # Prices use the smallest paid plan, Starter: $19 a month for 7,000 requests ($0.0027143 each, rounded
 # up; https://www.webscrapingapi.com/pricing/scraper-api).
 # Left out: render_js and country/state/city/asn (the plan table says they're included, but no page

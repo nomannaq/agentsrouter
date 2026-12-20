@@ -20,15 +20,15 @@ sheets; Google and AWS envelope-encryption docs; Nango's credential encryption; 
 | Encryption | AES-256-GCM from the standard library (`cipher.NewGCMWithRandomNonce`, Go 1.24+), with associated data that binds each ciphertext to its org, provider and row. Not Laravel Go's `crypt`: it uses `APP_KEY` (also used for sessions and cookies), defaults to CBC, and takes no associated data, so a ciphertext copied into another org's row would still decrypt. |
 | Key hierarchy | A versioned keyring of 32-byte keys. In production each key is stored wrapped by a KMS key and unwrapped once at startup (one KMS call per boot, none per request), as Nango does with `NANGO_ENCRYPTION_KEY_WRAPPED`. In dev and test the keyring comes from `PROVIDER_KEYS` (`version:base64` entries, first one current) in `.env`. A stolen database plus app settings is then not enough: unwrapping needs the KMS and the machine's identity. |
 | Per-row data keys | Not now. Rows are few (one per org and provider), so rotating means re-encrypting every row in one batched command, which OWASP prefers anyway. Add per-row DEKs only if rows reach millions or we need per-row crypto-shredding. |
-| Which KMS | **Open**, depends on where we host. Candidates, all in the EU: Google Cloud KMS in `europe-west3` or `europe-west9` (key material confined to the region, about $0.06 per key a month plus $0.03 per 10,000 operations), OVHcloud KMS (about €0.06 per key a month, no request fees; check its backup-region wording), OpenBao transit self-hosted (no licence cost; we run it). AWS KMS ($1 per key a month) if we host on AWS. Scaleway's pages refused our fetcher; check it by hand. One small `Unwrapper` per KMS, chosen by config. |
+| Which KMS | **Open.** Hosting will likely be Laravel Cloud or UpCloud in the EU (owner, 2026-12-20). Check whether either offers a KMS; if not, use OpenBao transit self-hosted or an EU cloud KMS (Google Cloud KMS in `europe-west3`/`europe-west9`, OVHcloud KMS). One small `Unwrapper` per KMS, chosen by config. See [decisions](../decisions.md). |
 | Libraries | Standard library only for the cipher. One KMS SDK for unwrapping at startup. No Tink: its keysets and envelope helpers solve per-message DEKs and KMS calls per operation, which we don't need. Revisit if we need key-committing AEAD or per-row DEKs. |
 | Keys per provider | One active key per org and provider. OpenRouter and Vercel allow several with priorities; add that when someone needs it. |
 | Choosing a credential | `relay` checks approval for the resolved tool and chooses an eligible org connection first. A platform credential requires resale approval, configuration, and a priced tool. Once a call selects BYOK, it stays on that connection. |
-| Falling back to our key | **Off.** If the org's key fails, the call fails with the provider's error. OpenRouter and Vercel fall back by default, but a customer who brings a key usually wants the call under their own contract and data terms, and a silent switch changes who pays and which terms apply. A per-org switch can come later. |
+| Falling back to our key | **Opt-in per org, off by default** (owner, 2026-12-20). If the org's key fails and the org has not opted in, the call fails with the provider's error. With the opt-in, the call retries on our key only when the tool is approved for resale and priced, is charged to the balance, and says `X-AR-Credential: ours`. No provider is approved for resale yet, so the opt-in does nothing until one is. |
 | Bad keys | Only a documented credential rejection marks the credential `invalid`. Update conditionally on the revision used by the call. Scope and plan errors, timeouts, rate limits and provider outages preserve its state. |
 | Checking a key when it's saved | Use a documented, confirmed-free `verify` endpoint where available. Otherwise save it as `unverified` and use the first intentional tool call as evidence. |
 | Billing | A BYOK call is never charged to the balance (AGENTS.md) but counts against budgets at our catalog price, so a budget still caps a runaway agent. OpenRouter and Vercel exclude BYOK from budgets by default; we include it, because capping spend is half the reason to route through us. |
-| Platform fee | **Open.** Options seen: free (Cloudflare, Vercel with fallback on), 5% of the list price above a free allowance (OpenRouter), $0.20 per 1,000 requests (Vercel with fallback off). Whatever we pick is one catalog-independent price line, so reserve and settle work unchanged. |
+| Platform fee | **None.** BYOK calls are free (owner, 2026-12-20). They still count against budgets at our catalog price. |
 | Provider approvals | Track BYOK and resale independently. Both modes are disabled until approved. Public discovery requires resale approval for the tool and a ready platform integration. |
 | Key echoes | Some providers echo the key in the response (SerpWow puts it in `search_metadata`). The relay replaces any exact occurrence of the injected credential in the response body and headers before screening and returning it. This applies to our keys too. |
 | Logging | Never log, return or audit the key. The dashboard shows a hint (`…a1b2`, last 4 characters) stored at save time. The call row records `credential_source` (`own` or `ours`) and the key's ID, never the key. |
@@ -174,9 +174,7 @@ Each step is one PR with its tests.
 
 ## Open decisions for the owner
 
-1. Platform fee on BYOK calls: free, a percentage, or per request.
-2. Which KMS, once hosting is chosen.
-3. Whether an org may opt in to falling back to our key when its own key fails.
+Tracked in [docs/decisions.md](../decisions.md).
 
 ## Sources
 

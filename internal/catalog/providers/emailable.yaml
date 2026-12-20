@@ -4,6 +4,10 @@ homepage: https://emailable.com/
 base_url: https://api.emailable.com/v1
 auth: { type: query, name: api_key }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://emailable.com/integrations/databar/
+  reviewed_at: 2026-12-20
 # Pay-as-you-go: $38 for 5,000 credits ($0.0076 each); 1 credit per verification (https://emailable.com/pricing).
 # A slow check answers HTTP 249 and must be retried for up to 5 minutes; we charge every call for now.
 # Left out: captcha_response.

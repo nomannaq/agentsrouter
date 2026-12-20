@@ -4,6 +4,10 @@ homepage: https://www.millionverifier.com
 base_url: https://api.millionverifier.com
 auth: { type: query, name: api }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://help.millionverifier.com/integrations/how-to-verify-emails-with-millionverifier-in-clay
+  reviewed_at: 2026-12-20
 # Codex reported EU servers (Hungary, Sweden) on a help page that now answers 404; unknown until confirmed.
 # Bulk verification uses a separate host, file upload and polling. Credit balance is an account operation.
 tools:

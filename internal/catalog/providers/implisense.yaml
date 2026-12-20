@@ -5,6 +5,10 @@ base_url: https://api.implisense.com/v2
 auth: { type: bearer }
 data_region: eu
 data_region_source: https://implisense.com/de/produkte/api
+approval:
+  byok: denied
+  byok_evidence: https://app.implisense.com/de/agb
+  reviewed_at: 2026-12-20
 # German company data (HRA, HRB, GnR, PR registers) from Implisense GmbH, Berlin; "Server in Deutschland".
 # Prices use the smallest Implicent pack: €49 for 500 (€0.098 each, https://implisense.com/de/preise).
 # Implicents per call: https://implisense.com/de/produkte/api#preise. Free accounts see the first 20

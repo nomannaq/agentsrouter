@@ -4,6 +4,10 @@ homepage: https://theirstack.com
 base_url: https://api.theirstack.com/v1
 auth: { type: bearer }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://theirstack.com/en/docs/legal/terms-and-conditions
+  reviewed_at: 2026-12-20
 # Prices use the cheapest plan: $19 a month for 1,500 credits ($0.012667 each, rounded up)
 # (https://theirstack.com/en/pricing). A search that finds nothing is free. tech_filters and
 # job_filters objects are left out for now.

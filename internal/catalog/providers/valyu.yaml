@@ -4,6 +4,10 @@ homepage: https://www.valyu.ai/
 base_url: https://api.valyu.ai/v1
 auth: { type: header, name: x-api-key }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.valyu.ai/integrations/n8n
+  reviewed_at: 2026-12-20
 # Prices use pay-as-you-go: $10 for 1,600 credits ($0.00625 each) (https://docs.valyu.ai/pricing.md).
 # Search: 0.1 credit per web or news result. Contents: 0.2 credit per extracted URL; failed URLs are free.
 # Left out: search_type all and proprietary, and included_sources (SEC filings, patents and other

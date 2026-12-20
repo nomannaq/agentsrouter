@@ -4,6 +4,10 @@ homepage: https://keenable.ai/
 base_url: https://api.keenable.ai/v1
 auth: { type: header, name: X-API-Key }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.keenable.ai/integrations/tavus
+  reviewed_at: 2026-12-20
 # Pay-as-you-go: $4 per 1,000 requests; each search call is 1 credit ($0.004) whatever max_results or mode
 # (https://keenable.ai/pricing). Left out: fetch (per-URL billing not stated), query_time and objective.
 tools:

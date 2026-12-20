@@ -4,6 +4,10 @@ homepage: https://www.context.dev
 base_url: https://api.context.dev/v1
 auth: { type: bearer }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://www.context.dev/term
+  reviewed_at: 2026-12-20
 tools:
   - id: brand
     name: Brand lookup

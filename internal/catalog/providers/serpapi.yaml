@@ -4,6 +4,10 @@ homepage: https://serpapi.com
 base_url: https://serpapi.com
 auth: { type: query, name: api_key }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://serpapi.com/integrations/n8n
+  reviewed_at: 2026-12-20
 tools:
   - id: google-search
     name: Google search

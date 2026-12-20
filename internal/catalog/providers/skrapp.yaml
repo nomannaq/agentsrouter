@@ -4,6 +4,10 @@ homepage: https://skrapp.io/
 base_url: https://api.skrapp.io/api/v3
 auth: { type: header, name: X-Access-Key }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://support.skrapp.io/hc/en-us/articles/360019083777-Email-Finder-API
+  reviewed_at: 2026-12-20
 # Prices use the Enterprise plan, the cheapest with API access: $262 a month (billed annually) for 50,000 credits
 # ($0.00524 each) (https://skrapp.io/pricing). Email finder: 1 credit per new email found; not found is free and
 # a 408 timeout is not charged (https://skrapp.io/api). We charge every call for now.

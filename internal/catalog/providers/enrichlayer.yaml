@@ -4,6 +4,10 @@ homepage: https://enrichlayer.com/
 base_url: https://enrichlayer.com/api/v2
 auth: { type: bearer }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://enrichlayer.com/integrations/clay-setup
+  reviewed_at: 2026-12-20
 # Prices use pay-as-you-go: $10 for 100 credits ($0.10 each) (https://enrichlayer.com/pricing).
 # Left out: work email lookup (async, answers 202 and calls a callback_url), disposable email check
 # (0 credits, so no price to charge), and endpoints not read yet.

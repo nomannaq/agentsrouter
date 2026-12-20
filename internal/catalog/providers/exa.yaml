@@ -4,6 +4,10 @@ homepage: https://exa.ai
 base_url: https://api.exa.ai
 auth: { type: bearer }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://exa.ai/docs/get-started/exa-mcp
+  reviewed_at: 2026-12-20
 tools:
   - id: search
     name: Web search

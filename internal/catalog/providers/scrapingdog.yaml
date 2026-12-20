@@ -4,6 +4,10 @@ homepage: https://www.scrapingdog.com/
 base_url: https://api.scrapingdog.com
 auth: { type: query, name: api_key }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://www.scrapingdog.com/sdks/
+  reviewed_at: 2026-12-20
 # Prices use the LITE plan: $40 a month for 200,000 credits ($0.0002 each) (https://www.scrapingdog.com/pricing/).
 # Scrape: 1 credit, 5 with JS rendering (https://www.scrapingdog.com/documentation/web-scraping-api/).
 # Failed requests are free at Scrapingdog; we charge every call for now.

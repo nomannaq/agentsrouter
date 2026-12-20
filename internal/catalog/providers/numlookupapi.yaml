@@ -5,6 +5,10 @@ base_url: https://api.numlookupapi.com
 auth: { type: header, name: apikey }
 data_region: global
 data_region_source: https://numlookupapi.com/hosting/
+approval:
+  byok: allowed
+  byok_evidence: https://numlookupapi.com/docs/mcp/
+  reviewed_at: 2026-12-20
 # Batch returns an object keyed by input number, so array-based settlement cannot count distinct entries.
 # Status is a free account endpoint.
 tools:

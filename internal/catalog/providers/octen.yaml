@@ -4,6 +4,10 @@ homepage: https://octen.ai/
 base_url: https://api.octen.ai
 auth: { type: bearer }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.octen.ai/integrations/claude
+  reviewed_at: 2026-12-20
 # Pay-as-you-go: Web Search $1 per 1,000 calls; Broad Search $1 per 1,000 sub-queries (https://octen.ai/pricing).
 # Left out: full_content (adds $0.5 per 1,000 results beyond 10 free per call), highlight, broad search
 # search_options (can turn on full_content), and the Pulse, image, video, news and business endpoints.

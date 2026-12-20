@@ -5,6 +5,10 @@ base_url: https://api.ipregistry.co
 auth: { type: query, name: key }
 data_region: global
 data_region_source: https://ipregistry.co/pricing
+approval:
+  byok: denied
+  byok_evidence: https://ipregistry.co/terms
+  reviewed_at: 2026-12-20
 # Smallest one-time pack: $10 for 15,000 credits ($0.000667 each, rounded up); 1 credit per single
 # lookup (https://ipregistry.co/pricing). Runs in data centers worldwide (pricing FAQ).
 # Left out: hostname (extra work, credit cost not stated) and batch lookups (n + 1 credits).

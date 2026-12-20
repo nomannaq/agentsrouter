@@ -4,6 +4,10 @@ homepage: https://serply.io/
 base_url: https://api.serply.io/v1
 auth: { type: header, name: X-Api-Key }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://www.serply.io/
+  reviewed_at: 2026-12-20
 # Smallest prepaid pack, Micro: $5 for 2,500 credits ($0.002 each); 1 credit per successful uncached
 # request on any endpoint (https://serply.io/pricing). Cached and failed requests are free; we charge
 # every call for now.

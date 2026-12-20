@@ -4,6 +4,10 @@ homepage: https://www.tinyfish.ai/
 base_url: https://api.search.tinyfish.ai
 auth: { type: header, name: X-API-Key }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.tinyfish.ai/integrations/n8n
+  reviewed_at: 2026-12-20
 # Prices use the Builder plan: TinySearch $0.005 per search (https://www.tinyfish.ai/pricing).
 # Left out: TinyFetch ($0.001 per URL; parameters not read yet), TinyAgent and TinyBrowser (billed per step
 # or minute, not capped before the call).

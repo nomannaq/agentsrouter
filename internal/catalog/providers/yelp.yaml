@@ -4,6 +4,10 @@ homepage: https://business.yelp.com/data/products/places-api/
 base_url: https://api.yelp.com/v3
 auth: { type: bearer }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://docs.developer.yelp.com/docs/places-authentication
+  reviewed_at: 2026-12-20
 # Yelp's privacy policy describes international transfers without identifying a Places API region.
 # Premium covers all tools below, including Review Highlights. The plan costs $643 per month
 # plus $14.13 per 1,000 additional calls. We use the $0.01413 overage rate for every call.

@@ -4,6 +4,10 @@ homepage: https://www.airscale.io/
 base_url: https://api.airscale.io/v1
 auth: { type: bearer }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.airscale.io/usecases/quick-beginner-guide
+  reviewed_at: 2026-12-20
 # Prices use the Starter plan: $49 a month for 4,000 credits ($0.01225 each) (https://www.airscale.io/pricing).
 # Email finder: 2 credits on success, not_found is free; we charge every call for now.
 # Left out: mobile finder (40 credits; endpoint not documented on the pages read).

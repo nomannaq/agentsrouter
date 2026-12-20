@@ -4,6 +4,10 @@ homepage: https://www.olostep.com
 base_url: https://api.olostep.com/v1
 auth: { type: bearer }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://www.olostep.com/terms
+  reviewed_at: 2026-12-20
 # Prices use the Starter plan: $8 a month for 5,000 credits ($0.0016 each)
 # (https://www.olostep.com/pricing).
 tools:

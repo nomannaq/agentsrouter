@@ -5,6 +5,10 @@ base_url: https://app.mailercheck.com/api
 auth: { type: bearer }
 data_region: eu
 data_region_source: https://www.mailercheck.com/legal/privacy-policy
+approval:
+  byok: allowed
+  byok_evidence: https://www.mailercheck.com/help/integrations/zapier
+  reviewed_at: 2026-12-20
 # Pay as you go: $0.01 a credit, 1,000 credits minimum; 1 credit per verification
 # (https://www.mailercheck.com/pricing). The privacy policy says its data storage centers are in the
 # European Union (section 9.2). Left out: the async single check (/check/single-async) and list checks.

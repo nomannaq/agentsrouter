@@ -4,6 +4,10 @@ homepage: https://www.peopledatalabs.com
 base_url: https://api.peopledatalabs.com/v5
 auth: { type: header, name: X-Api-Key }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://privacy.peopledatalabs.com/policies?name=services-subscription-agreement
+  reviewed_at: 2026-12-20
 # Person credits use the Pro plan: $98 a month for 350 credits ($0.28 each)
 # (https://www.peopledatalabs.com/pricing/person). Company records use the company Pro plan: $100 a
 # month for 1,000 records ($0.10 each) (https://www.peopledatalabs.com/pricing/company).

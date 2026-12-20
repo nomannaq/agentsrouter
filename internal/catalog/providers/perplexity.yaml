@@ -4,6 +4,10 @@ homepage: https://www.perplexity.ai
 base_url: https://api.perplexity.ai
 auth: { type: bearer }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://www.perplexity.ai/en-GB/hub/legal/perplexity-api-terms-of-service
+  reviewed_at: 2026-12-20
 tools:
   - id: search
     name: Web search

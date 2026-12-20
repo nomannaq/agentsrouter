@@ -4,6 +4,10 @@ homepage: https://trajectdata.com/pricing/value-serp-api
 base_url: https://api.valueserp.com
 auth: { type: query, name: api_key }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://trajectdata.com/traject-data-terms-of-service/
+  reviewed_at: 2026-12-20
 # Pay-as-you-go "from just $2.50/1k searches" ($0.0025 each) (https://trajectdata.com/pricing/value-serp-api).
 # Left out: include_ai_overview (+1 credit), ads_optimized (+3), order_online (2), max_page (several pages
 # in one request), and search types other than web.

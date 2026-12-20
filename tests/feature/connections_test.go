@@ -10,6 +10,7 @@ import (
 
 	"app/database/factories"
 	"app/internal/accounts"
+	"app/internal/catalog"
 	"app/services"
 	"app/tests"
 )
@@ -27,6 +28,23 @@ func seedConnection(t *testing.T, client *laraveltest.Client, orgID, userID int6
 	return id
 }
 
+// approvedForOwnKeys counts the real catalog's providers that accept customers' own keys.
+func approvedForOwnKeys(t *testing.T) int {
+	t.Helper()
+	tools, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, p := range tools.Providers() {
+		if p.OwnKeyAllowed() {
+			n++
+		}
+	}
+
+	return n
+}
+
 func TestConnectionsShowOnlyCurrentOrgMetadata(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
@@ -34,14 +52,14 @@ func TestConnectionsShowOnlyCurrentOrgMetadata(t *testing.T) {
 	id := seedConnection(t, client, orgID, owner.ID, "test-provider-a")
 	seedConnection(t, client, otherOrg, other.ID, "test-provider-b")
 
-	client.ActingAs(&owner).Get("/connections").
+	response := client.ActingAs(&owner).Get("/connections").
 		AssertOK().
 		AssertHeader("Cache-Control", "no-store").
 		AssertDontSee(connectionFixture).
 		AssertDontSee("test-provider-b").
 		AssertInertia("Connections").
 		AssertProp("can_manage", true).
-		AssertPropCount("providers", 0).
+		AssertPropCount("providers", approvedForOwnKeys(t)).
 		AssertPropCount("connections", 1).
 		AssertProp("connections.0.id", id).
 		AssertProp("connections.0.provider_id", "test-provider-a").
@@ -52,6 +70,20 @@ func TestConnectionsShowOnlyCurrentOrgMetadata(t *testing.T) {
 		AssertPropMissing("connections.0.kid").
 		AssertPropMissing("connections.0.ciphertext").
 		AssertPropMissing("connections.0.credential_revision")
+
+	for i, provider := range response.Prop[[]map[string]any]("providers") {
+		if provider["id"] == "hunter" {
+			response.AssertProp(fmt.Sprintf("providers.%d", i), map[string]any{
+				"id":          "hunter",
+				"name":        "Hunter",
+				"homepage":    "https://hunter.io",
+				"data_region": "eu",
+				"tool_count":  3,
+			})
+			return
+		}
+	}
+	t.Fatal("Hunter missing from the list of providers")
 }
 
 func TestConnectionsAreReadOnlyForMembers(t *testing.T) {
@@ -76,7 +108,7 @@ func TestConnectionStoreRejectsAnUnapprovedProvider(t *testing.T) {
 	owner, _ := tests.VerifiedUser(t, client)
 	client = client.ActingAs(&owner).From("/connections").WithoutRedirects()
 
-	client.Post("/connections", url.Values{"provider_id": {"exa"}, "key": {connectionFixture}}).
+	client.Post("/connections", url.Values{"provider_id": {"theirstack"}, "key": {connectionFixture}}).
 		AssertRedirectBack().
 		AssertHeader("Cache-Control", "no-store").
 		AssertInvalidMessage("provider_id", "This provider doesn't accept your own key yet.").

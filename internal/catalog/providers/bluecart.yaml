@@ -5,6 +5,10 @@ base_url: https://api.bluecartapi.com
 auth: { type: query, name: api_key }
 data_region: us
 data_region_source: https://trajectdata.com/privacy-policy/
+approval:
+  byok: denied
+  byok_evidence: https://trajectdata.com/traject-data-terms-of-service/
+  reviewed_at: 2026-12-20
 # Traject charges per successful Walmart Product Data request. We charge every call.
 # Omit max_page because it bills per page, skip_gtin_cache because it can add a credit, and
 # customer_zipcode because it needs account setup. Leave out decimal price filters.

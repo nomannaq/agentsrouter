@@ -4,6 +4,10 @@ homepage: https://sociavault.com/
 base_url: https://api.sociavault.com/v1/scrape
 auth: { type: header, name: X-API-Key }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.sociavault.com/mcp-server
+  reviewed_at: 2026-12-20
 # Prices use the Starter Pack: $29 one-time for 6,000 credits ($0.0048333 each, rounded up to 4,834 micro-USD).
 # "Most endpoints are 1 credit per request" (https://sociavault.com/pricing); the endpoints here are 1 credit.
 # Left out: endpoints costing 20+ credits (demographics) and paginated ones not yet read.

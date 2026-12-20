@@ -16,13 +16,13 @@ const statuses = {
     revoked: { label: 'Revoked', Icon: MinusCircleIcon },
 };
 
-export function StatusBadge({ status }: { status: keyof typeof statuses }) {
-    const { label, Icon } = statuses[status];
+export function StatusBadge({ status, label }: { status: keyof typeof statuses; label?: string }) {
+    const { label: defaultLabel, Icon } = statuses[status];
 
     return (
         <Badge variant="outline" data-status={status}>
             <Icon aria-hidden className="shrink-0" />
-            <span className="truncate">{label}</span>
+            <span className="truncate">{label ?? defaultLabel}</span>
         </Badge>
     );
 }

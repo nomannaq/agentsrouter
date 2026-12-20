@@ -8,6 +8,10 @@ auth: { type: header, name: X-Basic }
 # disaster recovery)".
 data_region: eu
 data_region_source: https://www.hlr-lookups.com/en/data-processing-agreement
+approval:
+  byok: denied
+  byok_evidence: https://www.hlr-lookups.com/en/terms-of-service
+  reviewed_at: 2026-12-20
 # Prices are the smallest volume tier (1 to 1M lookups), the same for every destination country.
 tools:
   - id: hlr

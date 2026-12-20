@@ -4,6 +4,10 @@ homepage: https://trajectdata.com/pricing/scaleserp-api
 base_url: https://api.scaleserp.com
 auth: { type: query, name: api_key }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://trajectdata.com/traject-data-terms-of-service/
+  reviewed_at: 2026-12-20
 # Prices use the entry plan: $23 a month (billed annually) for 1,000 searches ($0.023 each)
 # (https://trajectdata.com/pricing/scaleserp-api). Only successful searches count; we charge every call for now.
 # Left out: include_ai_overview (+1 credit), ads_optimized (+3), order_online (2), max_page (several pages

@@ -7,6 +7,10 @@ auth: { type: header, name: X-API-KEY }
 # privacy policy); US sub-processors may be engaged.
 data_region: eu
 data_region_source: https://hunter.io/data-processing-agreement
+approval:
+  byok: allowed
+  byok_evidence: https://hunter.io/terms-of-service/
+  reviewed_at: 2026-12-20
 # Prices use the Starter plan: 49 EUR a month for 2,000 credits (0.0245 EUR each)
 # (https://hunter.io/pricing). Hunter charges only for emails found; we charge every call, except
 # domain search, which is settled per email returned. Enrichment has no published credit cost and

@@ -5,6 +5,10 @@ base_url: https://api.rainforestapi.com
 auth: { type: query, name: api_key }
 data_region: us
 data_region_source: https://trajectdata.com/privacy-policy/
+approval:
+  byok: denied
+  byok_evidence: https://trajectdata.com/traject-data-terms-of-service/
+  reviewed_at: 2026-12-20
 # Traject charges per credit. Rainforest charges successful requests; we charge every call.
 # Use one page per request. max_page, reviewer_profile_pages and include_products_count can add credits.
 # Omit skip_gtin_cache, variant_prices, variants_flat, include_summarization_attributes,

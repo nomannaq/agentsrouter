@@ -4,6 +4,10 @@ homepage: https://scrape.do/
 base_url: https://api.scrape.do
 auth: { type: query, name: token }
 data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://scrape.do/documentation/integrations/salesforce/
+  reviewed_at: 2026-12-20
 # Prices use the Hobby plan: $29 a month for 250,000 credits ($0.000116 each); a basic datacenter request is
 # 1 credit (https://scrape.do/pricing/, https://scrape.do/documentation/). Charged for 2xx, 400, 404 and 410.
 # Left out: super (residential proxies) and render (JS); together they cost 25 credits, and the cost of

@@ -4,6 +4,10 @@ homepage: https://docs.x.com/x-api/introduction
 base_url: https://api.x.com/2
 auth: { type: bearer }
 data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://docs.x.com/developer-terms/agreement
+  reviewed_at: 2026-12-20
 # Pay-per-usage: reads are charged "per resource returned in the response": Posts $0.005, Users $0.010
 # (https://docs.x.com/x-api/getting-started/pricing). App-only Bearer tokens can call these reads.
 # X deduplicates resources within a 24-hour UTC window, so its cost can be lower than our price.
