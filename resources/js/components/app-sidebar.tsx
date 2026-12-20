@@ -35,7 +35,6 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
-    SidebarRail,
     useSidebar,
 } from '@/components/ui/sidebar';
 import { Spinner } from '@/components/ui/spinner';
@@ -65,9 +64,9 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
             <SidebarMenuItem>
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />}>
-                        <OrgAvatar id={current.id} size={32} />
+                        <OrgAvatar id={current.id} size={36} />
                         <span className="min-w-0 flex-1 truncate font-medium">{current.name}</span>
-                        <SortVerticalIcon className="ml-auto size-4" />
+                        <SortVerticalIcon className="ml-auto" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                         className="min-w-56"
@@ -151,7 +150,7 @@ export function AppSidebar() {
         .filter((group) => group.items.length > 0);
 
     return (
-        <Sidebar collapsible="icon" variant="inset">
+        <Sidebar>
             <SidebarHeader>
                 <OrgSwitcher orgs={props.orgs} currentID={props.current_org_id} />
             </SidebarHeader>
@@ -179,7 +178,6 @@ export function AppSidebar() {
                 </LiquidNav>
             </SidebarContent>
             <SidebarFooter>{props.user && <NavUser user={props.user} />}</SidebarFooter>
-            <SidebarRail />
         </Sidebar>
     );
 }

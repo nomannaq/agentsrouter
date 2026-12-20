@@ -246,8 +246,39 @@
     background-color: color-mix(in oklab, var(--sidebar) 75%, var(--sidebar-border));
 }
 
+/* A single perforated seam separates the organisation switcher from navigation. */
 [data-slot='sidebar-header'] {
-    border-bottom: 1px solid var(--sidebar-border);
+    --sidebar-seam: color-mix(in oklab, var(--sidebar-border), var(--sidebar-foreground) 15%);
+    position: relative;
+    border-block-end: 1px dashed var(--sidebar-seam);
+}
+
+[data-slot='sidebar-header']::before,
+[data-slot='sidebar-header']::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset-block-end: -0.5px;
+    inline-size: 5px;
+    block-size: 10px;
+    transform: translateY(50%);
+    border: 1px solid var(--sidebar-seam);
+    background-color: var(--sidebar);
+    pointer-events: none;
+}
+
+[data-slot='sidebar-header']::before {
+    inset-inline-start: 0;
+    border-inline-start: 0;
+    border-start-end-radius: 5px;
+    border-end-end-radius: 5px;
+}
+
+[data-slot='sidebar-header']::after {
+    inset-inline-end: 0;
+    border-inline-end: 0;
+    border-start-start-radius: 5px;
+    border-end-start-radius: 5px;
 }
 
 [data-slot='sidebar-footer'] {

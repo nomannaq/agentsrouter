@@ -7,11 +7,13 @@ import { Spinner } from '@/components/ui/spinner';
 
 export default function ForgotPassword() {
     return (
-        <>
-            <div className="grid gap-1">
-                <h1 className="text-xl font-semibold">Forgot your password?</h1>
-                <p className="text-sm text-muted-foreground">Enter your email and we'll send you a link to reset it.</p>
-            </div>
+        <div className="grid gap-6">
+            <header className="grid gap-2 text-center">
+                <h1 className="text-xl font-semibold text-balance">Forgot your password?</h1>
+                <p className="text-sm text-balance text-muted-foreground">
+                    Enter your email and we'll send you a link to reset it.
+                </p>
+            </header>
             <Form action="/forgot-password" method="post" className="grid gap-4">
                 {({ errors, processing }) => (
                     <>
@@ -31,9 +33,9 @@ export default function ForgotPassword() {
                     </>
                 )}
             </Form>
-            <TextLink href="/login" className="text-sm">
+            <TextLink href="/login" className="justify-self-center text-sm">
                 Back to log in
             </TextLink>
-        </>
+        </div>
     );
 }

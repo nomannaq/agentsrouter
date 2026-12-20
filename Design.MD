@@ -28,7 +28,7 @@ Person avatars and status dots can stay circular. Keep control sizes, touch targ
 
 | Surface | Treatment |
 | --- | --- |
-| Sidebar and dashboard shell | The dashboard uses an inset content area with a thin outline on desktop. The sidebar header and footer use a slight tint and a single divider. |
+| Sidebar and dashboard shell | The dashboard uses an inset content area with a thin outline on desktop. A dashed seam with small end notches separates the tinted organisation switcher header from navigation. The account footer uses a thin solid divider. |
 | Cards, tables, and auth panels | Use a 3 px tinted outer frame and a 1 px inset outline. The shared CSS targets card and table slots. The auth layout applies `.surface-frame` around the page content. |
 | Form dialogs and Members Invite | Use a 6 px tinted outer frame, a 1 px inset outline, and a dashed divider above the actions. Keep the form compact with a clear primary action in the footer. |
 | Menus and select lists | Use the shared corners and a single token-coloured outline. |

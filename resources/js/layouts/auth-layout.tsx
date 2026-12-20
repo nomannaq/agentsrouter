@@ -7,7 +7,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
     return (
         <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 p-6">
-            <Link href="/" className="font-semibold">
+            <Link href="/" className="self-center font-semibold">
                 agentsrouter
             </Link>
             {status && (
