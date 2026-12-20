@@ -54,7 +54,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Onboarding", inertia.Props{
-		"suggested_name": user.Name + "'s organisation",
+		"suggested_name": user.Name + "'s workspace",
 		"invitations":    invitations,
 	})
 }

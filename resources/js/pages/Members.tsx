@@ -175,7 +175,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
         <>
             <div className="dashboard-toolbar">
                 <p className="max-w-prose text-sm text-muted-foreground">
-                    People in this organisation, and the invitations sent in the last 30 days.
+                    People in this workspace, and the invitations sent in the last 30 days.
                 </p>
                 {can_manage && (
                     <Invite.Root open={inviteOpen} onOpenChange={setInviteOpen}>
@@ -189,7 +189,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                     Invite someone
                                 </Invite.Title>
                                 <Invite.Description className="text-sm text-muted-foreground">
-                                    They get an email with a link to join this organisation.
+                                    They get an email with a link to join this workspace.
                                 </Invite.Description>
                             </DialogHeader>
                             <Form
@@ -312,7 +312,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                                         onClick={() => setPending(member)}
                                                     >
                                                         {mine ? <Logout2Icon /> : <UserMinusIcon />}
-                                                        {mine ? 'Leave organisation' : 'Remove'}
+                                                        {mine ? 'Leave workspace' : 'Remove'}
                                                     </DropdownMenuItem>
                                                 )}
                                             </DropdownMenuContent>
@@ -384,12 +384,12 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            {leaving ? 'Leave this organisation?' : `Remove ${pending?.name}?`}
+                            {leaving ? 'Leave this workspace?' : `Remove ${pending?.name}?`}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             {leaving
-                                ? 'You will lose access to this organisation, and the API keys you created here will be revoked.'
-                                : 'They will lose access, and the API keys they created in this organisation will be revoked.'}
+                                ? 'You will lose access to this workspace, and the API keys you created here will be revoked.'
+                                : 'They will lose access, and the API keys they created in this workspace will be revoked.'}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -403,7 +403,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                         ) : (
                                             <MemberActionIcon data-icon="inline-start" />
                                         )}
-                                        {leaving ? 'Leave organisation' : 'Remove'}
+                                        {leaving ? 'Leave workspace' : 'Remove'}
                                     </AlertDialogAction>
                                 )}
                             </Form>

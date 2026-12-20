@@ -35,9 +35,9 @@ function describe(event: AuditEvent): ReactNode {
     const role = event.role == null ? '' : roleLabel(event.role);
     switch (event.action) {
         case 'org.created':
-            return <>created the organisation {named(event.target_label, 'a deleted organisation')}</>;
+            return <>created the workspace {named(event.target_label, 'a deleted workspace')}</>;
         case 'org.renamed':
-            return <>renamed the organisation</>;
+            return <>renamed the workspace</>;
         case 'key.created':
             return <>created API key {named(event.target_label, 'a deleted key')}</>;
         case 'key.revoked':
@@ -67,7 +67,7 @@ function describe(event: AuditEvent): ReactNode {
         case 'member.removed':
             return <>removed {named(event.target_label, 'a deleted user')}</>;
         case 'member.left':
-            return <>left the organisation</>;
+            return <>left the workspace</>;
         default:
             return event.action;
     }
@@ -76,9 +76,9 @@ function describe(event: AuditEvent): ReactNode {
 export default function Audit({ events }: Props) {
     return (
         <>
-            <p className="max-w-prose text-sm text-muted-foreground">Changes in this organisation, newest first.</p>
+            <p className="max-w-prose text-sm text-muted-foreground">Changes in this workspace, newest first.</p>
             {events.length === 0 ? (
-                <EmptyState title="No audit events" description="Changes in this organisation will appear here." />
+                <EmptyState title="No audit events" description="Changes in this workspace will appear here." />
             ) : (
                 <Table>
                     <TableHeader>

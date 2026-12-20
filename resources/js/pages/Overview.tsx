@@ -26,7 +26,7 @@ function GetStarted({ setup }: { setup: SetupStep[] }) {
         <Card>
             <CardHeader>
                 <CardTitle>Get started</CardTitle>
-                <CardDescription>A few steps to set up this organisation.</CardDescription>
+                <CardDescription>A few steps to set up this workspace.</CardDescription>
             </CardHeader>
             <CardContent>
                 <ul className="grid gap-2 text-sm">

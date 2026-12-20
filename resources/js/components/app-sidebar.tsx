@@ -63,8 +63,7 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
         <SidebarMenu>
             <SidebarMenuItem>
                 <DropdownMenu>
-                    <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />}>
-                        <OrgAvatar id={current.id} size={36} />
+                    <DropdownMenuTrigger render={<SidebarMenuButton className="aria-expanded:bg-muted" />}>
                         <span className="min-w-0 flex-1 truncate font-medium">{current.name}</span>
                         <SortVerticalIcon className="ml-auto" />
                     </DropdownMenuTrigger>
@@ -82,7 +81,7 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
                                 }
                             }}
                         >
-                            <DropdownMenuLabel>Organisations</DropdownMenuLabel>
+                            <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
                             {list.map((org) => (
                                 <DropdownMenuRadioItem key={org.id} value={String(org.id)}>
                                     <OrgAvatar id={org.id} size={24} />
@@ -93,14 +92,14 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => setCreateOpen(true)}>
                             <AddIcon />
-                            Create organisation
+                            Create workspace
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>Create organisation</DialogTitle>
+                            <DialogTitle>Create workspace</DialogTitle>
                             <DialogDescription>
                                 You'll be its owner. You can invite people from Members.
                             </DialogDescription>

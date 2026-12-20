@@ -22,7 +22,7 @@ export default function Onboarding({ suggested_name, invitations }: Props) {
                 <section className="grid gap-3">
                     <div className="grid gap-1">
                         <h1 className="text-xl font-semibold">You've been invited</h1>
-                        <p className="text-sm text-muted-foreground">Join an organisation your team already uses.</p>
+                        <p className="text-sm text-muted-foreground">Join a workspace your team already uses.</p>
                     </div>
                     {invitations.map((invitation) => (
                         <Invitation key={invitation.id} invitation={invitation} />
@@ -32,17 +32,17 @@ export default function Onboarding({ suggested_name, invitations }: Props) {
             <div className="grid gap-1">
                 {!invited && <p className="text-sm text-muted-foreground">Step 1 of 3</p>}
                 <h2 className={invited ? 'text-base font-semibold' : 'text-xl font-semibold'}>
-                    {invited ? 'Or create your own organisation' : 'Create your organisation'}
+                    {invited ? 'Or create your own workspace' : 'Create your workspace'}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    Your organisation holds your API keys, balance and team. You can rename it and invite people later.
+                    Your workspace holds your API keys, balance and team. You can rename it and invite people later.
                 </p>
             </div>
             <Form action="/onboarding" method="post" className="grid gap-4">
                 {({ errors, processing }) => (
                     <>
                         <FormField
-                            label="Organisation name"
+                            label="Workspace name"
                             name="name"
                             defaultValue={suggested_name}
                             maxLength={100}
@@ -57,7 +57,7 @@ export default function Onboarding({ suggested_name, invitations }: Props) {
                             disabled={processing}
                         >
                             {processing && <Spinner data-icon="inline-start" />}
-                            {invited ? 'Create organisation' : 'Continue'}
+                            {invited ? 'Create workspace' : 'Continue'}
                         </Button>
                     </>
                 )}

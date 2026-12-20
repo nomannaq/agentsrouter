@@ -55,7 +55,7 @@ func TestSignUpCreatesAnUnverifiedUserAndSendsALink(t *testing.T) {
 	client.Get(link.RequestURI()).AssertRedirect("/overview")
 	client.Get("/overview").AssertRedirect("/onboarding").
 		AssertInertia("Onboarding").
-		AssertProp("suggested_name", "Ada's organisation")
+		AssertProp("suggested_name", "Ada's workspace")
 }
 
 func TestSignUpRefusesBadInput(t *testing.T) {

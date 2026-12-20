@@ -250,11 +250,11 @@
     block-size: 1.125rem;
 }
 
-[data-slot='sidebar-content'] [data-slot='sidebar-menu-button'] {
+:is([data-slot='sidebar-header'], [data-slot='sidebar-content']) [data-slot='sidebar-menu-button'] {
     block-size: 2.25rem;
 }
 
-:is([data-slot='sidebar-header'], [data-slot='sidebar-footer']) [data-slot='sidebar-menu-button'] {
+[data-slot='sidebar-footer'] [data-slot='sidebar-menu-button'] {
     block-size: 3.25rem;
 }
 

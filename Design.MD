@@ -17,7 +17,7 @@ The shared radius base is `0.25rem`. These pixel values assume a 16 px root font
 | Shape | Radius | Where to use it |
 | --- | --- | --- |
 | Small labels and badges | `rounded-md`, about 3 px | Status badges, small items, and compact labels |
-| Standard controls | `rounded-lg`, 4 px | Buttons, inputs, select triggers, organisation tiles, and the active sidebar indicator |
+| Standard controls | `rounded-lg`, 4 px | Buttons, inputs, select triggers, workspace tiles, and the active sidebar indicator |
 | Panel content edge | `rounded-xl`, 6 px | Inner corners of framed panels and the shared empty state |
 | Everyday frame outer edge | 9 px | The 6 px panel radius plus the 3 px frame |
 | Form frame outer edge | 12 px | The 6 px panel radius plus the 6 px frame |
@@ -28,7 +28,7 @@ Person avatars and status dots can stay circular. Keep control sizes, touch targ
 
 | Surface | Treatment |
 | --- | --- |
-| Sidebar and dashboard shell | The dashboard sits flush with the viewport. On desktop, navigation and content meet at a thin vertical divider. The sidebar stays expanded. On narrow screens the menu button next to the page title opens the sidebar. |
+| Sidebar and dashboard shell | The dashboard sits flush with the viewport. On desktop, navigation and content meet at a thin vertical divider. The sidebar stays expanded. On narrow screens the menu button in the top header opens the sidebar. |
 | Cards, tables, and auth panels | Use a 3 px tinted outer frame and a 1 px inset outline. The shared CSS targets card and table slots. The auth layout applies `.surface-frame` around the page content. |
 | Form dialogs and Members Invite | Use a 6 px tinted outer frame, a 1 px inset outline, and a dashed divider with small end notches above the actions. Keep the form compact with a clear primary action in the footer. |
 | Menus and select lists | Use the shared corners and a single token-coloured outline. |
@@ -42,13 +42,13 @@ Use the shared [role components](resources/js/components/role-label.tsx) for rol
 
 Use [StatusBadge](resources/js/components/status-badge.tsx) for lifecycle states. Use a matching tint across the fill, outline, icon, and label where colour helps identify the state. Keep inactive states muted and static badges still. The compact treatment takes inspiration from [beUI Animated Badge](https://beui.dev/components/motion/animated-badge) and [Spectrum UI Status Badge](https://ui.spectrumhq.in/docs/status-badge).
 
-Destructive actions keep neutral backgrounds and use semantic text or icons. Keep field errors and keyboard focus clearly visible. Generated organisation and person avatars retain their seed-specific colours and patterns. The surrounding controls and surfaces stay neutral.
+Destructive actions keep neutral backgrounds and use semantic text or icons. Keep field errors and keyboard focus clearly visible. Generated workspace and person avatars retain their seed-specific colours and patterns. The surrounding controls and surfaces stay neutral.
 
 ## Layout and alignment
 
 Use Tailwind's 4 px spacing scale. Use 8 px between closely related elements, 12 px for compact insets, 16 px between form rows and adjacent panels, 24 px between groups, and 32 px between major sections when space allows. Preserve the responsive page and panel gutters.
 
-- Align the page title and content to the shared dashboard gutter, 16 px by default and 20 px on wide screens. The sidebar header and footer have a 60 px minimum height and use 36 px avatars. Navigation rows are 36 px high with 15 px labels and 18 px icons. Group headings and the account email use 13 px text.
+- Align the page title and content to the shared dashboard gutter, 16 px by default and 20 px on wide screens. The sidebar header and footer have a 60 px minimum height. The account footer uses a 36 px avatar. Navigation rows are 36 px high with 15 px labels and 18 px icons. Group headings and the account email use 13 px text.
 - Use `.dashboard-toolbar` for a page description and its primary action. Keep them vertically aligned when they share a row and let them wrap on narrow screens.
 - Use the shared table slots for 12 px horizontal cell insets and a 44 px minimum body row height. Keep comparable columns aligned across related tables. The Invitations table puts the status badge beside the email and keeps dates in their own column. Let long emails and their badges wrap when needed, and keep horizontal scrolling inside the table frame.
 - Keep Billing's empty sections compact. Balance and Budgets share a row on wide screens, and History sits below at full width.
@@ -58,7 +58,7 @@ Use Tailwind's 4 px spacing scale. Use 8 px between closely related elements, 12
 - Centre the wordmark above the auth panel. On Log in and Forgot password, centre the heading and supporting links. Use 16 px between form rows and 24 px between the intro, form, and secondary action below it.
 - Keep Remember me hidden on Log in. Separate the full-width outlined Sign up button from the primary action with a dotted divider and centred “OR”.
 - On Forgot password, centre the explanatory text and leave 8 px between it and the heading. Place the centred Back to log in link below the form.
-- The organisation switcher shows the active organisation’s avatar and name on one line. The [sidebar](resources/js/components/app-sidebar.tsx) uses a bordered rectangle for the active page. It slides behind the link on route changes while keeping its shape. With reduced motion it moves immediately. The [indicator component](resources/js/components/liquid-nav.tsx) measures the active link and `design.css` draws the frame.
+- Show the active workspace’s name in the sidebar switcher and its avatar in the menu. The [sidebar](resources/js/components/app-sidebar.tsx) uses a bordered rectangle for the active page. It slides behind the link on route changes while keeping its shape. With reduced motion it moves immediately. The [indicator component](resources/js/components/liquid-nav.tsx) measures the active link and `design.css` draws the frame.
 - [Members → Invite](resources/js/pages/Members.tsx) is the reference implementation for a trigger-to-popover morph. On desktop, the shell expands from the Invite button while the email and role fields stay in place and fade in. Validation messages stay with the fields, and a successful submission closes the form. Preserve Escape dismissal and focus return. Narrow screens use the shared framed dialog and the same Inertia form. Reduced motion skips the desktop morph.
 - [API keys → Create key](resources/js/pages/Keys.tsx) uses the shared framed dialog for the name form and the one-time reveal. The reveal shows the key in a full-width, read-only monospace field and puts **Copy** in the footer. Preserve the one-time reveal and copy feedback.
 - Use Inertia’s `<Form>` with [FormField](resources/js/components/form-field.tsx) for labelled inputs and validation messages. `FieldControl` provides the same shape for select triggers and read-only values. Keep loading, errors, and success states in the context of the action.

@@ -110,7 +110,7 @@ func TestInvitingAMemberOrPendingInviteIsRejected(t *testing.T) {
 
 	as.Post("/members/invitations", url.Values{"email": {member.Email}, "role": {"member"}}).
 		AssertRedirectBackWithErrors("email").
-		AssertSee("Already a member of this organisation.")
+		AssertSee("Already a member of this workspace.")
 	as.Post("/members/invitations", url.Values{"email": {"new@example.com"}, "role": {"member"}}).
 		AssertRedirect("/members")
 	as.Post("/members/invitations", url.Values{"email": {"new@example.com"}, "role": {"admin"}}).
@@ -210,7 +210,7 @@ func TestTheLastOwnerCannotLeave(t *testing.T) {
 
 	client.ActingAs(&owner).From("/members").Delete(fmt.Sprintf("/members/%d", owner.ID)).
 		AssertRedirectBackWithErrors("role").
-		AssertSee("An organisation needs at least one owner.")
+		AssertSee("A workspace needs at least one owner.")
 	client.ActingAs(&owner).Get("/members").AssertOK().AssertProp("my_role", "owner")
 }
 
