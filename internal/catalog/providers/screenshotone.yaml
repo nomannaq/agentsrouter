@@ -1,0 +1,35 @@
+id: screenshotone
+name: ScreenshotOne
+homepage: https://screenshotone.com/
+base_url: https://api.screenshotone.com
+auth: { type: query, name: access_key }
+data_region: unknown
+# Prices use the Basic plan: $17 a month for 2,000 screenshots ($0.0085 each) (https://screenshotone.com/pricing/).
+# Cached and failed screenshots are free at ScreenshotOne; we charge every call for now.
+# The result is an image, so the guard skips it and the org's fail mode applies.
+# Left out: html and markdown inputs, pdf, html and markdown formats, response_type, IP location (Scale plan).
+tools:
+  - id: screenshot
+    name: Screenshot a page
+    description: Take a screenshot of a web page.
+    category: screenshots
+    method: GET
+    path: /take
+    timeout: 90s
+    guard: skip
+    params:
+      - { name: url, type: string, required: true, max_length: 2000, description: Page URL }
+      - { name: format, type: string, enum: [jpg, png, webp], default: jpg, description: Image format }
+      - { name: viewport_width, type: integer, min: 100, max: 3840, default: 1280, description: Viewport width in pixels }
+      - { name: viewport_height, type: integer, min: 100, max: 2160, default: 1024, description: Viewport height in pixels }
+      - { name: full_page, type: boolean, default: false, description: Capture the whole page }
+      - { name: image_quality, type: integer, min: 0, max: 100, default: 80, description: Image quality }
+      - { name: device_scale_factor, type: integer, min: 1, max: 5, default: 1, description: Device scale factor }
+    example: { url: "https://example.com" }
+    pricing:
+      source: https://screenshotone.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &screenshotone_take
+        - { name: request, amount_micro: 8500 }
+      price: *screenshotone_take

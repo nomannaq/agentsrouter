@@ -1,0 +1,99 @@
+id: anymailfinder
+name: Anymailfinder
+homepage: https://anymailfinder.com
+base_url: https://api.anymailfinder.com/v5.1
+auth: { type: header, name: Authorization }
+# The DPA names AWS (United States) and Hetzner (Germany) as hosting, so not EU-only.
+data_region: unknown
+# Prices use the cheapest plan: 26 EUR a month for 400 credits (0.065 EUR each)
+# (https://anymailfinder.com/pricing). Searches that find nothing are free at Anymailfinder; we
+# charge every call.
+tools:
+  - id: person-email
+    name: Find a person's email
+    description: Find a person's email from their name and company, or from their LinkedIn URL.
+    category: people
+    method: POST
+    path: /find-email/person
+    timeout: 60s
+    guard: scan
+    params:
+      - &amf_domain { name: domain, type: string, max_length: 255, description: Company domain }
+      - &amf_company { name: company_name, type: string, max_length: 200, description: Company name }
+      - { name: first_name, type: string, max_length: 100, description: First name }
+      - { name: last_name, type: string, max_length: 100, description: Last name }
+      - { name: full_name, type: string, max_length: 200, description: Full name }
+      - { name: linkedin_url, type: string, max_length: 500, description: LinkedIn profile URL }
+    example: { domain: "example.com", full_name: "Jane Doe" }
+    pricing:
+      source: https://anymailfinder.com/email-finder-api/docs/find-person-email
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &amf_credit
+        - { name: request, amount_micro: 65000 }
+      price: *amf_credit
+  - id: company-emails
+    name: Find a company's emails
+    description: Find up to 20 email addresses at a company.
+    category: people
+    method: POST
+    path: /find-email/company
+    timeout: 60s
+    guard: scan
+    params:
+      - *amf_domain
+      - *amf_company
+      - { name: email_type, type: string, enum: [any, generic, personal], default: any, description: Kind of addresses to return }
+    example: { domain: "example.com" }
+    pricing:
+      source: https://anymailfinder.com/email-finder-api/docs/find-company-email
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: *amf_credit
+      price: *amf_credit
+  - id: decision-maker
+    name: Find a decision maker's email
+    description: Find the email of a company's decision maker in a given function, such as the CEO or head of sales.
+    category: people
+    method: POST
+    path: /find-email/decision-maker
+    timeout: 60s
+    guard: scan
+    params:
+      - name: decision_maker_category
+        type: array
+        min_items: 1
+        max_items: 10
+        items: { type: string, enum: [ceo, engineering, finance, hr, it, logistics, marketing, operations, buyer, sales] }
+        required: true
+        description: Functions to look for, in order of preference
+      - *amf_domain
+      - *amf_company
+    example: { decision_maker_category: [ceo], domain: "example.com" }
+    pricing:
+      source: https://anymailfinder.com/email-finder-api/docs/find-decision-maker-email
+      verified_at: 2026-12-20
+      currency: EUR
+      # 2 credits.
+      cost: &amf_double
+        - { name: request, amount_micro: 130000 }
+      price: *amf_double
+  - id: verify-email
+    name: Verify an email
+    description: Check whether an email address is valid, risky or invalid.
+    category: email-verification
+    method: POST
+    path: /verify-email
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: email, type: string, required: true, max_length: 320, description: Email address to check }
+    example: { email: "jane.doe@example.com" }
+    pricing:
+      source: https://anymailfinder.com/email-finder-api/docs/verify-email
+      verified_at: 2026-12-20
+      currency: EUR
+      # 0.2 credit, charged whatever the result.
+      cost: &amf_verify
+        - { name: request, amount_micro: 13000 }
+      price: *amf_verify

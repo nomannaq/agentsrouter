@@ -1,0 +1,71 @@
+id: trestle
+name: Trestle
+homepage: https://trestleiq.com/
+base_url: https://api.trestleiq.com
+auth: { type: header, name: x-api-key }
+data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://trestleiq.com/zapier-partner/
+  reviewed_at: 2026-12-20
+# Pay-as-you-go: Phone Validation $0.015, Real Contact $0.03, Reverse Phone $0.07 per query
+# (https://trestleiq.com/pricing/). Left out: add_ons (each adds $0.005 or more; outbound_intelligence is
+# Enterprise only), dial_from_numbers, and the dotted hint and address fields (phone.country_hint,
+# address.city and so on) until we confirm parameter names with dots pass through unchanged.
+tools:
+  - id: phone-validation
+    name: Validate a phone number
+    description: Check whether a phone number is valid and active, with its line type and carrier.
+    category: phone
+    method: GET
+    path: /3.0/phone_intel
+    timeout: 30s
+    guard: scan
+    params:
+      - &trestle_phone { name: phone, type: string, required: true, max_length: 30, description: Phone number (E.164 or local) }
+    example: { phone: "+12069735100" }
+    pricing:
+      source: https://trestleiq.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &trestle_validation
+        - { name: request, amount_micro: 15000 }
+      price: *trestle_validation
+  - id: real-contact
+    name: Grade a contact
+    description: Check that a name, phone and email belong together, with contact grades.
+    category: phone
+    method: GET
+    path: /2.0/real_contact
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: name, type: string, required: true, max_length: 200, description: Full name }
+      - *trestle_phone
+      - { name: email, type: string, max_length: 320, description: Email address }
+    example: { name: "Jane Doe", phone: "+12069735100" }
+    pricing:
+      source: https://trestleiq.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &trestle_contact
+        - { name: request, amount_micro: 30000 }
+      price: *trestle_contact
+  - id: reverse-phone
+    name: Reverse phone lookup
+    description: Find the owners of a phone number and their addresses.
+    category: phone
+    method: GET
+    path: /3.2/phone
+    timeout: 30s
+    guard: scan
+    params:
+      - *trestle_phone
+    example: { phone: "+12069735100" }
+    pricing:
+      source: https://trestleiq.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &trestle_reverse
+        - { name: request, amount_micro: 70000 }
+      price: *trestle_reverse

@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -34,7 +35,10 @@ func Options() laravel.Options {
 			APIPrefix: "/v1",
 			Health:    "/up",
 		},
+		// Treat the Connections key field like a password on validation and binding.
+		Errors: web.Errors{DontFlash: []string{"key"}},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Global.Replace(middleware.TrimStrings{Except: []string{"key"}})
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{

@@ -1,0 +1,125 @@
+id: kvk
+name: KVK
+homepage: https://www.kvk.nl/producten-bestellen/api/
+base_url: https://api.kvk.nl/api/v1
+auth: { type: header, name: apikey }
+data_region: unknown
+# KVK charges €6.40 monthly and €0.02 per paid query. We charge every call.
+# Zoeken and the open datasets are free. Mutatieservice is asynchronous and billed annually.
+# UBO extracts require separate access and have no verified public API unit price.
+# OpenAPI: https://developers.kvk.nl/cms/api/uploads/api_basisprofiel.yaml
+# https://developers.kvk.nl/cms/api/uploads/api_vestigingsprofiel.yaml
+# https://developers.kvk.nl/cms/api/uploads/naamgeving.yaml
+tools:
+  - id: company-lookup
+    name: Company profile
+    description: Retrieve the basic profile of a Dutch Business Register entry.
+    category: companies
+    method: GET
+    path: /basisprofielen/{kvkNummer}
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: kvkNummer, type: string, required: true, max_length: 8, description: Eight-digit KVK number }
+      - { name: geoData, type: boolean, description: Include geographic address data }
+    example: {"kvkNummer":"59581883"}
+    pricing:
+      source: https://developers.kvk.nl/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &kvk_company_lookup
+        - { name: request, amount_micro: 20000 }
+      price: *kvk_company_lookup
+  - id: company-owner
+    name: Registered owner
+    description: Retrieve registered owner details by KVK number.
+    category: companies
+    method: GET
+    path: /basisprofielen/{kvkNummer}/eigenaar
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: kvkNummer, type: string, required: true, max_length: 8, description: Eight-digit KVK number }
+      - { name: geoData, type: boolean, description: Include geographic address data }
+    example: {"kvkNummer":"59581883"}
+    pricing:
+      source: https://developers.kvk.nl/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &kvk_company_owner
+        - { name: request, amount_micro: 20000 }
+      price: *kvk_company_owner
+  - id: main-branch
+    name: Main branch
+    description: Retrieve the main establishment of a Dutch Business Register entry.
+    category: companies
+    method: GET
+    path: /basisprofielen/{kvkNummer}/hoofdvestiging
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: kvkNummer, type: string, required: true, max_length: 8, description: Eight-digit KVK number }
+      - { name: geoData, type: boolean, description: Include geographic address data }
+    example: {"kvkNummer":"59581883"}
+    pricing:
+      source: https://developers.kvk.nl/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &kvk_main_branch
+        - { name: request, amount_micro: 20000 }
+      price: *kvk_main_branch
+  - id: company-branches
+    name: Company branches
+    description: List the establishments associated with a Dutch Business Register entry.
+    category: companies
+    method: GET
+    path: /basisprofielen/{kvkNummer}/vestigingen
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: kvkNummer, type: string, required: true, max_length: 8, description: Eight-digit KVK number }
+    example: {"kvkNummer":"59581883"}
+    pricing:
+      source: https://developers.kvk.nl/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &kvk_company_branches
+        - { name: request, amount_micro: 20000 }
+      price: *kvk_company_branches
+  - id: branch-lookup
+    name: Branch profile
+    description: Retrieve establishment details including activities and registered addresses.
+    category: companies
+    method: GET
+    path: /vestigingsprofielen/{vestigingsnummer}
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: vestigingsnummer, type: string, required: true, max_length: 12, description: Twelve-digit establishment number }
+      - { name: geoData, type: boolean, description: Include geographic address data }
+    example: {"vestigingsnummer":"000015063097"}
+    pricing:
+      source: https://developers.kvk.nl/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &kvk_branch_lookup
+        - { name: request, amount_micro: 20000 }
+      price: *kvk_branch_lookup
+  - id: company-names
+    name: Registered company names
+    description: Retrieve statutory names and trade names by KVK number.
+    category: companies
+    method: GET
+    path: /naamgevingen/kvknummer/{kvkNummer}
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: kvkNummer, type: string, required: true, max_length: 8, description: Eight-digit KVK number }
+    example: {"kvkNummer":"59581883"}
+    pricing:
+      source: https://developers.kvk.nl/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &kvk_company_names
+        - { name: request, amount_micro: 20000 }
+      price: *kvk_company_names

@@ -1,0 +1,39 @@
+id: valueserp
+name: VALUE SERP
+homepage: https://trajectdata.com/pricing/value-serp-api
+base_url: https://api.valueserp.com
+auth: { type: query, name: api_key }
+data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://trajectdata.com/traject-data-terms-of-service/
+  reviewed_at: 2026-12-20
+# Pay-as-you-go "from just $2.50/1k searches" ($0.0025 each) (https://trajectdata.com/pricing/value-serp-api).
+# Left out: include_ai_overview (+1 credit), ads_optimized (+3), order_online (2), max_page (several pages
+# in one request), and search types other than web.
+tools:
+  - id: google-search
+    name: Google search
+    description: Google web results as JSON, one page per call.
+    category: search
+    method: GET
+    path: /search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: q, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: location, type: string, max_length: 200, description: Location to search from }
+      - { name: google_domain, type: string, max_length: 50, description: Google domain (default google.com) }
+      - { name: gl, type: string, max_length: 2, description: Country code (default us) }
+      - { name: hl, type: string, max_length: 10, description: Language code (default en) }
+      - { name: time_period, type: string, enum: [last_hour, last_day, last_week, last_month, last_year], description: Time filter }
+      - { name: safe, type: string, enum: [active, "off"], description: Safe search }
+      - { name: page, type: integer, min: 1, max: 3, default: 1, description: Page number }
+    example: { q: "EU AI Act" }
+    pricing:
+      source: https://trajectdata.com/pricing/value-serp-api
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &valueserp_search
+        - { name: request, amount_micro: 2500 }
+      price: *valueserp_search

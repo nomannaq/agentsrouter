@@ -68,6 +68,16 @@ function describe(event: AuditEvent): ReactNode {
             return <>removed {named(event.target_label, 'a deleted user')}</>;
         case 'member.left':
             return <>left the workspace</>;
+        case 'provider_key.created':
+            return <>connected {named(event.target_label, 'an unknown provider')}</>;
+        case 'provider_key.replaced':
+            return <>replaced the {named(event.target_label, 'provider')} key</>;
+        case 'provider_key.disabled':
+            return <>disabled the {named(event.target_label, 'provider')} connection</>;
+        case 'provider_key.enabled':
+            return <>enabled the {named(event.target_label, 'provider')} connection</>;
+        case 'provider_key.deleted':
+            return <>deleted the {named(event.target_label, 'provider')} connection</>;
         default:
             return event.action;
     }

@@ -1,0 +1,35 @@
+id: perplexity
+name: Perplexity
+homepage: https://www.perplexity.ai
+base_url: https://api.perplexity.ai
+auth: { type: bearer }
+data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://www.perplexity.ai/en-GB/hub/legal/perplexity-api-terms-of-service
+  reviewed_at: 2026-12-20
+tools:
+  - id: search
+    name: Web search
+    description: Search the web with Perplexity and return ranked results with snippets.
+    category: search
+    method: POST
+    path: /search
+    timeout: 30s
+    guard: scan
+    # Flat price per request; max_results does not change it. search_domain_filter is an array and
+    # is left out. The people search type is priced separately and is left out.
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: search_type, type: string, enum: [web, fast], default: web, description: Search mode }
+      - { name: max_results, type: integer, min: 1, max: 20, default: 10, description: Maximum results }
+      - { name: country, type: string, max_length: 2, description: Two-letter country code }
+    example: { query: "latest EU AI Act guidance", max_results: 5 }
+    pricing:
+      source: https://docs.perplexity.ai/getting-started/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &perplexity_search
+        - { name: request, amount_micro: 5000, when: { param: search_type, in: [web] } }
+        - { name: fast, amount_micro: 1000, when: { param: search_type, in: [fast] } }
+      price: *perplexity_search

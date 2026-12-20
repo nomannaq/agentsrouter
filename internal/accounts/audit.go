@@ -13,17 +13,22 @@ import (
 type AuditAction string
 
 const (
-	AuditOrgCreated         AuditAction = "org.created"
-	AuditOrgRenamed         AuditAction = "org.renamed"
-	AuditKeyCreated         AuditAction = "key.created"
-	AuditKeyRevoked         AuditAction = "key.revoked"
-	AuditInvitationSent     AuditAction = "invitation.sent"
-	AuditInvitationRevoked  AuditAction = "invitation.revoked"
-	AuditInvitationAccepted AuditAction = "invitation.accepted"
-	AuditInvitationDeclined AuditAction = "invitation.declined"
-	AuditMemberRoleChanged  AuditAction = "member.role_changed"
-	AuditMemberRemoved      AuditAction = "member.removed"
-	AuditMemberLeft         AuditAction = "member.left"
+	AuditOrgCreated          AuditAction = "org.created"
+	AuditOrgRenamed          AuditAction = "org.renamed"
+	AuditKeyCreated          AuditAction = "key.created"
+	AuditKeyRevoked          AuditAction = "key.revoked"
+	AuditInvitationSent      AuditAction = "invitation.sent"
+	AuditInvitationRevoked   AuditAction = "invitation.revoked"
+	AuditInvitationAccepted  AuditAction = "invitation.accepted"
+	AuditInvitationDeclined  AuditAction = "invitation.declined"
+	AuditMemberRoleChanged   AuditAction = "member.role_changed"
+	AuditMemberRemoved       AuditAction = "member.removed"
+	AuditMemberLeft          AuditAction = "member.left"
+	AuditProviderKeyCreated  AuditAction = "provider_key.created"
+	AuditProviderKeyReplaced AuditAction = "provider_key.replaced"
+	AuditProviderKeyDisabled AuditAction = "provider_key.disabled"
+	AuditProviderKeyEnabled  AuditAction = "provider_key.enabled"
+	AuditProviderKeyDeleted  AuditAction = "provider_key.deleted"
 )
 
 // ParseAuditAction checks an action read from outside the program.
@@ -51,6 +56,16 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditMemberRemoved, nil
 	case AuditMemberLeft:
 		return AuditMemberLeft, nil
+	case AuditProviderKeyCreated:
+		return AuditProviderKeyCreated, nil
+	case AuditProviderKeyReplaced:
+		return AuditProviderKeyReplaced, nil
+	case AuditProviderKeyDisabled:
+		return AuditProviderKeyDisabled, nil
+	case AuditProviderKeyEnabled:
+		return AuditProviderKeyEnabled, nil
+	case AuditProviderKeyDeleted:
+		return AuditProviderKeyDeleted, nil
 	default:
 		return "", fmt.Errorf("accounts: parse audit action: %q", s)
 	}
@@ -101,6 +116,7 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 					when 'member.role_changed' then targets.name
 					when 'member.removed' then targets.name
 					when 'member.left' then targets.name
+					else audit_events.provider_id
 				end as target_label,
 				audit_events.role,
 				audit_events.created_at
@@ -168,6 +184,15 @@ func auditEventFrom(row auditEventRow) (AuditEvent, error) {
 		Role:        role,
 		CreatedAt:   row.CreatedAt,
 	}, nil
+}
+
+// recordProviderKey inserts one audit row inside the provider key change's transaction.
+func recordProviderKey(ctx context.Context, orgID, actorID int64, action AuditAction, keyID int64, providerID string) error {
+	_, err := db.Exec(ctx, `
+		insert into audit_events (org_id, actor_user_id, action, target_id, provider_id, created_at)
+		values (?, ?, ?, ?, ?, ?)`,
+		orgID, actorID, string(action), keyID, providerID, date.Now(ctx))
+	return err
 }
 
 // record inserts one audit row. An empty role is stored as null.

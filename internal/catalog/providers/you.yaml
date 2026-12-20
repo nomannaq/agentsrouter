@@ -1,0 +1,31 @@
+id: you
+name: You.com
+homepage: https://you.com
+base_url: https://ydc-index.io/v1
+auth: { type: header, name: X-API-Key }
+data_region: unknown
+tools:
+  - id: search
+    name: Web search
+    description: Search the web and news with You.com.
+    category: search
+    method: POST
+    path: /search
+    timeout: 30s
+    guard: scan
+    # One billable call whatever the result count. extraction (full_page live crawling) costs extra per
+    # page and is left out. Domain filters are arrays and are left out.
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: count, type: integer, min: 1, max: 100, default: 10, description: Maximum results }
+      - { name: offset, type: integer, min: 0, max: 9, default: 0, description: Results page offset }
+      - { name: safesearch, type: string, enum: [off, moderate, strict], default: moderate, description: Safe search level }
+      - { name: freshness, type: string, enum: [day, week, month, year], description: Only results from this period }
+    example: { query: "latest EU AI Act guidance", count: 5 }
+    pricing:
+      source: https://you.com/docs/administration/billing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &you_search
+        - { name: request, amount_micro: 5000 }
+      price: *you_search

@@ -1,0 +1,63 @@
+id: parallel-eu
+name: Parallel (EU)
+homepage: https://parallel.ai
+base_url: https://eu.parallel.ai/v1
+auth: { type: header, name: x-api-key }
+# "Send requests to the EU endpoint for EU processing." Search is limited to turbo, fast and basic;
+# Extract to fast. Extract cache lookups send only the URL to infrastructure outside the EU.
+data_region: eu
+data_region_source: https://docs.parallel.ai/resources/eu-data-residency.md
+tools:
+  - id: search
+    name: Web search (EU)
+    description: Search the web for an objective, processed in the EU, and return ranked pages with excerpts.
+    category: search
+    method: POST
+    path: /search
+    timeout: 60s
+    guard: scan
+    params:
+      - &parallel_objective { name: objective, type: string, max_length: 5000, description: What you are trying to find out }
+      - name: search_queries
+        type: array
+        min_items: 1
+        max_items: 5
+        items: { type: string, max_length: 200 }
+        required: true
+        description: Short keyword queries of 3 to 6 words
+      - { name: mode, type: string, enum: [turbo, fast, basic], default: basic, description: Search mode }
+    example: { objective: "Latest guidance on the EU AI Act", search_queries: ["EU AI Act guidance"] }
+    pricing:
+      source: https://docs.parallel.ai/getting-started/pricing.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &parallel_search
+        - { name: request, amount_micro: 1000, when: { param: mode, in: [turbo, fast] } }
+        - { name: request_basic, amount_micro: 5000, when: { param: mode, in: [basic] } }
+      price: *parallel_search
+  - id: extract
+    name: Extract pages (EU)
+    description: Fetch up to 20 web pages in the EU and return the excerpts relevant to an objective.
+    category: scraping
+    method: POST
+    path: /extract
+    timeout: 2m
+    guard: scan
+    params:
+      - name: urls
+        type: array
+        min_items: 1
+        max_items: 20
+        items: { type: string, max_length: 2048 }
+        required: true
+        description: Pages to extract
+      - *parallel_objective
+    example: { urls: ["https://example.com"], objective: "Main heading of the page" }
+    pricing:
+      source: https://docs.parallel.ai/getting-started/pricing.md
+      verified_at: 2026-12-20
+      currency: USD
+      # fast mode, per URL, settled per result returned.
+      cost: &parallel_extract
+        - { name: urls, amount_micro: 1000, units: { param: urls, response: results, free: 0, per: 1 } }
+      price: *parallel_extract

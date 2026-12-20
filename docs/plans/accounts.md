@@ -10,7 +10,7 @@ Status: steps 1–5 and 7 built; step 6 deferred. Delete this file when the work
 | Roles | `owner`, `admin`, `member`, held on the membership, not the user. No billing role for now. |
 | API key format | `ar_live_` + 26 random base32 characters (`crypto/rand.Text`, 130 bits) + 7-character CRC32 checksum |
 | Key storage | HMAC-SHA256 with a server-side secret, plus a `hash_version` column. The full key is shown once. |
-| Provider keys | Encrypted with `crypt.Encrypted[string]` (app key) for now; KMS before real customers store keys |
+| Provider keys | See [byok.md](byok.md): AES-256-GCM bound to org, provider and row, with a KMS-wrapped keyring before real customers store keys. Not `crypt.Encrypted` (shares `APP_KEY`, no associated data). |
 | Tenant isolation | Two layers: every query scoped by the `org_id` from the credential, **and** Postgres row-level security |
 | Call log retention | 30 days (applies when `relay` writes calls) |
 | Data minimisation | Not decided yet |

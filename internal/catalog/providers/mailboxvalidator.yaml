@@ -1,0 +1,32 @@
+id: mailboxvalidator
+name: MailboxValidator
+homepage: https://www.mailboxvalidator.com/
+base_url: https://api.mailboxvalidator.com/v2
+auth: { type: query, name: key }
+data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://www.mailboxvalidator.com/resources/articles/automate-mailing-list-cleaning-with-mailboxvalidator-zapier/
+  reviewed_at: 2026-12-20
+# Prices use the BULK-1 pack: $19.95 for 1,000 queries ($0.02 each, rounded up), valid 30 days
+# (https://www.mailboxvalidator.com/plans). Yahoo addresses are not supported.
+tools:
+  - id: verify
+    name: Verify an email
+    description: Check whether an email address can receive mail.
+    category: email-verification
+    method: GET
+    path: /validation/single
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: email, type: string, required: true, max_length: 320, description: Email address }
+      - { name: format, type: string, enum: [json], default: json, description: Response format }
+    example: { email: "jane@example.com" }
+    pricing:
+      source: https://www.mailboxvalidator.com/plans
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &mailboxvalidator_verify
+        - { name: request, amount_micro: 19950 }
+      price: *mailboxvalidator_verify

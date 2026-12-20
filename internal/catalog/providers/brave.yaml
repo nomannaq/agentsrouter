@@ -1,0 +1,138 @@
+id: brave
+name: Brave Search
+homepage: https://brave.com/search/api/
+base_url: https://api.search.brave.com/res/v1
+auth: { type: header, name: X-Subscription-Token }
+data_region: unknown
+tools:
+  - id: web-search
+    name: Web search
+    description: Search the web with Brave's independent index.
+    category: search
+    method: GET
+    path: /web/search
+    timeout: 30s
+    guard: scan
+    params:
+      - &brave_q { name: q, type: string, required: true, max_length: 400, description: Search query }
+      - { name: count, type: integer, min: 1, max: 20, default: 20, description: Maximum results }
+      - &brave_offset { name: offset, type: integer, min: 0, max: 9, default: 0, description: Results page offset }
+      - &brave_country { name: country, type: string, max_length: 2, description: Two-letter country code }
+      - &brave_lang { name: search_lang, type: string, max_length: 7, description: Result language code }
+      - { name: safesearch, type: string, enum: [off, moderate, strict], default: moderate, description: Safe search level }
+      - &brave_freshness { name: freshness, type: string, enum: [pd, pw, pm, py], description: "Only results from the past day, week, month or year" }
+    example: { q: "latest EU AI Act guidance", count: 5 }
+    pricing:
+      source: https://api-dashboard.search.brave.com/documentation/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &brave_search
+        - { name: request, amount_micro: 5000 }
+      price: *brave_search
+  - id: news-search
+    name: News search
+    description: Search recent news articles with Brave.
+    category: search
+    method: GET
+    path: /news/search
+    timeout: 30s
+    guard: scan
+    params:
+      - *brave_q
+      - { name: count, type: integer, min: 1, max: 50, default: 20, description: Maximum results }
+      - *brave_offset
+      - *brave_country
+      - *brave_lang
+      - { name: safesearch, type: string, enum: [off, moderate, strict], default: strict, description: Safe search level }
+      - *brave_freshness
+    example: { q: "EU AI Act" }
+    pricing:
+      source: https://api-dashboard.search.brave.com/documentation/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *brave_search
+      price: *brave_search
+  - id: image-search
+    name: Image search
+    description: Search images with Brave.
+    category: search
+    method: GET
+    path: /images/search
+    timeout: 30s
+    guard: scan
+    params:
+      - *brave_q
+      - { name: count, type: integer, min: 1, max: 200, default: 50, description: Maximum results }
+      - *brave_country
+      - *brave_lang
+      - { name: safesearch, type: string, enum: [off, strict], default: strict, description: Safe search level }
+    example: { q: "Brussels Berlaymont building" }
+    pricing:
+      source: https://api-dashboard.search.brave.com/documentation/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *brave_search
+      price: *brave_search
+  - id: video-search
+    name: Video search
+    description: Search videos with Brave.
+    category: search
+    method: GET
+    path: /videos/search
+    timeout: 30s
+    guard: scan
+    params:
+      - *brave_q
+      - { name: count, type: integer, min: 1, max: 50, default: 20, description: Maximum results }
+      - *brave_offset
+      - *brave_country
+      - *brave_lang
+      - { name: safesearch, type: string, enum: [off, moderate, strict], default: moderate, description: Safe search level }
+      - *brave_freshness
+    example: { q: "EU AI Act explained" }
+    pricing:
+      source: https://api-dashboard.search.brave.com/documentation/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *brave_search
+      price: *brave_search
+  - id: suggest
+    name: Query suggestions
+    description: Suggest completions for a partial search query.
+    category: search
+    method: GET
+    path: /suggest/search
+    timeout: 10s
+    guard: scan
+    params:
+      - *brave_q
+      - { name: count, type: integer, min: 1, max: 20, default: 5, description: Maximum suggestions }
+      - *brave_country
+    example: { q: "eu ai a" }
+    pricing:
+      source: https://api-dashboard.search.brave.com/documentation/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      # Autosuggest: $5 per 10,000 requests.
+      cost: &brave_small
+        - { name: request, amount_micro: 500 }
+      price: *brave_small
+  - id: spellcheck
+    name: Spellcheck
+    description: Correct the spelling of a search query.
+    category: search
+    method: GET
+    path: /spellcheck/search
+    timeout: 10s
+    guard: scan
+    params:
+      - *brave_q
+      - *brave_country
+    example: { q: "artifical inteligence act" }
+    pricing:
+      source: https://api-dashboard.search.brave.com/documentation/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      # Spellcheck: $5 per 10,000 requests.
+      cost: *brave_small
+      price: *brave_small

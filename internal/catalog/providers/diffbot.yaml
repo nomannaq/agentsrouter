@@ -1,0 +1,33 @@
+id: diffbot
+name: Diffbot
+homepage: https://www.diffbot.com/
+base_url: https://api.diffbot.com/v3
+auth: { type: query, name: token }
+data_region: unknown
+# Prices use the Startup plan: $299 a month for 250,000 credits ($0.001196 each); Extract costs 1 credit per page,
+# 2 through a datacenter proxy (https://www.diffbot.com/pricing/).
+# Left out: proxy, proxyAuth and useProxy (proxy pages cost 2 credits), callback, Knowledge Graph (25-100 credits).
+tools:
+  - id: analyze
+    name: Extract a page
+    description: Detect a page's type and extract structured data (article, product, discussion and more).
+    category: scraping
+    method: GET
+    path: /analyze
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: url, type: string, required: true, max_length: 2000, description: Page URL }
+      - { name: mode, type: string, enum: [article, product, discussion, image, video, list, event], description: Force a page type }
+      - { name: fallback, type: string, enum: [article, product, discussion, image, video, list, event], description: Page type to use when none is detected }
+      - { name: fields, type: string, max_length: 200, description: "Extra fields: links, extlinks, meta, querystring, breadcrumb" }
+      - { name: discussion, type: boolean, default: true, description: Extract comments }
+      - { name: timeout, type: integer, min: 1000, max: 60000, default: 30000, description: Timeout in milliseconds }
+    example: { url: "https://example.com/blog/post" }
+    pricing:
+      source: https://www.diffbot.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &diffbot_extract
+        - { name: request, amount_micro: 1196 }
+      price: *diffbot_extract

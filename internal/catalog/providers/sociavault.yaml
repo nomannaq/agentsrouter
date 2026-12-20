@@ -1,0 +1,89 @@
+id: sociavault
+name: SociaVault
+homepage: https://sociavault.com/
+base_url: https://api.sociavault.com/v1/scrape
+auth: { type: header, name: X-API-Key }
+data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.sociavault.com/mcp-server
+  reviewed_at: 2026-12-20
+# Prices use the Starter Pack: $29 one-time for 6,000 credits ($0.0048333 each, rounded up to 4,834 micro-USD).
+# "Most endpoints are 1 credit per request" (https://sociavault.com/pricing); the endpoints here are 1 credit.
+# Left out: endpoints costing 20+ credits (demographics) and paginated ones not yet read.
+tools:
+  - id: tiktok-profile
+    name: TikTok profile
+    description: Public profile and stats of a TikTok account.
+    category: social
+    method: GET
+    path: /tiktok/profile
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: handle, type: string, required: true, max_length: 100, description: TikTok handle }
+    example: { handle: "stoolpresidente" }
+    pricing:
+      source: https://docs.sociavault.com/api-reference/tiktok/profile.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &sociavault_credit
+        - { name: request, amount_micro: 4834 }
+      price: *sociavault_credit
+  - id: instagram-profile
+    name: Instagram profile
+    description: Public profile of an Instagram account.
+    category: social
+    method: GET
+    path: /instagram/profile
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: handle, type: string, required: true, max_length: 100, description: Instagram handle }
+      - { name: trim, type: boolean, description: Return a trimmed response }
+    example: { handle: "nasa" }
+    pricing:
+      source: https://docs.sociavault.com/api-reference/instagram/profile.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *sociavault_credit
+      price: *sociavault_credit
+  - id: youtube-channel
+    name: YouTube channel
+    description: Details of a YouTube channel. Pass one of channelId, handle or url.
+    category: social
+    method: GET
+    path: /youtube/channel
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: channelId, type: string, max_length: 50, description: Channel ID }
+      - { name: handle, type: string, max_length: 100, description: Channel handle }
+      - { name: url, type: string, max_length: 500, description: Channel URL }
+    example: { handle: "MrBeast" }
+    pricing:
+      source: https://docs.sociavault.com/api-reference/youtube/channel.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *sociavault_credit
+      price: *sociavault_credit
+  - id: google-search
+    name: Google search
+    description: Google web results, one page per call.
+    category: search
+    method: GET
+    path: /google/search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: query, type: string, required: true, max_length: 500, description: Search query }
+      - { name: region, type: string, max_length: 2, description: Two-letter country code }
+      - { name: date_posted, type: string, enum: [last-hour, last-day, last-week, last-month, last-year], description: Time filter }
+      - { name: page, type: integer, min: 1, max: 11, default: 1, description: Page number }
+    example: { query: "EU AI Act" }
+    pricing:
+      source: https://docs.sociavault.com/api-reference/google/search.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *sociavault_credit
+      price: *sociavault_credit

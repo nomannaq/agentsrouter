@@ -1,0 +1,53 @@
+id: handelsregister
+name: handelsregister.ai
+homepage: https://handelsregister.ai/
+base_url: https://handelsregister.ai/api/v1
+auth: { type: header, name: x-api-key }
+data_region: unknown
+# German commercial register data, by Fusionbase GmbH (Munich). The privacy policy names no hosting
+# location for the API and routes all traffic through Cloudflare, so the region stays unknown.
+# Prices use the smallest paid plan, Plus: €69 a month (billed monthly) for 8,000 credits
+# (€0.008625 each, https://handelsregister.ai/). Credits per call:
+# https://handelsregister.ai/de/documentation/abrechnung.
+# Left out: fetch-organization `feature` (1 to 80 credits each, charged only when they return data),
+# `ai_search` (+20), `realtime_mode` (+10), financial_* options; search `filters` (a JSON string, some
+# groups plan-gated), `sort`, `order`; fetch-person, fetch-document, signals and monitors.
+tools:
+  - id: search-organizations
+    name: Search German companies
+    description: Find companies in the German commercial register by name, up to 30 per page.
+    category: companies
+    method: GET
+    path: /search-organizations
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: q, type: string, required: true, max_length: 500, description: Company name (at least 2 characters) }
+      - { name: skip, type: integer, min: 0, max: 9999, default: 0, description: Results to skip }
+      - { name: limit, type: integer, min: 1, max: 30, default: 10, description: Results per page }
+    example: { q: "Fusionbase" }
+    pricing:
+      source: https://handelsregister.ai/de/documentation/abrechnung
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &hr_search
+        - { name: request, amount_micro: 8625 }
+      price: *hr_search
+  - id: fetch-organization
+    name: German company profile
+    description: Register details for one German company, by name, register number (e.g. Ansbach HRB 6089) or entity ID.
+    category: companies
+    method: GET
+    path: /fetch-organization
+    timeout: 2m
+    guard: scan
+    params:
+      - { name: q, type: string, required: true, max_length: 500, description: "Company name, register court and number, or entity_id" }
+    example: { q: "Ansbach HRB 6089" }
+    pricing:
+      source: https://handelsregister.ai/de/documentation/abrechnung
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &hr_fetch
+        - { name: request, amount_micro: 43125 }
+      price: *hr_fetch

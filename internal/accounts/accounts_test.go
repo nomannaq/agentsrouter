@@ -488,10 +488,15 @@ func TestAuthenticateTouchesLastUsedAtOnceAMinute(t *testing.T) {
 }
 
 func TestNewRejectsAShortKeySecret(t *testing.T) {
-	if _, err := accounts.New(bytes.Repeat([]byte{1}, 31)); !errors.Is(err, accounts.ErrWeakKeySecret) {
+	providerKeys, err := accounts.NewKeyring(1, map[uint8][]byte{1: make([]byte, 32)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deny := func(string) bool { return false }
+	if _, err := accounts.New(bytes.Repeat([]byte{1}, 31), providerKeys, deny); !errors.Is(err, accounts.ErrWeakKeySecret) {
 		t.Fatalf("31 bytes: %v, want ErrWeakKeySecret", err)
 	}
-	if _, err := accounts.New(bytes.Repeat([]byte{1}, 32)); err != nil {
+	if _, err := accounts.New(bytes.Repeat([]byte{1}, 32), providerKeys, deny); err != nil {
 		t.Fatalf("32 bytes: %v", err)
 	}
 }

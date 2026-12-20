@@ -1,0 +1,34 @@
+id: ipregistry
+name: Ipregistry
+homepage: https://ipregistry.co/
+base_url: https://api.ipregistry.co
+auth: { type: query, name: key }
+data_region: global
+data_region_source: https://ipregistry.co/pricing
+approval:
+  byok: denied
+  byok_evidence: https://ipregistry.co/terms
+  reviewed_at: 2026-12-20
+# Smallest one-time pack: $10 for 15,000 credits ($0.000667 each, rounded up); 1 credit per single
+# lookup (https://ipregistry.co/pricing). Runs in data centers worldwide (pricing FAQ).
+# Left out: hostname (extra work, credit cost not stated) and batch lookups (n + 1 credits).
+tools:
+  - id: lookup
+    name: IP lookup
+    description: Location, connection, company and threat data for one IP address.
+    category: location
+    method: GET
+    path: /{ip}
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: ip, type: string, required: true, max_length: 45, description: IPv4 or IPv6 address }
+      - { name: fields, type: string, max_length: 500, description: "Comma-separated fields to return, e.g. location.country.code" }
+    example: { ip: "66.165.2.7" }
+    pricing:
+      source: https://ipregistry.co/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &ipregistry_lookup
+        - { name: request, amount_micro: 667 }
+      price: *ipregistry_lookup

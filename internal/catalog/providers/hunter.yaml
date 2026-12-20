@@ -1,0 +1,84 @@
+id: hunter
+name: Hunter
+homepage: https://hunter.io
+base_url: https://api.hunter.io/v2
+auth: { type: header, name: X-API-KEY }
+# DPA section 6.1: primary processing takes place in the European Union (servers in Belgium per the
+# privacy policy); US sub-processors may be engaged.
+data_region: eu
+data_region_source: https://hunter.io/data-processing-agreement
+approval:
+  byok: allowed
+  byok_evidence: https://hunter.io/terms-of-service/
+  reviewed_at: 2026-12-20
+# Prices use the Starter plan: 49 EUR a month for 2,000 credits (0.0245 EUR each)
+# (https://hunter.io/pricing). Hunter charges only for emails found; we charge every call, except
+# domain search, which is settled per email returned. Enrichment has no published credit cost and
+# Discover is free; both are left out.
+tools:
+  - id: domain-search
+    name: Domain search
+    description: List the email addresses found for a company domain, with names and positions.
+    category: people
+    method: GET
+    path: /domain-search
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: domain, type: string, max_length: 255, description: Company domain }
+      - { name: company, type: string, max_length: 200, description: Company name }
+      - { name: limit, type: integer, min: 1, max: 100, default: 10, description: Maximum emails }
+      - { name: offset, type: integer, min: 0, max: 10000, default: 0, description: Emails to skip }
+      - { name: type, type: string, enum: [personal, generic], description: Only personal or generic addresses }
+    example: { domain: "example.com", limit: 5 }
+    pricing:
+      source: https://hunter.io/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      # 1 credit per email found.
+      cost: &hunter_domain
+        - { name: emails, amount_micro: 24500, units: { param: limit, response: data.emails, free: 0, per: 1 } }
+      price: *hunter_domain
+  - id: email-finder
+    name: Email finder
+    description: Find a person's work email from their name and company domain.
+    category: people
+    method: GET
+    path: /email-finder
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: domain, type: string, max_length: 255, description: Company domain }
+      - { name: company, type: string, max_length: 200, description: Company name }
+      - { name: linkedin_handle, type: string, max_length: 200, description: LinkedIn profile handle }
+      - { name: first_name, type: string, max_length: 100, description: First name }
+      - { name: last_name, type: string, max_length: 100, description: Last name }
+      - { name: full_name, type: string, max_length: 200, description: Full name }
+      - { name: max_duration, type: integer, min: 3, max: 20, default: 10, description: Seconds to spend searching }
+    example: { domain: "example.com", first_name: "Jane", last_name: "Doe" }
+    pricing:
+      source: https://hunter.io/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &hunter_finder
+        - { name: request, amount_micro: 24500 }
+      price: *hunter_finder
+  - id: email-verifier
+    name: Email verifier
+    description: Check whether an email address is deliverable.
+    category: email-verification
+    method: GET
+    path: /email-verifier
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: email, type: string, required: true, max_length: 320, description: Email address to check }
+    example: { email: "jane.doe@example.com" }
+    pricing:
+      source: https://hunter.io/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      # 0.5 credit per verification.
+      cost: &hunter_verifier
+        - { name: request, amount_micro: 12250 }
+      price: *hunter_verifier

@@ -1,0 +1,37 @@
+id: serply
+name: Serply
+homepage: https://serply.io/
+base_url: https://api.serply.io/v1
+auth: { type: header, name: X-Api-Key }
+data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://www.serply.io/
+  reviewed_at: 2026-12-20
+# Smallest prepaid pack, Micro: $5 for 2,500 credits ($0.002 each); 1 credit per successful uncached
+# request on any endpoint (https://serply.io/pricing). Cached and failed requests are free; we charge
+# every call for now.
+# Left out: the X-Proxy-Location and X-User-Agent headers (the catalog can't send caller headers yet),
+# other endpoints.
+tools:
+  - id: google-search
+    name: Google search
+    description: Google web results as JSON, up to 10 per call.
+    category: search
+    method: GET
+    path: /search/
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: q, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: num, type: integer, min: 1, max: 10, default: 10, description: Results (at most 10) }
+      - { name: start, type: integer, min: 0, max: 500, default: 0, description: Result offset (10 for page 2) }
+      - { name: gl, type: string, max_length: 2, description: Country code }
+    example: { q: "EU AI Act" }
+    pricing:
+      source: https://serply.io/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &serply_search
+        - { name: request, amount_micro: 2000 }
+      price: *serply_search

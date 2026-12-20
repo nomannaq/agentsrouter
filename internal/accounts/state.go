@@ -55,3 +55,44 @@ func invitationFrom(to InvitationState) []string {
 
 	return from
 }
+
+// ProviderKeyState is where a stored provider key is in its lifecycle.
+// The provider_keys check allows these values.
+type ProviderKeyState string
+
+const (
+	ProviderKeyUnverified ProviderKeyState = "unverified"
+	ProviderKeyActive     ProviderKeyState = "active"
+	ProviderKeyInvalid    ProviderKeyState = "invalid"
+	ProviderKeyDisabled   ProviderKeyState = "disabled"
+)
+
+var providerKeyTransitions = map[ProviderKeyState][]ProviderKeyState{
+	ProviderKeyUnverified: {ProviderKeyActive, ProviderKeyInvalid, ProviderKeyDisabled},
+	ProviderKeyActive:     {ProviderKeyInvalid, ProviderKeyDisabled, ProviderKeyUnverified},
+	ProviderKeyInvalid:    {ProviderKeyUnverified},
+	ProviderKeyDisabled:   {ProviderKeyUnverified},
+}
+
+// ParseProviderKeyState checks a state read from outside the program.
+func ParseProviderKeyState(s string) (ProviderKeyState, error) {
+	switch state := ProviderKeyState(s); state {
+	case ProviderKeyUnverified, ProviderKeyActive, ProviderKeyInvalid, ProviderKeyDisabled:
+		return state, nil
+	default:
+		return "", fmt.Errorf("accounts: parse provider key state: %q", s)
+	}
+}
+
+// providerKeyFrom lists the states that may move to the target state.
+func providerKeyFrom(to ProviderKeyState) []string {
+	var from []string
+	for state, next := range providerKeyTransitions {
+		for _, candidate := range next {
+			if candidate == to {
+				from = append(from, string(state))
+			}
+		}
+	}
+	return from
+}

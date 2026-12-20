@@ -21,7 +21,33 @@ tools:
     pricing:
       source: https://docs.firecrawl.dev/billing
       verified_at: 2026-12-15
+      currency: USD
       # Hobby pay-as-you-go: 2 credits per started block of 10 at $5 per 1000 credits.
       cost: &firecrawl_search
         - { name: web_results, amount_micro: 10000, units: { param: limit, response: data.web, free: 0, per: 10 } }
       price: *firecrawl_search
+  - id: map
+    name: Map a website
+    description: List the URLs of a website.
+    category: scraping
+    method: POST
+    path: /map
+    timeout: 60s
+    guard: scan
+    # 1 credit per call (https://www.firecrawl.dev/pricing). Left out: location, ignoreCache and enterprise options.
+    # Scrape is left out: PDFs may be billed per page (parsers default to pdf), so its cost can't be capped yet.
+    params:
+      - { name: url, type: string, required: true, max_length: 2000, description: Website URL }
+      - { name: search, type: string, max_length: 500, description: Order links by relevance to this text }
+      - { name: sitemap, type: string, enum: [skip, include, only], default: include, description: Use of the sitemap }
+      - { name: includeSubdomains, type: boolean, default: true, description: Include subdomains }
+      - { name: ignoreQueryParameters, type: boolean, default: true, description: Drop query strings from URLs }
+      - { name: limit, type: integer, min: 1, max: 100000, default: 5000, description: Maximum links }
+    example: { url: "https://example.com" }
+    pricing:
+      source: https://www.firecrawl.dev/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &firecrawl_map
+        - { name: request, amount_micro: 5000 }
+      price: *firecrawl_map

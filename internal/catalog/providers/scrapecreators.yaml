@@ -1,0 +1,70 @@
+id: scrapecreators
+name: ScrapeCreators
+homepage: https://scrapecreators.com/
+base_url: https://api.scrapecreators.com/v1
+auth: { type: header, name: x-api-key }
+data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.scrapecreators.com/integrations/n8n/
+  reviewed_at: 2026-12-20
+# Prices use the Freelance pay-as-you-go pack: $47 for 25,000 credits ($0.00188 each). "1 credit === 1 request
+# (for most endpoints)"; the endpoints here cost 1 credit (https://scrapecreators.com/). Cache hits cost
+# ScrapeCreators 0 credits; we charge every call for now. cache_max_age is left out (it changes their cost).
+tools:
+  - id: tiktok-profile
+    name: TikTok profile
+    description: Public profile and stats of a TikTok account.
+    category: social
+    method: GET
+    path: /tiktok/profile
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: handle, type: string, max_length: 100, description: TikTok handle (handle or user_id required) }
+      - { name: user_id, type: string, max_length: 50, description: TikTok user ID }
+    example: { handle: "stoolpresidente" }
+    pricing:
+      source: https://docs.scrapecreators.com/v1/tiktok/profile
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &scrapecreators_credit
+        - { name: request, amount_micro: 1880 }
+      price: *scrapecreators_credit
+  - id: instagram-profile
+    name: Instagram profile
+    description: Public profile and recent posts of an Instagram account.
+    category: social
+    method: GET
+    path: /instagram/profile
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: handle, type: string, required: true, max_length: 100, description: Instagram handle }
+      - { name: region, type: string, max_length: 2, description: Two-letter country code for the request }
+      - { name: trim, type: boolean, description: Return a trimmed response }
+    example: { handle: "nasa" }
+    pricing:
+      source: https://docs.scrapecreators.com/v1/instagram/profile
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *scrapecreators_credit
+      price: *scrapecreators_credit
+  - id: youtube-video
+    name: YouTube video
+    description: Details and stats of a YouTube video.
+    category: social
+    method: GET
+    path: /youtube/video
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: url, type: string, required: true, max_length: 500, description: Video URL }
+      - { name: language, type: string, max_length: 2, description: Two-letter language code }
+    example: { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }
+    pricing:
+      source: https://docs.scrapecreators.com/v1/youtube/video
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *scrapecreators_credit
+      price: *scrapecreators_credit

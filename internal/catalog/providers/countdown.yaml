@@ -1,0 +1,107 @@
+id: countdown
+name: Countdown API
+homepage: https://trajectdata.com/ecommerce/countdown-api/
+base_url: https://api.countdownapi.com
+auth: { type: query, name: api_key }
+data_region: us
+data_region_source: https://trajectdata.com/privacy-policy/
+approval:
+  byok: denied
+  byok_evidence: https://trajectdata.com/traject-data-terms-of-service/
+  reviewed_at: 2026-12-20
+# Traject charges per successful eBay Product Data request. We charge every call.
+# Omit max_page because every page can be billed and skip_gtin_cache because it can add a credit.
+# Collections are async and the Account API has no published positive call price.
+# String lengths are catalog input bounds where the provider leaves them unspecified.
+# Prices use the cheapest plan, Hobbyist: $18 a month (billed annually) for 500 requests ($0.036 each).
+tools:
+  - id: product
+    name: Product details
+    description: Get an eBay product listing by identifier.
+    category: ecommerce
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [product], default: "product", description: Provider request type }
+      - { name: epid, type: string, required: true, max_length: 24, description: eBay product identifier }
+      - { name: ebay_domain, type: string, enum: [ebay.com, ebay.co.uk, ebay.de, ebay.fr, ebay.it, ebay.es, ebay.com.au, ebay.ca], default: "ebay.com", description: eBay marketplace }
+    example: { epid: "233599133856" }
+    pricing: &countdown_standard
+      source: https://trajectdata.com/ecommerce/countdown-api/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &countdown_standard_lines
+        - { name: request, amount_micro: 36000 }
+      price: *countdown_standard_lines
+  - id: search
+    name: Product search
+    description: Search eBay listings by keyword.
+    category: ecommerce
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [search], default: "search", description: Provider request type }
+      - { name: search_term, type: string, required: true, max_length: 250, description: Search keywords }
+      - { name: ebay_domain, type: string, enum: [ebay.com, ebay.co.uk, ebay.de, ebay.fr, ebay.it, ebay.es, ebay.com.au, ebay.ca], default: "ebay.com", description: eBay marketplace }
+    example: { search_term: "memory cards" }
+    pricing: *countdown_standard
+  - id: reviews
+    name: Product reviews
+    description: Get eBay product reviews by identifier.
+    category: ecommerce
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [reviews], default: "reviews", description: Provider request type }
+      - { name: epid, type: string, required: true, max_length: 24, description: eBay product identifier }
+      - { name: ebay_domain, type: string, enum: [ebay.com, ebay.co.uk, ebay.de, ebay.fr, ebay.it, ebay.es, ebay.com.au, ebay.ca], default: "ebay.com", description: eBay marketplace }
+    example: { epid: "233599133856" }
+    pricing: *countdown_standard
+  - id: autocomplete
+    name: Search suggestions
+    description: Get eBay search suggestions for a partial keyword.
+    category: ecommerce
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [autocomplete], default: "autocomplete", description: Provider request type }
+      - { name: search_term, type: string, required: true, max_length: 250, description: Search keywords }
+      - { name: ebay_domain, type: string, enum: [ebay.com, ebay.co.uk, ebay.de, ebay.fr, ebay.it, ebay.es, ebay.com.au, ebay.ca], default: "ebay.com", description: eBay marketplace }
+    example: { search_term: "memory" }
+    pricing: *countdown_standard
+  - id: seller-profile
+    name: Seller profile
+    description: Get an eBay seller profile by username.
+    category: ecommerce
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [seller_profile], default: "seller_profile", description: Provider request type }
+      - { name: seller_name, type: string, required: true, max_length: 80, description: eBay seller username }
+      - { name: ebay_domain, type: string, enum: [ebay.com, ebay.co.uk, ebay.de, ebay.fr, ebay.it, ebay.es, ebay.com.au, ebay.ca], default: "ebay.com", description: eBay marketplace }
+    example: { seller_name: "ebay" }
+    pricing: *countdown_standard
+  - id: seller-feedback
+    name: Seller feedback
+    description: Get eBay feedback for a seller by username.
+    category: ecommerce
+    method: GET
+    path: /request
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: type, type: string, enum: [seller_feedback], default: "seller_feedback", description: Provider request type }
+      - { name: seller_name, type: string, required: true, max_length: 80, description: eBay seller username }
+      - { name: ebay_domain, type: string, enum: [ebay.com, ebay.co.uk, ebay.de, ebay.fr, ebay.it, ebay.es, ebay.com.au, ebay.ca], default: "ebay.com", description: eBay marketplace }
+    example: { seller_name: "ebay" }
+    pricing: *countdown_standard

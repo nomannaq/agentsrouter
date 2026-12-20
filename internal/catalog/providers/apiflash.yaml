@@ -1,0 +1,38 @@
+id: apiflash
+name: ApiFlash
+homepage: https://apiflash.com/
+base_url: https://api.apiflash.com/v1
+auth: { type: query, name: access_key }
+data_region: unknown
+# Prices use the Lite plan: $7 a month for 1,000 screenshots ($0.007 each) (https://apiflash.com/pricing).
+# The result is an image, so the guard skips it and the org's fail mode applies.
+# Left out: response_type json (returns extracted HTML and text), ttl, fresh.
+tools:
+  - id: screenshot
+    name: Screenshot a page
+    description: Take a screenshot of a web page.
+    category: screenshots
+    method: GET
+    path: /urltoimage
+    timeout: 60s
+    guard: skip
+    params:
+      - { name: url, type: string, required: true, max_length: 2000, description: Page URL }
+      - { name: format, type: string, enum: [jpeg, png, webp], default: jpeg, description: Image format }
+      - { name: width, type: integer, min: 1, max: 16350, default: 1920, description: Viewport width in pixels }
+      - { name: height, type: integer, min: 1, max: 16350, default: 1080, description: Viewport height in pixels }
+      - { name: full_page, type: boolean, default: false, description: Capture the whole page }
+      - { name: quality, type: integer, min: 0, max: 100, default: 90, description: Image quality (jpeg and webp) }
+      - { name: delay, type: integer, min: 0, max: 10, default: 0, description: Seconds to wait before capture }
+      - { name: wait_until, type: string, enum: [dom_loaded, page_loaded, network_idle], default: network_idle, description: When to capture }
+      - { name: no_cookie_banners, type: boolean, default: false, description: Hide cookie banners }
+      - { name: no_ads, type: boolean, default: false, description: Block ads }
+      - { name: scale_factor, type: integer, min: 1, max: 2, default: 1, description: Scale factor }
+    example: { url: "https://example.com" }
+    pricing:
+      source: https://apiflash.com/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &apiflash_take
+        - { name: request, amount_micro: 7000 }
+      price: *apiflash_take

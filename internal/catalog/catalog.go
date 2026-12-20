@@ -3,8 +3,16 @@ package catalog
 
 import "time"
 
-// Micro is an amount in millionths of a US dollar (1 USD = 1_000_000 micro-USD).
+// Micro is an amount in millionths of a currency unit (1 USD = 1_000_000 micro-USD).
+// Pricing.Currency says which currency a price line is in.
 type Micro int64
+
+type Currency string
+
+const (
+	CurrencyUSD Currency = "USD"
+	CurrencyEUR Currency = "EUR"
+)
 
 type AuthType string
 
@@ -23,14 +31,69 @@ const (
 	RegionUnknown Region = "unknown"
 )
 
+type BYOK string
+
+const (
+	BYOKUnknown BYOK = "unknown"
+	BYOKDenied  BYOK = "denied"
+	BYOKAllowed BYOK = "allowed"
+)
+
+type Resale string
+
+const (
+	ResaleNone      Resale = "none"
+	ResaleTerms     Resale = "terms"
+	ResaleAgreement Resale = "agreement"
+)
+
+// Category is what a tool does, from a fixed list a customer can browse by.
+// A provider's categories are the set of its tools' categories.
 type Category string
 
 const (
-	CategorySearch     Category = "search"
-	CategoryScraping   Category = "scraping"
-	CategoryEnrichment Category = "enrichment"
-	CategoryData       Category = "data"
+	CategorySearch            Category = "search"             // search the web or answer from web results
+	CategoryScraping          Category = "scraping"           // fetch, render or extract a given URL or site
+	CategoryScreenshots       Category = "screenshots"        // render a page to an image or PDF
+	CategoryPeople            Category = "people"             // find or enrich people and their contact details
+	CategoryEmailVerification Category = "email-verification" // check whether an email address is deliverable
+	CategoryPhone             Category = "phone"              // look up, validate or message phone numbers
+	CategoryCompanies         Category = "companies"          // company profiles, registries, tech stacks, job listings
+	CategoryEcommerce         Category = "ecommerce"          // product, price and marketplace data
+	CategorySocial            Category = "social"             // posts, profiles and metrics from social platforms
+	CategoryFinance           Category = "finance"            // stock, crypto and financial market data
+	CategoryLocation          Category = "location"           // places, local businesses, maps, IP lookup, weather
 )
+
+// Label is the category's name as customers see it. Unknown values have none.
+func (c Category) Label() string {
+	switch c {
+	case CategorySearch:
+		return "Web search"
+	case CategoryScraping:
+		return "Scraping & crawling"
+	case CategoryScreenshots:
+		return "Screenshots"
+	case CategoryPeople:
+		return "People & contacts"
+	case CategoryEmailVerification:
+		return "Email verification"
+	case CategoryPhone:
+		return "Phone & messaging"
+	case CategoryCompanies:
+		return "Companies & jobs"
+	case CategoryEcommerce:
+		return "E-commerce"
+	case CategorySocial:
+		return "Social media"
+	case CategoryFinance:
+		return "Finance & markets"
+	case CategoryLocation:
+		return "Places, maps & IP"
+	default:
+		return ""
+	}
+}
 
 type Method string
 
@@ -52,17 +115,52 @@ const (
 	ParamString  ParamType = "string"
 	ParamInteger ParamType = "integer"
 	ParamBoolean ParamType = "boolean"
+	ParamArray   ParamType = "array"
+	ParamObject  ParamType = "object"
 )
 
 type Provider struct {
 	ID               string
 	Name             string
 	Homepage         string
-	BaseURL          string `yaml:"base_url"`
-	Auth             Auth   `json:"-"`
-	DataRegion       Region `yaml:"data_region"`
-	DataRegionSource string `yaml:"data_region_source"`
+	BaseURL          string   `yaml:"base_url"`
+	Auth             Auth     `json:"-"`
+	DataRegion       Region   `yaml:"data_region"`
+	DataRegionSource string   `yaml:"data_region_source"`
+	Approval         Approval `json:"-"`
 	Tools            []Tool
+}
+
+type Approval struct {
+	BYOK           BYOK   `yaml:"byok" json:"-"`
+	BYOKEvidence   string `yaml:"byok_evidence" json:"-"`
+	Resale         Resale `yaml:"resale" json:"-"`
+	ResaleEvidence string `yaml:"resale_evidence" json:"-"`
+	ReviewedAt     string `yaml:"reviewed_at" json:"-"`
+}
+
+// OwnKeyAllowed reports whether we may serve this provider with a customer's own key.
+func (p Provider) OwnKeyAllowed() bool {
+	switch p.Approval.BYOK {
+	case BYOKAllowed:
+		return true
+	case BYOKUnknown, BYOKDenied:
+		return false
+	default:
+		return false
+	}
+}
+
+// OurKeyAllowed reports whether we may serve this provider on our key.
+func (p Provider) OurKeyAllowed() bool {
+	switch p.Approval.Resale {
+	case ResaleTerms, ResaleAgreement:
+		return true
+	case ResaleNone:
+		return false
+	default:
+		return false
+	}
 }
 
 type Auth struct {
@@ -95,11 +193,18 @@ type Param struct {
 	Max         *int64
 	MaxLength   *int `yaml:"max_length"`
 	Default     any
+	// Items describes each element of an array; MinItems and MaxItems bound its length.
+	Items    *Param
+	MinItems *int `yaml:"min_items"`
+	MaxItems *int `yaml:"max_items"`
+	// Properties are the only keys an object may hold.
+	Properties []Param
 }
 
 type Pricing struct {
 	Source     string
-	VerifiedAt string      `yaml:"verified_at"`
+	VerifiedAt string `yaml:"verified_at"`
+	Currency   Currency
 	Cost       []PriceLine `json:"-"`
 	Price      []PriceLine
 }

@@ -1,11 +1,13 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
 	"testing"
 
 	"app/database/factories"
 	"app/internal/accounts"
+	"app/services"
 	"app/tests"
 )
 
@@ -29,4 +31,21 @@ func TestAnOwnerSeesAnEventAfterCreatingAKey(t *testing.T) {
 		AssertProp("events.0.actor_name", owner.Name).
 		AssertProp("events.0.target_label", "deploy").
 		AssertProp("events.1.action", "org.created")
+}
+
+func TestAuditShowsProviderNameAfterDeletingConnection(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
+	svc := services.From(client.Context()).Accounts
+	id, err := svc.PutProviderKey(client.Context(), orgID, actor, "exa", []byte(connectionFixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client = client.ActingAs(&owner).WithoutRedirects()
+	client.Delete(fmt.Sprintf("/connections/%d", id)).AssertRedirectToRoute("connections")
+	client.Get("/audit").AssertOK().AssertInertia("Audit").
+		AssertProp("events.0.action", "provider_key.deleted").
+		AssertProp("events.0.target_label", "Exa")
 }

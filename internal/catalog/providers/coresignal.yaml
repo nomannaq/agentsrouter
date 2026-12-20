@@ -1,0 +1,71 @@
+id: coresignal
+name: Coresignal
+homepage: https://coresignal.com
+base_url: https://api.coresignal.com/cdapi/v2
+auth: { type: header, name: apikey }
+data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.coresignal.com/self-service/account-management/authentication-and-api-keys
+  reviewed_at: 2026-12-20
+# Prices use the Mini plan: $49 a month for 2,500 credits ($0.0196 each)
+# (https://coresignal.com/pricing/). Search endpoints have no published credit cost and are left out.
+# Bundle and field selection are left out; calls return the full record.
+# Jobs search requires Elasticsearch DSL (search is free and preview costs 20 credits).
+# Bulk job collect uses an async export.
+tools:
+  - id: company
+    name: Company record
+    description: Collect a full multi-source company record by Coresignal ID or profile shorthand name.
+    category: companies
+    method: GET
+    path: /company_multi_source/collect/{company_id}
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: company_id, type: string, required: true, max_length: 200, description: Company ID or profile shorthand name }
+    example: { company_id: "google" }
+    pricing:
+      source: https://coresignal.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      # 20 credits per full record.
+      cost: &coresignal_record
+        - { name: request, amount_micro: 392000 }
+      price: *coresignal_record
+  - id: employee
+    name: Employee record
+    description: Collect a full multi-source employee record by Coresignal ID or profile shorthand name.
+    category: people
+    method: GET
+    path: /employee_multi_source/collect/{employee_id}
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: employee_id, type: string, required: true, max_length: 200, description: Employee ID or profile shorthand name }
+    example: { employee_id: "janedoe" }
+    pricing:
+      source: https://coresignal.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *coresignal_record
+      price: *coresignal_record
+  - id: job
+    name: Job posting record
+    description: Collect a full multi-source job posting by Coresignal job ID.
+    category: companies
+    method: GET
+    path: /job_multi_source/collect/{job_id}
+    timeout: 60s
+    guard: scan
+    # One credit per successful collect. We charge every call. Field selection is omitted.
+    params:
+      - { name: job_id, type: string, required: true, max_length: 32, description: Coresignal job ID }
+    example: {"job_id":"1234567"}
+    pricing:
+      source: https://coresignal.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &job
+        - { name: request, amount_micro: 19600 }
+      price: *job

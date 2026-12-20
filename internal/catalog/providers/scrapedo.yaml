@@ -1,0 +1,37 @@
+id: scrapedo
+name: Scrape.do
+homepage: https://scrape.do/
+base_url: https://api.scrape.do
+auth: { type: query, name: token }
+data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://scrape.do/documentation/integrations/salesforce/
+  reviewed_at: 2026-12-20
+# Prices use the Hobby plan: $29 a month for 250,000 credits ($0.000116 each); a basic datacenter request is
+# 1 credit (https://scrape.do/pricing/, https://scrape.do/documentation/). Charged for 2xx, 400, 404 and 410.
+# Left out: super (residential proxies) and render (JS); together they cost 25 credits, and the cost of
+# each alone is on a Request Costs page not read yet.
+tools:
+  - id: scrape
+    name: Scrape a page
+    description: Fetch a web page through rotating datacenter proxies.
+    category: scraping
+    method: GET
+    path: /
+    timeout: 90s
+    guard: scan
+    params:
+      - { name: url, type: string, required: true, max_length: 2000, description: Page URL }
+      - { name: geoCode, type: string, max_length: 2, description: Country to fetch from }
+      - { name: device, type: string, enum: [desktop, mobile, tablet], default: desktop, description: Device }
+      - { name: output, type: string, enum: [raw, markdown], default: raw, description: Output format }
+      - { name: timeout, type: integer, min: 5000, max: 60000, default: 60000, description: Timeout in milliseconds }
+    example: { url: "https://example.com", output: "markdown" }
+    pricing:
+      source: https://scrape.do/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &scrapedo_scrape
+        - { name: request, amount_micro: 116 }
+      price: *scrapedo_scrape

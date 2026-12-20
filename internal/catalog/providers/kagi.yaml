@@ -1,0 +1,31 @@
+id: kagi
+name: Kagi
+homepage: https://kagi.com/
+base_url: https://kagi.com/api/v1
+auth: { type: bearer }
+data_region: unknown
+# Search: $12 per 1,000 requests ($0.012 each) (https://kagi.com/api/pricing). limit only caps the result count.
+# Left out: filters (object not read in detail), timeout (decimal), lens_id, and Extract ($4 per 1,000 pages).
+tools:
+  - id: search
+    name: Web search
+    description: Search the web, images, videos, news or podcasts with Kagi.
+    category: search
+    method: POST
+    path: /search
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: workflow, type: string, enum: [search, images, videos, news, podcasts], default: search, description: What to search }
+      - { name: limit, type: integer, min: 1, max: 1024, description: Maximum results }
+      - { name: page, type: integer, min: 1, max: 10, default: 1, description: Page number }
+      - { name: format, type: string, enum: [json, markdown], default: json, description: Response format }
+    example: { query: "EU AI Act" }
+    pricing:
+      source: https://kagi.com/api/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &kagi_search
+        - { name: request, amount_micro: 12000 }
+      price: *kagi_search

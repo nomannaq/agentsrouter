@@ -1,0 +1,158 @@
+id: serpapi
+name: SerpApi
+homepage: https://serpapi.com
+base_url: https://serpapi.com
+auth: { type: query, name: api_key }
+data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://serpapi.com/integrations/n8n
+  reviewed_at: 2026-12-20
+tools:
+  - id: google-search
+    name: Google search
+    description: Search Google and return structured results, including organic and local results.
+    category: search
+    method: GET
+    path: /search
+    timeout: 60s
+    guard: scan
+    # One search per call whatever the result count: "responses with 100 results or empty result sets will
+    # both count as 1 search" (https://serpapi.com/pricing). Cached and failed searches are free at SerpApi
+    # but are charged here at the same price. Every tool leaves out async (submit, then poll), no_cache,
+    # zero_trace, output and json_restrictor.
+    params:
+      - { name: engine, type: string, enum: [google], default: google, description: Search engine }
+      - { name: q, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: start, type: integer, min: 0, max: 90, default: 0, description: Result offset }
+      - { name: hl, type: string, max_length: 5, description: Interface language code }
+      - { name: gl, type: string, max_length: 2, description: Two-letter country code }
+      - { name: location, type: string, max_length: 200, description: Location to search from }
+    example: { q: "latest EU AI Act guidance" }
+    pricing:
+      source: https://serpapi.com/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      # Starter plan: $25 a month for 1,000 searches.
+      cost: &serpapi_search
+        - { name: request, amount_micro: 25000 }
+      price: *serpapi_search
+  - id: google-news
+    name: Google News
+    description: Google News articles for a query.
+    category: search
+    method: GET
+    path: /search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: engine, type: string, enum: [google_news], default: google_news, description: Search engine }
+      - { name: q, type: string, max_length: 2000, description: Search query }
+      - { name: gl, type: string, max_length: 2, description: Two-letter country code }
+      - { name: hl, type: string, max_length: 5, description: Interface language code }
+      - { name: topic_token, type: string, max_length: 500, description: Topic token }
+      - { name: publication_token, type: string, max_length: 500, description: Publication token }
+      - { name: story_token, type: string, max_length: 500, description: Full coverage story token }
+      - { name: so, type: string, enum: ["0", "1"], description: "Sort: 0 relevance, 1 date" }
+    example: { q: "EU AI Act" }
+    pricing:
+      source: https://serpapi.com/google-news-api
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *serpapi_search
+      price: *serpapi_search
+  - id: google-maps
+    name: Google Maps
+    description: Places from Google Maps for a query, or one place's details.
+    category: location
+    method: GET
+    path: /search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: engine, type: string, enum: [google_maps], default: google_maps, description: Search engine }
+      - { name: type, type: string, enum: [search, place], default: search, description: Search places or get one place }
+      - { name: q, type: string, max_length: 2000, description: Search query (needed for type search) }
+      - { name: ll, type: string, max_length: 100, description: "GPS position and zoom, such as @40.7,-74.0,14z" }
+      - { name: location, type: string, max_length: 200, description: Location to search from }
+      - { name: place_id, type: string, max_length: 200, description: Place ID (for type place) }
+      - { name: data_cid, type: string, max_length: 100, description: Place CID (for type place) }
+      - { name: hl, type: string, max_length: 5, description: Interface language code }
+      - { name: gl, type: string, max_length: 2, description: Two-letter country code }
+      - { name: start, type: integer, min: 0, max: 100, description: Result offset in steps of 20 }
+    example: { q: "coffee", ll: "@52.52,13.405,14z" }
+    pricing:
+      source: https://serpapi.com/google-maps-api
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *serpapi_search
+      price: *serpapi_search
+  - id: bing-search
+    name: Bing search
+    description: Bing web results for a query.
+    category: search
+    method: GET
+    path: /search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: engine, type: string, enum: [bing], default: bing, description: Search engine }
+      - { name: q, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: location, type: string, max_length: 200, description: Location to search from }
+      - { name: mkt, type: string, max_length: 10, description: Market such as en-GB }
+      - { name: cc, type: string, max_length: 2, description: Two-letter country code }
+      - { name: first, type: integer, min: 1, max: 1000, default: 1, description: Result offset }
+      - { name: safeSearch, type: string, enum: ["Off", Moderate, Strict], description: Safe search }
+      - { name: device, type: string, enum: [desktop, tablet, mobile], default: desktop, description: Device }
+    example: { q: "EU AI Act" }
+    pricing:
+      source: https://serpapi.com/bing-search-api
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *serpapi_search
+      price: *serpapi_search
+  - id: google-scholar
+    name: Google Scholar
+    description: Scholarly articles from Google Scholar.
+    category: search
+    method: GET
+    path: /search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: engine, type: string, enum: [google_scholar], default: google_scholar, description: Search engine }
+      - { name: q, type: string, max_length: 2000, description: Search query (optional with cites) }
+      - { name: cites, type: string, max_length: 100, description: Find articles citing this article ID }
+      - { name: as_ylo, type: integer, min: 1000, max: 3000, description: Published from this year }
+      - { name: as_yhi, type: integer, min: 1000, max: 3000, description: Published until this year }
+      - { name: hl, type: string, max_length: 5, description: Interface language code }
+      - { name: start, type: integer, min: 0, max: 1000, default: 0, description: Result offset in steps of 10 }
+      - { name: num, type: integer, min: 1, max: 20, default: 10, description: Results per page }
+    example: { q: "prompt injection" }
+    pricing:
+      source: https://serpapi.com/google-scholar-api
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *serpapi_search
+      price: *serpapi_search
+  - id: youtube-search
+    name: YouTube search
+    description: YouTube videos, channels and shorts for a query.
+    category: search
+    method: GET
+    path: /search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: engine, type: string, enum: [youtube], default: youtube, description: Search engine }
+      - { name: search_query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: gl, type: string, max_length: 2, description: Two-letter country code }
+      - { name: hl, type: string, max_length: 5, description: Interface language code }
+      - { name: sp, type: string, max_length: 500, description: Filter or page token }
+    example: { search_query: "EU AI Act explained" }
+    pricing:
+      source: https://serpapi.com/youtube-search-api
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *serpapi_search
+      price: *serpapi_search

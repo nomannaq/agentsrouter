@@ -1,0 +1,220 @@
+id: societeinfo
+name: Societeinfo
+homepage: https://societeinfo.com
+base_url: https://societeinfo.com/app/rest/api
+auth: { type: header, name: X-API-KEY }
+data_region: unknown
+# On-demand credits cost "de 0,25 à 0,05€" by volume (https://societeinfo.com/tarifs); we use the
+# entry rate, €0.25 per credit. 1 credit per success; contact routes 1 credit per contact.
+# Societeinfo charges on success. We charge every call, counting returned contacts
+# for per-contact routes. Free autocomplete, anonymous previews and credit balance
+# are excluded. The company matching contacts route lacks a documented response cap.
+# Surveillance and Siren Store lack public per-call prices.
+# The privacy policy confirms EU storage and allows some non-EU processing:
+# https://societeinfo.com/privacy
+tools:
+  - id: company-lookup
+    name: Company lookup
+    description: Retrieve legal and business information for a French company or establishment.
+    category: companies
+    method: GET
+    path: /v2/company.json/{registration_number}
+    timeout: 20s
+    guard: scan
+    # Optional Google Business and contact count enrichments are excluded.
+    params:
+      - { name: registration_number, type: string, required: true, max_length: 14, description: SIREN or SIRET number }
+      - { name: withEstablishments, type: boolean, description: Include establishments }
+      - { name: withKeywords, type: boolean, description: Include company keywords }
+    example: {"registration_number":"342376332"}
+    pricing:
+      source: https://societeinfo.com/tarifs
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &societeinfo_company_lookup
+        - { name: request, amount_micro: 250000 }
+      price: *societeinfo_company_lookup
+  - id: company-enrich
+    name: Company enrichment
+    description: Match a French company using its name and optional address or domain.
+    category: companies
+    method: GET
+    path: /v2/company.json
+    timeout: 20s
+    guard: scan
+    # The decimal min_match_score and alternative person-based match keys are excluded.
+    params:
+      - { name: name, type: string, required: true, max_length: 250, description: Company name }
+      - { name: postal_code, type: string, max_length: 5, description: French postal code }
+      - { name: city, type: string, max_length: 150, description: City }
+      - { name: domain_name, type: string, max_length: 253, description: Company domain }
+    example: {"name":"Smart Data","postal_code":"92200"}
+    pricing:
+      source: https://societeinfo.com/tarifs
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &societeinfo_company_enrich
+        - { name: request, amount_micro: 250000 }
+      price: *societeinfo_company_enrich
+  - id: search
+    name: Company search
+    description: Search company summaries by keyword or registered name.
+    category: companies
+    method: GET
+    path: /v2/companies.json
+    timeout: 20s
+    guard: scan
+    # Other filters and free autocomplete mode are excluded.
+    params:
+      - { name: query, type: string, required: true, max_length: 250, description: Company search keywords }
+      - { name: searchMode, type: string, enum: [keyword, legalname, name], default: keyword, description: Search mode }
+      - { name: limit, type: integer, min: 1, max: 25, default: 10, description: Maximum companies }
+      - { name: where, type: string, max_length: 150, description: City or postal code }
+    example: {"query":"software","limit":5}
+    pricing:
+      source: https://societeinfo.com/tarifs
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &societeinfo_search
+        - { name: request, amount_micro: 250000 }
+      price: *societeinfo_search
+  - id: search-by-officer
+    name: Companies by officer
+    description: Search for French companies associated with a named legal officer.
+    category: companies
+    method: GET
+    path: /v2/companies.json
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: contact_first_name, type: string, required: true, max_length: 150, description: Officer first name }
+      - { name: contact_last_name, type: string, required: true, max_length: 150, description: Officer last name }
+      - { name: contact_birth_date, type: string, max_length: 8, description: Birth date in YYYYMMDD format }
+      - { name: limit, type: integer, min: 1, max: 25, default: 10, description: Maximum companies }
+    example: {"contact_first_name":"Camille","contact_last_name":"Martin"}
+    pricing:
+      source: https://societeinfo.com/tarifs
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &societeinfo_search_by_officer
+        - { name: request, amount_micro: 250000 }
+      price: *societeinfo_search_by_officer
+  - id: search-by-contact-role
+    name: Companies by contact role
+    description: Find French companies with contacts matching a role query.
+    category: companies
+    method: GET
+    path: /v2/companies.json
+    timeout: 20s
+    guard: scan
+    # Additional company and contact filters are excluded.
+    params:
+      - { name: contact_role_query, type: string, required: true, max_length: 250, description: Job role keywords }
+      - { name: limit, type: integer, min: 1, max: 25, default: 10, description: Maximum companies }
+    example: {"contact_role_query":"directeur financier"}
+    pricing:
+      source: https://societeinfo.com/tarifs
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &societeinfo_search_by_contact_role
+        - { name: request, amount_micro: 250000 }
+      price: *societeinfo_search_by_contact_role
+  - id: contact-enrich
+    name: Contact enrichment
+    description: Match a named professional to company contact information.
+    category: people
+    method: GET
+    path: /v2/contact.json
+    timeout: 20s
+    guard: scan
+    # Alternate matching identifiers and contact_score are excluded.
+    params:
+      - { name: first_name, type: string, required: true, max_length: 150, description: Contact first name }
+      - { name: last_name, type: string, required: true, max_length: 150, description: Contact last name }
+      - { name: domain_name, type: string, required: true, max_length: 253, description: Company domain }
+    example: {"first_name":"Camille","last_name":"Martin","domain_name":"example.com"}
+    pricing:
+      source: https://societeinfo.com/tarifs
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &societeinfo_contact_enrich
+        - { name: request, amount_micro: 250000 }
+      price: *societeinfo_contact_enrich
+  - id: company-contacts
+    name: Company contacts
+    description: Return a bounded list of professional contacts for a French company by SIREN.
+    category: people
+    method: GET
+    path: /v2/contacts.json/{registration_number}
+    timeout: 20s
+    guard: scan
+    # The catalog caps requests at 25. Anonymous previews and ID-list mode are excluded.
+    params:
+      - { name: registration_number, type: string, required: true, max_length: 9, description: Nine-digit SIREN number }
+      - { name: contact_max, type: integer, min: 1, max: 25, required: true, description: Maximum contacts }
+      - { name: withemail, type: boolean, description: Require email }
+      - { name: withlinkedin, type: boolean, description: Require LinkedIn }
+    example: {"registration_number":"342376332","contact_max":5}
+    pricing:
+      source: https://societeinfo.com/tarifs
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &societeinfo_company_contacts
+        - { name: result, amount_micro: 250000, units: { param: contact_max, response: contacts, free: 0, per: 1 } }
+      price: *societeinfo_company_contacts
+  - id: financial-statements
+    name: Company financial statements
+    description: Retrieve available French statutory accounts or financial indicators.
+    category: companies
+    method: GET
+    path: /v2/financial/statements.json/{registration_number}
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: registration_number, type: string, required: true, max_length: 9, description: Nine-digit SIREN number }
+      - { name: statement, type: string, enum: [ANALYTICS, BILAN, PNL], description: Statement category }
+      - { name: detailLevel, type: string, enum: [Synthetic, Full], default: Synthetic, description: Statement detail }
+    example: {"registration_number":"342376332","statement":"ANALYTICS"}
+    pricing:
+      source: https://societeinfo.com/tarifs
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &societeinfo_financial_statements
+        - { name: request, amount_micro: 250000 }
+      price: *societeinfo_financial_statements
+  - id: company-events
+    name: Company events
+    description: Retrieve reported strategic events for a French company or establishment.
+    category: companies
+    method: GET
+    path: /v2/events.json/{registration_number}
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: registration_number, type: string, required: true, max_length: 14, description: SIREN or SIRET number }
+    example: {"registration_number":"342376332"}
+    pricing:
+      source: https://societeinfo.com/tarifs
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &societeinfo_company_events
+        - { name: request, amount_micro: 250000 }
+      price: *societeinfo_company_events
+  - id: bodacc-notices
+    name: BODACC notices
+    description: Retrieve French official civil and commercial notices by SIREN.
+    category: companies
+    method: GET
+    path: /v2/bodacc.json/{registration_number}
+    timeout: 20s
+    guard: scan
+    params:
+      - { name: registration_number, type: string, required: true, max_length: 9, description: Nine-digit SIREN number }
+    example: {"registration_number":"342376332"}
+    pricing:
+      source: https://societeinfo.com/tarifs
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &societeinfo_bodacc_notices
+        - { name: request, amount_micro: 250000 }
+      price: *societeinfo_bodacc_notices

@@ -1,0 +1,71 @@
+id: hlrlookup
+name: HLR Lookups
+homepage: https://www.hlr-lookups.com
+base_url: https://www.hlr-lookups.com/api/v2
+# X-Basic carries the SHA-256 hash of "KEY:SECRET"; we store that hash as the credential.
+auth: { type: header, name: X-Basic }
+# DPA section 7.1: lookup data are "stored and processed in Finland (primary) and Germany (standby
+# disaster recovery)".
+data_region: eu
+data_region_source: https://www.hlr-lookups.com/en/data-processing-agreement
+approval:
+  byok: denied
+  byok_evidence: https://www.hlr-lookups.com/en/terms-of-service
+  reviewed_at: 2026-12-20
+# Prices are the smallest volume tier (1 to 1M lookups), the same for every destination country.
+tools:
+  - id: hlr
+    name: HLR lookup
+    description: Check whether a mobile number is live and connected, and which network serves it.
+    category: phone
+    method: POST
+    path: /hlr-lookup
+    timeout: 30s
+    guard: scan
+    # route and storage are left out; they don't change the price but have no documented values.
+    params:
+      - &hlr_msisdn { name: msisdn, type: string, required: true, max_length: 20, description: Mobile number in international format }
+    example: { msisdn: "+491788773000" }
+    pricing:
+      source: https://www.hlr-lookups.com/en/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &hlr_price
+        - { name: request, amount_micro: 10000 }
+      price: *hlr_price
+  - id: mnp
+    name: Number portability lookup
+    description: Find a mobile number's current network and whether it was ported.
+    category: phone
+    method: POST
+    path: /mnp-lookup
+    timeout: 30s
+    guard: scan
+    params:
+      - *hlr_msisdn
+    example: { msisdn: "+491788773000" }
+    pricing:
+      source: https://www.hlr-lookups.com/en/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &mnp_price
+        - { name: request, amount_micro: 5000 }
+      price: *mnp_price
+  - id: number-type
+    name: Number type lookup
+    description: Tell whether a phone number is a landline, mobile, toll-free, VoIP or other type.
+    category: phone
+    method: POST
+    path: /nt-lookup
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: number, type: string, required: true, max_length: 20, description: Phone number in international format }
+    example: { number: "+4989702626" }
+    pricing:
+      source: https://www.hlr-lookups.com/en/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &nt_price
+        - { name: request, amount_micro: 2500 }
+      price: *nt_price

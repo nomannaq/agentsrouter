@@ -1,0 +1,39 @@
+id: keenable
+name: Keenable
+homepage: https://keenable.ai/
+base_url: https://api.keenable.ai/v1
+auth: { type: header, name: X-API-Key }
+data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://docs.keenable.ai/integrations/tavus
+  reviewed_at: 2026-12-20
+# Pay-as-you-go: $4 per 1,000 requests; each search call is 1 credit ($0.004) whatever max_results or mode
+# (https://keenable.ai/pricing). Left out: fetch (per-URL billing not stated), query_time and objective.
+tools:
+  - id: search
+    name: Web search
+    description: Search the web with Keenable.
+    category: search
+    method: POST
+    path: /search
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: mode, type: string, enum: [pro, realtime], default: pro, description: Index or live search }
+      - { name: max_results, type: integer, min: 1, max: 50, default: 10, description: Maximum results }
+      - { name: site, type: string, max_length: 255, description: Only this site }
+      - { name: exclude_domains, type: array, max_items: 1000, items: { type: string, max_length: 255 }, description: Hosts to exclude }
+      - { name: published_after, type: string, max_length: 30, description: "Date, timestamp or relative such as 7d" }
+      - { name: published_before, type: string, max_length: 30, description: "Date, timestamp or relative such as 7d" }
+      - { name: snippet_max_length, type: integer, min: 180, max: 10000, description: Maximum snippet length }
+      - { name: moderation, type: string, enum: [moderate, strict], description: Content moderation }
+    example: { query: "EU AI Act" }
+    pricing:
+      source: https://keenable.ai/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &keenable_search
+        - { name: request, amount_micro: 4000 }
+      price: *keenable_search
