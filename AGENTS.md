@@ -17,10 +17,11 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** we are laying foundations, not building features yet. What exists: migrations, the health endpoint, the catalog format with its loader and price calculations, and the dashboard with sign-up, login and placeholder pages. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** we are laying foundations, not building features yet. What exists: migrations, the health endpoint, the catalog format with its loader and price calculations, and the dashboard with sign-up, login, API keys, and placeholder pages. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
+- **Workspace:** the customer-facing name for an org. Use “workspace” in product copy.
 - **Provider:** the outside company (Exa). Not "vendor".
 - **Tool:** one thing a provider offers. **Catalog:** the whole collection.
 - **Call:** one request and one answer. v1 has only calls; the dashboard lists them under Activity.
@@ -31,10 +32,11 @@ Architecture: a **modular monolith** on Laravel Go: one Go module, one program, 
 
 | Command | Does |
 |---|---|
-| `make up` / `make down` | Start / stop Postgres (dev on 5435, test on 5436) and Redis (6379, for the queue) |
-| `make migrate` | Apply the migrations (`laravel migrate`) |
-| `laravel dev` | Dashboard and API (`/v1`) on :8000, with the queue worker and Vite |
-| `make test` | `go test -race -count=1 ./...` (needs `make up`) |
+| `make up` / `make down` | Start / stop Postgres (dev on 5435, test on 5436), Redis (6379, for the queue) and Mailpit (SMTP 1025, inbox at http://localhost:8025). `make up` also creates the `app` role |
+| `make migrate` | Apply the migrations (`laravel migrate --database owner`) |
+| `make migrate:fresh` / `make migrate:status` / `make db:seed` | Drop everything, migrate and seed; list migrations; seed. Use these, not `laravel ...`: migrations need `--database owner` |
+| `make dev` | Dashboard and API (`/v1`) on :8000, with the queue worker and Vite (`laravel dev`, as `app`) |
+| `make test` | Build the frontend (feature tests render its manifest), then `go test -race -count=1 ./...` (needs `make up`) |
 | `make lint` | golangci-lint, including the boundary rules. Needs a build made with Go 1.27 or newer. |
 | `npm run check` / `npm run check:fix` | Format, lint and type-check the frontend |
 | `make check` | All of the above checks, then fail on any unstaged change. Stage your work, then run it before every commit. |
@@ -64,7 +66,7 @@ internal/
   catalog/          loads and validates catalog YAML; tool lookup, search, prices
     providers/      one YAML file per provider. Data, reviewed in PRs.
   money/            (planned) shared micro-USD type, once a second domain needs it
-  accounts/         (planned) orgs, members, roles, API keys, stored provider keys
+  accounts/         orgs, members, roles, API keys, stored provider keys
   relay/            (planned) the hot path: resolve tool → credential → inject → forward → screen → settle
   billing/          (planned) balance, ledger (reserve / settle / release), budgets, Stripe top-ups
   security/         (planned) prompt-injection screening of tool results
@@ -79,7 +81,7 @@ Add `internal/adapters/` (providers the generic relay can't handle) only when ne
 
 - If a bug could lose money, leak a key or let an attack through, it goes in `internal/`. Handlers check the person's role, call one domain method and show the result. They never query or write a domain's tables.
 - Domains that do I/O (`accounts`, `relay`, `billing`, `security`) may use Laravel Go's `db` package. `catalog`, `money` and `injectors` never import `go.laravel.com` (linted): they decide, they don't store.
-- Everything shares one database user, so Postgres no longer stops a handler from changing a balance. Only review and the rule above do.
+- The app connects as the ordinary role `app`, and migrations run as the owner through the `owner` connection, which application code never uses. Production gives `DB_OWNER_URL` only to the migrate step, and tests act as `app` with `set local role app` in `tests.New`.
 - Organisations, members and roles all belong to `accounts`, in the same database as `users`, with foreign keys.
 - Laravel pushes a job after the transaction commits, so a crash in between loses it. Never rely on a job alone for money or state: write the state in the transaction, and let a scheduled sweep find unfinished work. Make every job safe to run twice.
 - Domains never import `handlers`, `routes` or `services`. `money` imports no domain.
@@ -141,8 +143,8 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Routes in `routes/web.go` are in three groups: guests only, logged in, and the dashboard (logged in with a verified email). Every new dashboard page goes in the third.
 - Emails are lowercased with `transform:"lowercase"` on every form that takes one, because Postgres compares text exactly.
 - `share()` in `bootstrap/app.go` sends only the user's name and email to the browser. Forms that can be abused have a throttle with its own bucket.
-- Users don't belong to an organisation yet *(planned)*. No page shows customer data before they do.
-- Agents use our API keys: store a prefix and a SHA-256 hash, never the key itself.
+- Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation. After it come optional invite and API key steps; skipped steps stay on the Overview checklist, which is worked out from what exists, never from an "onboarded" flag.
+- Agents use our API keys (`ar_live_` + random + checksum): store the display prefix and an HMAC-SHA256 hash keyed with `API_KEY_SECRET`, never the key. The app refuses to start without that secret.
 - Every query for customer data is scoped by the `org_id` from the verified credential or login session, never one taken from the request.
 
 ## Money and state rules (do not break)
@@ -198,7 +200,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Database access
 
-- Use models for ordinary records (users, orgs, members, API keys, connections, settings), and the query builder for lists, filters and reports. Raw SQL is fine for a report the builder makes hard to read.
+- Laravel's own records (users) use models. A domain's tables (orgs, memberships, API keys, and the rest) have no models: the domain queries them with the query builder, or with SQL where that reads better (joins, database functions, row-level security), so no handler can reach them without the domain.
 - A state change outside money is one conditional update, `WhereIn("state", allowedFrom).Update(...)`, never load, change, save. Zero rows changed means not allowed or already done.
 - Money tables (balances, reservations, ledger entries, budgets, top-ups, payment events) have **no model structs**, so nobody can call `model.Save` on one. Only `billing` writes them, with raw SQL. Every balance, budget or state change is a guarded statement, and everything one operation changes is in one transaction.
 - Only `billing` reads them too. It may use the query builder for that, and gives pages and the API methods to call.
@@ -219,13 +221,13 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 - It is in beta and pinned in `go.mod`. Don't guess its API from PHP Laravel: use the skills in `.agents/skills/`, which find the docs for the installed version.
 - Every job and command must be listed in its package's `All`, or it never runs.
-- One handler package per resource, with standard actions (`Index`, `Show`, `Store`, `Update`, `Destroy`). Dashboard pages go in `handlers/<resource>`, JSON for programs in `handlers/api/<resource>` *(planned)*, the MCP server in `handlers/api/mcp` *(planned)*. No `v1/` folder: `/v1` comes from `APIPrefix` in `bootstrap/app.go`.
-- There is no `middleware/` folder. Check first whether Laravel already has the middleware you need. Our own goes in the handler package of its feature, such as `api.Key` in `handlers/api/key.go` and `orgs.Member` in `handlers/orgs/member.go` *(both planned)*, never in `internal/`: domains don't know about web requests. Keep it as thin as a handler: read the request, ask a domain, continue or refuse.
+- One handler package per resource, with standard actions (`Index`, `Show`, `Store`, `Update`, `Destroy`). Dashboard pages go in `handlers/<resource>`, JSON for programs in `handlers/api/<resource>`, the MCP server in `handlers/api/mcp` *(planned)*. No `v1/` folder: `/v1` comes from `APIPrefix` in `bootstrap/app.go`.
+- There is no `middleware/` folder. Check first whether Laravel already has the middleware you need. Our own goes in the handler package of its feature, such as `api.Key` in `handlers/api/key.go` and `orgs.Member` in `handlers/orgs/member.go`, never in `internal/`: domains don't know about web requests. Keep it as thin as a handler: read the request, ask a domain, continue or refuse.
 - Add middleware to a group in `routes/*.go`, or in `bootstrap/app.go` when every web or API route needs it.
 
 ## Frontend (resources/js/)
 
-- Inertia 3, React, TypeScript, Tailwind, shadcn/ui (Base UI), Lucide icons. Handlers pass props with `inertia.Render`; there is no separate API for the dashboard.
+- Inertia 3, React, TypeScript, Tailwind, shadcn/ui (Base UI), Solar icons (`@solar-icons/react/linear`; the `ui/` components keep Lucide, because the shadcn CLI cannot generate Solar). Solar's artwork is CC BY 4.0: the product must credit "Icons by 480 Design". Handlers pass props with `inertia.Render`; there is no separate API for the dashboard.
 - `app.tsx` picks the layout: none for pages in `standalone`, `auth-layout` for `pages/auth/`, the dashboard's for the rest.
 - Forms use Inertia's `<Form>` with `components/form-field.tsx`. One-time messages use `inertia.Flash(r, "status", ...)`.
 - `components/ui/` is shadcn-generated: don't hand-edit. Add one with `npx shadcn@latest add <name>`. Regenerating `sidebar` overwrites our `hooks/use-mobile.ts`; restore it.
@@ -234,6 +236,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Every empty state uses `components/empty-state.tsx` (box with a dotted border, no fill): an empty page, list or table, or a placeholder for something not built yet. Don't make another one. Don't use it for loading (`Skeleton`) or errors.
 - Money is formatted from micro-USD integers in `lib/money.ts` *(planned)*; never do arithmetic on floats.
 - Live data uses Inertia polling every few seconds. No Reverb in v1.
+- Follow [Design.MD](Design.MD) for theme tokens, corners, frames, navigation, form dialogs, and motion. Apply shared visual changes in `resources/css/design.css` through `data-slot` selectors and keep the design reference in step with the implementation.
 
 ## Adding things
 

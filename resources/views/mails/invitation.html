@@ -1,0 +1,16 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<p>{{.InviterName}} invited you to join {{.OrgName}} as {{.Role}}.</p>
+<p>Log in or create your account with <strong>{{.Email}}</strong>. The invitation only works for this address.</p>
+
+{{template "mail::button" (dict "Label" "Accept invitation" "URL" .URL)}}
+{{end}}
+
+{{define "subcopy"}}
+{{template "mail::subcopy" (render "expiry" .)}}
+{{end}}
+
+{{define "expiry"}}
+This invitation expires in 7 days. If you weren't expecting it, ignore this email.
+{{end}}

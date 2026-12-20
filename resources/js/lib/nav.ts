@@ -1,43 +1,48 @@
+import type { IconProps } from '@solar-icons/react/lib/types';
+import type { ComponentType } from 'react';
 import {
-    ActivityIcon,
-    BlocksIcon,
-    CableIcon,
-    CreditCardIcon,
-    KeyRoundIcon,
-    LayoutDashboardIcon,
-    type LucideIcon,
+    PulseIcon,
+    LayersIcon,
+    PlugIcon,
+    CardIcon,
+    KeyIcon,
+    WidgetIcon,
+    ClipboardListIcon,
     SettingsIcon,
     ShieldIcon,
-} from 'lucide-react';
+    UsersGroupRoundedIcon,
+} from '@solar-icons/react/linear';
 
 export type NavGroup = {
     label?: string;
-    items: { title: string; url: string; icon: LucideIcon }[];
+    items: { title: string; url: string; icon: ComponentType<IconProps>; roles?: string[] }[];
 };
 
 export const nav: NavGroup[] = [
     {
-        items: [{ title: 'Overview', url: '/overview', icon: LayoutDashboardIcon }],
+        items: [{ title: 'Overview', url: '/overview', icon: WidgetIcon }],
     },
     {
         label: 'Build',
         items: [
-            { title: 'Catalog', url: '/catalog', icon: BlocksIcon },
-            { title: 'Connections', url: '/connections', icon: CableIcon },
+            { title: 'Catalog', url: '/catalog', icon: LayersIcon },
+            { title: 'Connections', url: '/connections', icon: PlugIcon },
         ],
     },
     {
         label: 'Monitor',
         items: [
-            { title: 'Activity', url: '/activity', icon: ActivityIcon },
+            { title: 'Activity', url: '/activity', icon: PulseIcon },
             { title: 'Security', url: '/security', icon: ShieldIcon },
         ],
     },
     {
         label: 'Account',
         items: [
-            { title: 'API keys', url: '/keys', icon: KeyRoundIcon },
-            { title: 'Billing', url: '/billing', icon: CreditCardIcon },
+            { title: 'API keys', url: '/keys', icon: KeyIcon },
+            { title: 'Members', url: '/members', icon: UsersGroupRoundedIcon },
+            { title: 'Audit log', url: '/audit', icon: ClipboardListIcon, roles: ['owner', 'admin'] },
+            { title: 'Billing', url: '/billing', icon: CardIcon },
             { title: 'Settings', url: '/settings', icon: SettingsIcon },
         ],
     },

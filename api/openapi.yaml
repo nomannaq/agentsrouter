@@ -11,10 +11,56 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
+  /v1/key:
+    get:
+      operationId: getKey
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The key is valid.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Key" }
+        "401":
+          description: The API key is missing or invalid.
+          headers:
+            WWW-Authenticate: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: Too many failed attempts from this IP.
+          headers:
+            Retry-After: { schema: { type: integer, minimum: 1 } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
   schemas:
     Health:
       type: object
       required: [status]
       properties:
         status: { type: string, enum: [ok] }
+    Key:
+      type: object
+      required: [key_id, org_id]
+      properties:
+        key_id: { type: integer, format: int64 }
+        org_id: { type: integer, format: int64 }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [missing_api_key, invalid_api_key, rate_limited]
+            message: { type: string }

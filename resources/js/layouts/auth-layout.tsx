@@ -6,8 +6,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     const status = typeof flash.status === 'string' ? flash.status : props.status;
 
     return (
-        <main className="mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center gap-6 p-6">
-            <Link href="/" className="font-semibold">
+        <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 p-6">
+            <Link href="/" className="self-center font-semibold">
                 agentsrouter
             </Link>
             {status && (
@@ -15,7 +15,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
                     {status}
                 </p>
             )}
-            {children}
+            <div className="surface-frame bg-card p-4 sm:p-5">{children}</div>
         </main>
     );
 }

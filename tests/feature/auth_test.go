@@ -32,6 +32,14 @@ func TestSignUpCreatesAnUnverifiedUserAndSendsALink(t *testing.T) {
 		t.Fatal("want a hashed password and an unverified email")
 	}
 
+	ids, err := tests.Accounts(t).OrgIDs(client.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 0 {
+		t.Fatalf("orgs = %v, want none", ids)
+	}
+
 	// Unverified people can't reach the dashboard.
 	client.Get("/overview").AssertRedirect("/email/verify")
 
@@ -45,7 +53,9 @@ func TestSignUpCreatesAnUnverifiedUserAndSendsALink(t *testing.T) {
 	}
 	client.Get(link.RequestURI() + "x").AssertRedirect("/email/verify") // tampered
 	client.Get(link.RequestURI()).AssertRedirect("/overview")
-	client.Get("/overview").AssertOK().AssertInertia("Overview")
+	client.Get("/overview").AssertRedirect("/onboarding").
+		AssertInertia("Onboarding").
+		AssertProp("suggested_name", "Ada's workspace")
 }
 
 func TestSignUpRefusesBadInput(t *testing.T) {
@@ -66,7 +76,7 @@ func TestSignUpRefusesBadInput(t *testing.T) {
 
 func TestLoginAndLogout(t *testing.T) {
 	client := tests.New(t)
-	user := client.Create(factories.User)
+	user, _ := tests.VerifiedUser(t, client)
 
 	// Back to the page they wanted, after logging in.
 	client.Get("/keys").AssertRedirect("/login")
@@ -96,7 +106,7 @@ func TestLoginIsThrottled(t *testing.T) {
 func TestPasswordReset(t *testing.T) {
 	client := tests.New(t)
 	emails := mailtest.New(client)
-	user := client.Create(factories.User)
+	user, _ := tests.VerifiedUser(t, client)
 
 	client.Post("/forgot-password", url.Values{"email": {"nobody@example.com"}})
 	if n := len(emails.Queued[auth.ResetPasswordEmail]()); n != 0 {

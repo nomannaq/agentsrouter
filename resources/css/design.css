@@ -1,0 +1,507 @@
+/*
+ * Our design tokens and the few app-wide overrides of generated shadcn classes.
+ * app.css keeps the blocks the shadcn CLI writes to (:root/.dark for shadcn's own
+ * variables, @theme inline); everything we add lives here so CLI runs don't touch it.
+ * Values are OKLCH, contrast-checked against WCAG 2.2 AA in light and dark
+ * (research_notes/Developer platform design system/colour_system.md).
+ */
+
+/* ---------- Colour: our additions to shadcn's variables ---------- */
+
+:root {
+    color-scheme: light;
+
+    /* 3:1 against background and card: unlabelled controls, checkboxes, switches. */
+    --border-strong: oklch(0.64 0.014 265);
+
+    /* The one brand colour. Rare: focus, links, active nav, info, chart-1. */
+    --brand: oklch(0.53 0.205 265);
+    --brand-foreground: oklch(0.99 0.003 265);
+    --brand-subtle: oklch(0.965 0.016 265);
+    --brand-border: oklch(0.85 0.07 265);
+    --brand-text: oklch(0.53 0.205 265);
+
+    /* Status. Each one: solid, text on solid, tinted background, border.
+       The solid is also readable as text on the background and on its tint. */
+    --success: oklch(0.52 0.128 155);
+    --success-foreground: oklch(0.99 0.01 155);
+    --success-subtle: oklch(0.965 0.03 155);
+    --success-border: oklch(0.86 0.08 155);
+    --warning: oklch(0.55 0.129 60);
+    --warning-foreground: oklch(0.99 0.01 85);
+    --warning-subtle: oklch(0.97 0.031 85);
+    --warning-border: oklch(0.86 0.1 80);
+    --destructive-foreground: oklch(0.99 0.004 27);
+    --destructive-subtle: oklch(0.965 0.017 20);
+    --destructive-border: oklch(0.86 0.07 20);
+    --info: oklch(0.53 0.205 265);
+    --info-foreground: oklch(0.99 0.003 265);
+    --info-subtle: oklch(0.965 0.016 265);
+    --info-border: oklch(0.85 0.07 265);
+}
+
+.dark {
+    color-scheme: dark;
+
+    --border-strong: oklch(0.5 0.013 265);
+
+    --brand: oklch(0.56 0.19 265);
+    --brand-foreground: oklch(0.99 0.003 265);
+    --brand-subtle: oklch(0.25 0.06 265);
+    --brand-border: oklch(0.4 0.11 265);
+    --brand-text: oklch(0.76 0.12 265);
+
+    /* Dark flips: light status colours, dark text on them. */
+    --success: oklch(0.76 0.15 155);
+    --success-foreground: oklch(0.2 0.04 155);
+    --success-subtle: oklch(0.24 0.045 155);
+    --success-border: oklch(0.4 0.08 155);
+    --warning: oklch(0.8 0.14 80);
+    --warning-foreground: oklch(0.22 0.04 70);
+    --warning-subtle: oklch(0.25 0.045 75);
+    --warning-border: oklch(0.42 0.08 75);
+    --destructive-foreground: oklch(0.2 0.04 22);
+    --destructive-subtle: oklch(0.25 0.06 22);
+    --destructive-border: oklch(0.42 0.11 22);
+    --info: oklch(0.76 0.12 265);
+    --info-foreground: oklch(0.2 0.04 265);
+    --info-subtle: oklch(0.25 0.06 265);
+    --info-border: oklch(0.4 0.11 265);
+}
+
+@theme inline {
+    --color-border-strong: var(--border-strong);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-brand-subtle: var(--brand-subtle);
+    --color-brand-border: var(--brand-border);
+    --color-brand-text: var(--brand-text);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-success-subtle: var(--success-subtle);
+    --color-success-border: var(--success-border);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-warning-subtle: var(--warning-subtle);
+    --color-warning-border: var(--warning-border);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-destructive-subtle: var(--destructive-subtle);
+    --color-destructive-border: var(--destructive-border);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
+    --color-info-subtle: var(--info-subtle);
+    --color-info-border: var(--info-border);
+}
+
+/* ---------- Motion ---------- */
+
+/*
+ * Productive by default: fast, ease-out, no bounce. Effects (opacity, colour)
+ * never bounce. Liquid effects are only for the few signature moments, and use
+ * their own springs (components/motion/).
+ */
+@theme {
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+:root {
+    --duration-instant: 50ms; /* hover colour, press feedback */
+    --duration-fast: 120ms; /* tooltip, small fades, menu exit */
+    --duration-base: 200ms; /* menus and popovers in, page fade, toast */
+    --duration-sidebar-indicator: 260ms;
+    --duration-slow: 320ms; /* dialogs and sheets in */
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --duration-sidebar-indicator: 0ms;
+    }
+}
+
+/* ---------- Overrides of generated shadcn classes ---------- */
+
+/*
+ * Unlayered on purpose: CSS outside any @layer beats Tailwind's layers, so these
+ * win over the utility classes inside components/ui/ without editing those files.
+ * Keep this list short and say why for each rule. Recheck after `shadcn add`.
+ */
+
+/* Focus: shadcn draws a 50%-opacity ring, about 1.9:1, below WCAG's 3:1.
+   A solid 2px outline in the ring colour is 4.1:1 light, 6.6:1 dark. */
+:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    --tw-ring-shadow: 0 0 #0000;
+}
+
+[data-slot='alert-dialog-content'],
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'],
+[data-slot='select-content'] {
+    @apply ring-border;
+}
+
+[data-slot='dialog-content'],
+[data-slot='invite-popover-content'] {
+    --form-frame-width: 6px;
+    --form-frame-radius: calc(var(--radius-xl) + var(--form-frame-width));
+    --form-frame-color: color-mix(in oklab, var(--popover) 35%, var(--border));
+    border: var(--form-frame-width) solid var(--form-frame-color);
+    border-radius: var(--form-frame-radius);
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer'] {
+    position: relative;
+    border-top: 1px dashed var(--border);
+    background: transparent;
+    padding-block: 0.75rem;
+}
+
+/* Match the frame colour where the perforation meets the sides of the form. */
+:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer']::before,
+:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer']::after {
+    content: '';
+    position: absolute;
+    inset-block-start: -0.5px;
+    inline-size: 5px;
+    block-size: 10px;
+    transform: translateY(-50%);
+    border: 1px solid var(--border);
+    background-color: var(--form-frame-color);
+    pointer-events: none;
+}
+
+:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer']::before {
+    inset-inline-start: 0;
+    border-inline-start: 0;
+    border-start-end-radius: 5px;
+    border-end-end-radius: 5px;
+}
+
+:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer']::after {
+    inset-inline-end: 0;
+    border-inline-end: 0;
+    border-start-start-radius: 5px;
+    border-end-start-radius: 5px;
+}
+
+.surface-frame,
+[data-slot='card'],
+[data-slot='table-container'] {
+    --surface-frame-width: 3px;
+    border: var(--surface-frame-width) solid color-mix(in oklab, var(--card) 40%, var(--border));
+    border-radius: calc(var(--radius-xl) + var(--surface-frame-width));
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:root {
+    --dashboard-gutter: calc(var(--spacing) * 4);
+}
+
+@media (width >= 64rem) {
+    [data-slot='sidebar-wrapper'] {
+        --dashboard-gutter: 1.25rem;
+    }
+}
+
+[data-slot='dashboard-content'] {
+    padding: var(--dashboard-gutter);
+}
+
+.dashboard-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.dashboard-toolbar > :last-child:not(:first-child) {
+    margin-inline-start: auto;
+}
+
+[data-slot='sidebar-header'],
+[data-slot='sidebar-footer'] {
+    min-block-size: 3.75rem;
+    flex-shrink: 0;
+    justify-content: center;
+    padding-block: 0;
+    background-color: color-mix(in oklab, var(--sidebar) 75%, var(--sidebar-border));
+}
+
+[data-slot='sidebar-header'] {
+    border-block-end: 1px solid var(--sidebar-border);
+}
+
+[data-slot='sidebar-footer'] {
+    border-top: 1px solid var(--sidebar-border);
+}
+
+[data-slot='sidebar-menu-button'] {
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+}
+
+[data-slot='sidebar-menu-button'] > svg {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+}
+
+:is([data-slot='sidebar-header'], [data-slot='sidebar-content']) [data-slot='sidebar-menu-button'] {
+    block-size: 2.25rem;
+}
+
+[data-slot='sidebar-footer'] [data-slot='sidebar-menu-button'] {
+    block-size: 3.25rem;
+}
+
+[data-slot='sidebar-group-label'] {
+    color: color-mix(in oklab, var(--sidebar-foreground) 85%, var(--sidebar));
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+}
+
+[data-slot='badge'] {
+    inline-size: 5.5rem;
+    block-size: 1.375rem;
+    padding-inline: 0.5rem;
+    border-color: var(--badge-border, var(--border));
+    border-radius: var(--radius-md);
+    background-color: var(--badge-fill, var(--card));
+    color: var(--badge-text, var(--foreground));
+    vertical-align: middle;
+    transition: none;
+}
+
+[data-slot='badge'][data-role] {
+    justify-content: flex-start;
+    gap: 0.375rem;
+}
+
+[data-slot='badge'][data-role]::before {
+    content: '';
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    flex: none;
+    border-radius: 50%;
+    background-color: var(--role-dot, var(--muted-foreground));
+}
+
+[data-slot='badge'][data-role='owner'] {
+    --role-dot: var(--warning);
+}
+
+[data-slot='badge'][data-role='admin'] {
+    --role-dot: var(--info);
+}
+
+[data-slot='badge'][data-role='member'] {
+    --role-dot: var(--success);
+}
+
+[data-slot='badge'][data-status='pending'] {
+    --badge-fill: var(--warning-subtle);
+    --badge-border: var(--warning-border);
+    --badge-text: var(--warning);
+}
+
+[data-slot='badge'][data-status='active'] {
+    --badge-fill: var(--success-subtle);
+    --badge-border: var(--success-border);
+    --badge-text: var(--success);
+}
+
+[data-slot='badge'][data-status='declined'] {
+    --badge-fill: var(--destructive-subtle);
+    --badge-border: var(--destructive-border);
+    --badge-text: var(--destructive);
+}
+
+[data-slot='badge']:is([data-status='expired'], [data-status='revoked']) {
+    --badge-text: var(--muted-foreground);
+}
+
+[data-slot='button'].text-destructive {
+    border-color: var(--border);
+    background-color: var(--background);
+}
+
+[data-slot='button'].text-destructive:hover,
+[data-slot='dropdown-menu-item'][data-variant='destructive']:is(:focus, [data-highlighted]) {
+    background-color: var(--accent);
+}
+
+[data-slot='form-control'] :is([data-slot='input'], [data-slot='select-trigger']) {
+    height: 3rem;
+    padding-inline-start: 0.75rem;
+    background-color: var(--muted);
+}
+
+[data-slot='form-control'] [data-slot='input']:not([data-label-display='placeholder']) {
+    padding-block: 1.375rem 0.25rem;
+}
+
+[data-slot='form-control'] [data-slot='select-value'] {
+    margin-block-start: 1rem;
+}
+
+[data-slot='form-control'] > label {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0.375rem;
+    inset-inline: 0.75rem 2.75rem;
+    display: block;
+    overflow: hidden;
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    line-height: 1rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+[data-slot='form-control']:has([data-label-display='placeholder']) > label {
+    @apply sr-only;
+}
+
+[data-slot='button'],
+[data-slot='input'],
+[data-slot='select-trigger'] {
+    transition:
+        color var(--duration-instant) var(--ease-out),
+        background-color var(--duration-instant) var(--ease-out),
+        border-color var(--duration-instant) var(--ease-out);
+}
+
+/* The invite panel is laid out at its full size so the fields never move. */
+@media (prefers-reduced-motion: no-preference) {
+    [data-slot='invite-popover-content'] {
+        --invite-inline-inset: max(0px, calc(100% - var(--anchor-width)));
+        --invite-block-inset: max(0px, calc(100% - var(--anchor-height)));
+        --invite-top: 0px;
+        --invite-bottom: var(--invite-block-inset);
+        --invite-left: var(--invite-inline-inset);
+        --invite-right: 0px;
+        clip-path: inset(0 round var(--form-frame-radius));
+        transition:
+            clip-path 205ms ease-out,
+            background-color 145ms ease-out,
+            border-color 145ms ease-out,
+            box-shadow 145ms ease-out;
+    }
+
+    [data-slot='invite-popover-content'][data-side='top'] {
+        --invite-top: var(--invite-block-inset);
+        --invite-bottom: 0px;
+    }
+
+    [data-slot='invite-popover-content']:dir(rtl) {
+        --invite-left: 0px;
+        --invite-right: var(--invite-inline-inset);
+    }
+
+    [data-slot='invite-popover-content'] > * {
+        transition: opacity 145ms ease-out 10ms;
+    }
+
+    [data-slot='invite-popover-content']:is([data-starting-style], [data-ending-style]) {
+        clip-path: inset(
+            var(--invite-top) var(--invite-right) var(--invite-bottom) var(--invite-left) round var(--radius-lg)
+        );
+        background-color: var(--primary);
+        border-color: var(--primary);
+        box-shadow: inset 0 0 0 1px transparent;
+    }
+
+    [data-slot='invite-popover-content']:is([data-starting-style], [data-ending-style]) > * {
+        opacity: 0;
+    }
+
+    [data-slot='invite-popover-content'][data-ending-style] {
+        transition-duration: 145ms;
+        pointer-events: none;
+    }
+
+    [data-slot='invite-popover-content'][data-ending-style] > * {
+        transition-duration: var(--duration-fast);
+        transition-delay: 0s;
+    }
+}
+
+/* Popups enter with ease-out; small ones fast, dialogs and sheets slower.
+   tw-animate's animate-in/out read --tw-duration and --tw-ease. */
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'],
+[data-slot='select-content'],
+[data-slot='tooltip-content'] {
+    --tw-duration: var(--duration-base);
+    --tw-ease: var(--ease-out);
+}
+[data-slot='dialog-content'],
+[data-slot='alert-dialog-content'],
+[data-slot='sheet-content'] {
+    --tw-duration: var(--duration-slow);
+    --tw-ease: var(--ease-out);
+}
+[data-slot='dialog-overlay'],
+[data-slot='alert-dialog-overlay'],
+[data-slot='sheet-overlay'] {
+    --tw-duration: var(--duration-base);
+    --tw-ease: var(--ease-out);
+}
+/* Leaving is quicker than arriving, and accelerates away. */
+[data-slot$='-content'][data-closed],
+[data-slot$='-overlay'][data-closed] {
+    --tw-duration: var(--duration-fast);
+    --tw-ease: var(--ease-in);
+}
+
+[data-slot='sidebar-indicator'] {
+    border: 1px solid color-mix(in oklab, var(--sidebar-border), var(--sidebar-accent-foreground) 16%);
+    border-radius: var(--radius-lg);
+    background-color: var(--sidebar-accent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sidebar-border) 50%, transparent);
+}
+
+[data-slot='sidebar-indicator']:not([data-reduced-motion]) {
+    transition: transform var(--duration-sidebar-indicator) var(--ease-out);
+}
+
+/* Use the button's default fill until the sliding indicator has been measured. */
+[data-sidebar-nav][data-has-indicator] [data-slot='sidebar-menu-button'][data-active],
+[data-sidebar-nav][data-has-indicator] [data-slot='sidebar-menu-button'][data-active]:hover {
+    background-color: transparent;
+}
+
+[data-slot='table-head'],
+[data-slot='table-cell'] {
+    padding-inline: 0.75rem;
+}
+
+/* Match row spacing while letting longer cells expand. */
+[data-slot='table-cell'] {
+    height: 2.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Reduced motion: no movement or zoom, keep the fades. The --tw-enter-* and
+   --tw-exit-* properties don't inherit, so set them on the popups themselves. */
+@media (prefers-reduced-motion: reduce) {
+    [data-slot$='-content'],
+    [data-slot$='-overlay'] {
+        --tw-enter-scale: 1;
+        --tw-exit-scale: 1;
+        --tw-enter-translate-x: 0;
+        --tw-enter-translate-y: 0;
+        --tw-exit-translate-x: 0;
+        --tw-exit-translate-y: 0;
+    }
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+    }
+}

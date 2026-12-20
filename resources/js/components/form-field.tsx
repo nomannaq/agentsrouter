@@ -1,30 +1,52 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { PasswordInput } from '@/components/password-input';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-type FormFieldProps = ComponentProps<typeof Input> & { label: string; name: string; error?: string };
+type FieldControlProps = { id: string; label: string; error?: string; children: ReactNode };
 
-export function FormField({ label, name, error, ...props }: FormFieldProps) {
-    const errorId = `${name}-error`;
-    const Field = props.type === 'password' ? PasswordInput : Input;
-
+export function FieldControl({ id, label, error, children }: FieldControlProps) {
     return (
         <div className="grid gap-2">
-            <Label htmlFor={name}>{label}</Label>
-            <Field
-                id={name}
-                name={name}
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? errorId : undefined}
-                {...props}
-            />
+            <div data-slot="form-control" className="relative">
+                <Label htmlFor={id}>{label}</Label>
+                {children}
+            </div>
             {error && (
-                <p id={errorId} className="text-sm text-destructive">
+                <p id={`${id}-error`} className="text-sm text-destructive">
                     {error}
                 </p>
             )}
         </div>
+    );
+}
+
+type FormFieldProps = ComponentProps<typeof Input> & { label: string; name: string; error?: string };
+
+export function FormField({
+    label,
+    name,
+    id = name,
+    error,
+    'aria-describedby': describedBy,
+    'aria-invalid': invalid,
+    ...props
+}: FormFieldProps) {
+    const Field = props.type === 'password' ? PasswordInput : Input;
+    const description = [describedBy, error ? `${id}-error` : undefined].filter(Boolean).join(' ');
+
+    return (
+        <FieldControl id={id} label={label} error={error}>
+            <Field
+                {...props}
+                id={id}
+                name={name}
+                placeholder={props.placeholder ?? (props.readOnly ? undefined : label)}
+                data-label-display={props.readOnly ? undefined : 'placeholder'}
+                aria-invalid={error ? true : invalid}
+                aria-describedby={description || undefined}
+            />
+        </FieldControl>
     );
 }

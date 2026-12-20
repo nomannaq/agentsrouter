@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"app/handlers/invitations"
 	"app/models"
 )
 
@@ -16,7 +17,7 @@ import (
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if user.HasVerifiedEmail() {
-		return auth.RedirectIntendedRoute("dashboard")
+		return redirectAfterAuth(r)
 	}
 
 	return inertia.Render("auth/VerifyEmail", inertia.Props{"email": user.Email})
@@ -26,7 +27,7 @@ func Show(r *web.Request) *web.Response {
 func Store(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if user.HasVerifiedEmail() {
-		return auth.RedirectIntendedRoute("dashboard")
+		return redirectAfterAuth(r)
 	}
 
 	if err := auth.SendVerificationLink(r, user); err != nil {
@@ -49,6 +50,14 @@ func Update(r *web.Request) *web.Response {
 	}
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	return redirectAfterAuth(r)
+}
+
+func redirectAfterAuth(r *web.Request) *web.Response {
+	if path, ok := invitations.PullReturn(r); ok {
+		return web.Redirect(path)
 	}
 
 	return auth.RedirectIntendedRoute("dashboard")

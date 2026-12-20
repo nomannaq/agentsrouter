@@ -1,4 +1,4 @@
-import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import { EyeIcon, EyeClosedIcon } from '@solar-icons/react/linear';
 import { type ComponentProps, useState } from 'react';
 
 import { Input } from '@/components/ui/input';
@@ -9,14 +9,15 @@ export function PasswordInput({ className, ...props }: ComponentProps<typeof Inp
 
     return (
         <div className="relative">
-            <Input {...props} type={visible ? 'text' : 'password'} className={cn('pr-10', className)} />
+            <Input {...props} type={visible ? 'text' : 'password'} className={cn('pe-11', className)} />
             <button
                 type="button"
                 onClick={() => setVisible(!visible)}
                 aria-label={visible ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                disabled={props.disabled}
+                className="absolute inset-y-1 end-1 flex w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
             >
-                {visible ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                {visible ? <EyeClosedIcon className="size-4" /> : <EyeIcon className="size-4" />}
             </button>
         </div>
     );

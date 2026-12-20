@@ -1,0 +1,110 @@
+import type { ReactNode } from 'react';
+
+import { EmptyState } from '@/components/empty-state';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { roleLabel } from '@/lib/roles';
+
+type AuditEvent = {
+    id: number;
+    action: string;
+    actor_name: string | null;
+    target_label: string | null;
+    role: string | null;
+    created_at: string;
+};
+
+type Props = {
+    events: AuditEvent[];
+};
+
+const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function formatWhen(value: string) {
+    return dateTimeFormat.format(new Date(value));
+}
+
+function named(label: string | null, missing: string) {
+    if (label == null) {
+        return <span className="text-muted-foreground">{missing}</span>;
+    }
+
+    return <span className="font-medium">{label}</span>;
+}
+
+function describe(event: AuditEvent): ReactNode {
+    const role = event.role == null ? '' : roleLabel(event.role);
+    switch (event.action) {
+        case 'org.created':
+            return <>created the workspace {named(event.target_label, 'a deleted workspace')}</>;
+        case 'org.renamed':
+            return <>renamed the workspace</>;
+        case 'key.created':
+            return <>created API key {named(event.target_label, 'a deleted key')}</>;
+        case 'key.revoked':
+            return <>revoked API key {named(event.target_label, 'a deleted key')}</>;
+        case 'invitation.sent':
+            return (
+                <>
+                    invited {named(event.target_label, 'a deleted invitation')} as {role}
+                </>
+            );
+        case 'invitation.revoked':
+            return <>revoked the invitation to {named(event.target_label, 'a deleted invitation')}</>;
+        case 'invitation.accepted':
+            return (
+                <>
+                    accepted the invitation to {named(event.target_label, 'a deleted invitation')} as {role}
+                </>
+            );
+        case 'invitation.declined':
+            return <>declined the invitation to {named(event.target_label, 'a deleted invitation')}</>;
+        case 'member.role_changed':
+            return (
+                <>
+                    changed {named(event.target_label, 'a deleted user')}'s role to {role}
+                </>
+            );
+        case 'member.removed':
+            return <>removed {named(event.target_label, 'a deleted user')}</>;
+        case 'member.left':
+            return <>left the workspace</>;
+        default:
+            return event.action;
+    }
+}
+
+export default function Audit({ events }: Props) {
+    return (
+        <>
+            <p className="max-w-prose text-sm text-muted-foreground">Changes in this workspace, newest first.</p>
+            {events.length === 0 ? (
+                <EmptyState title="No audit events" description="Changes in this workspace will appear here." />
+            ) : (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>When</TableHead>
+                            <TableHead>Who</TableHead>
+                            <TableHead>What</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {events.map((event) => (
+                            <TableRow key={event.id}>
+                                <TableCell>{formatWhen(event.created_at)}</TableCell>
+                                <TableCell>
+                                    {event.actor_name == null ? (
+                                        <span className="text-muted-foreground">a deleted user</span>
+                                    ) : (
+                                        event.actor_name
+                                    )}
+                                </TableCell>
+                                <TableCell>{describe(event)}</TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
+        </>
+    );
+}
