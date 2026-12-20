@@ -74,9 +74,16 @@ export default function Connections({ connections, providers, can_manage }: Prop
                     <EmptyState
                         title="No providers accept your own key yet"
                         description="When a provider allows it, you can connect your own key here and calls will run on your account."
-                    />
+                    >
+                        <RequestProvider variant="default" />
+                    </EmptyState>
                 ) : (
-                    <EmptyState title="No connections yet">{addConnection}</EmptyState>
+                    <EmptyState title="No connections yet">
+                        <div className="flex flex-wrap justify-center gap-2">
+                            {addConnection}
+                            <RequestProvider />
+                        </div>
+                    </EmptyState>
                 )
             ) : (
                 <>
@@ -84,7 +91,10 @@ export default function Connections({ connections, providers, can_manage }: Prop
                         <p className="max-w-prose text-sm text-muted-foreground">
                             Provider keys let calls run on your own accounts.
                         </p>
-                        {addConnection}
+                        <div className="flex flex-wrap gap-2">
+                            {addConnection}
+                            <RequestProvider />
+                        </div>
                     </div>
                     <Table>
                         <TableHeader>
@@ -190,6 +200,48 @@ function AddConnection({ providers }: { providers: Provider[] }) {
                                 <Button type="submit" disabled={processing}>
                                     {processing && <Spinner data-icon="inline-start" />}
                                     Save key
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function RequestProvider({ variant = 'outline' }: { variant?: 'default' | 'outline' }) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={<Button variant={variant} />}>Request a provider</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Request a provider</DialogTitle>
+                    <DialogDescription>Tell us which provider you’d like to connect.</DialogDescription>
+                </DialogHeader>
+                <Form action="/provider-requests" method="post" className="grid gap-4" onSuccess={() => setOpen(false)}>
+                    {({ errors, processing }) => (
+                        <>
+                            <FormField
+                                label="Provider name"
+                                name="provider_name"
+                                required
+                                maxLength={100}
+                                error={errors.provider_name}
+                            />
+                            <FormField
+                                label="What would you use it for?"
+                                name="use_case"
+                                placeholder="Optional"
+                                maxLength={1000}
+                                error={errors.use_case}
+                            />
+                            <DialogFooter>
+                                <Button type="submit" disabled={processing}>
+                                    {processing && <Spinner data-icon="inline-start" />}
+                                    Send request
                                 </Button>
                             </DialogFooter>
                         </>

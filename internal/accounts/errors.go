@@ -19,6 +19,9 @@ var (
 	ErrLastOwner            = errors.New("last owner")
 )
 
+// ErrInvalidProviderRequest means the provider name or use case has an invalid length.
+var ErrInvalidProviderRequest = errors.New("invalid provider request")
+
 var (
 	// ErrMissingProviderApproval means a service has no provider approval check.
 	ErrMissingProviderApproval = errors.New("provider approval check is required")

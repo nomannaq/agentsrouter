@@ -20,6 +20,7 @@ import (
 	"app/handlers/orgs"
 	"app/handlers/overview"
 	"app/handlers/passwords"
+	"app/handlers/providerrequests"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/settings"
@@ -109,6 +110,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Patch("/connections/{id}", connections.Update).Where("id", routing.Number)
 			route.Delete("/connections/{id}", connections.Destroy).Where("id", routing.Number)
 		})
+		route.Post("/provider-requests", providerrequests.Store).
+			Middleware(middleware.ThrottlePerMinute(5).WithBucket("request-provider"))
 		route.Get("/activity", page("Activity")).Name("activity").WithHead(head.Head{Title: "Activity"})
 		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
 		route.Get("/keys", keys.Index).Name("keys").WithHead(head.Head{Title: "API keys"})

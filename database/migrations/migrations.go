@@ -23,4 +23,5 @@ var All = []db.Migration{
 	{Name: "2026_12_20_010000_require_org_owner", Run: requireOrgOwner},
 	{Name: "2026_12_20_100000_create_provider_keys_table", Run: createProviderKeysTable},
 	{Name: "2026_12_20_100001_add_provider_key_audit_actions", Run: addProviderKeyAuditActions},
+	{Name: "2026_12_20_200000_create_provider_requests_table", Run: createProviderRequestsTable},
 }
