@@ -9,6 +9,11 @@ approval:
   byok: allowed
   byok_evidence: https://docs.scrapegraphai.com/integrations/n8n
   reviewed_at: 2026-12-20
+key_check:
+  method: GET
+  path: /credits
+  source: https://docs.scrapegraphai.com/api-reference/endpoint/credits
+  checked_at: 2026-12-21
 # Prices use the Starter plan: $20 a month for 10,000 credits ($0.002 each)
 # (https://scrapegraphai.com/pricing). fetchConfig.stealth adds 5 credits and is left out everywhere.
 tools:

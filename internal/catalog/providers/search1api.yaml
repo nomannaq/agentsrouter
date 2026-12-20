@@ -8,6 +8,11 @@ approval:
   byok: allowed
   byok_evidence: https://s1.dev/integrations/n8n
   reviewed_at: 2026-12-20
+key_check:
+  method: GET
+  path: /usage
+  source: https://s1.dev/docs/essentials/credits-and-limits
+  checked_at: 2026-12-21
 # Pay-as-you-go: $1 = 1,000 credits ($0.001 each) (https://s1.dev/pricing). /search costs 1 credit per started
 # block of 10 results (https://api.search1api.com/openapi.json). We cap max_results at 10 so a call is 1 credit.
 # Left out: crawl_results (+1 credit per crawled result), image.

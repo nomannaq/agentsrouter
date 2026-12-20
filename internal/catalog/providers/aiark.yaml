@@ -8,6 +8,11 @@ approval:
   byok: allowed
   byok_evidence: https://docs.ai-ark.com/page/mcp
   reviewed_at: 2026-12-20
+key_check:
+  method: GET
+  path: /payments/credits
+  source: https://docs.ai-ark.com/reference/fetch-credit.md
+  checked_at: 2026-12-21
 # Prices use the Builder plan, the cheapest with API access: $219 a month for 60,000 credits ($0.00365 each)
 # (https://ai-ark.com/pricing). Export single: 1 credit when a valid email is found. Mobile phone finder:
 # 5 credits per phone found. Both answer 404 when nothing is found; we charge every call for now.

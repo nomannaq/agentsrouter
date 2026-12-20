@@ -57,6 +57,9 @@ func validate(file string, p Provider, now time.Time) []error {
 		v.add("unknown data_region")
 	}
 	v.approval(p.Approval, now)
+	if p.KeyCheck != nil {
+		v.keyCheck(*p.KeyCheck, p.BaseURL, now)
+	}
 	if len(p.Tools) == 0 {
 		v.add("no tools")
 	}
@@ -111,6 +114,47 @@ func (v *problems) approval(a Approval, now time.Time) {
 	if err != nil || reviewed.After(now) {
 		v.add("invalid approval.reviewed_at")
 	}
+}
+
+func (v *problems) keyCheck(k KeyCheck, providerBase string, now time.Time) {
+	switch k.Method {
+	case MethodGET, MethodPOST:
+	default:
+		v.add("key_check: invalid method")
+	}
+	if k.BaseURL != "" && (!validBaseURL(k.BaseURL) || !sameSite(k.BaseURL, providerBase)) {
+		v.add("key_check: base_url must be on the provider's own domain")
+	}
+	before := len(v.errs)
+	v.path(k.Path, nil)
+	if len(v.errs) != before {
+		v.add("key_check: invalid path")
+	}
+	if k.Require != "" && !responsePattern.MatchString(k.Require) {
+		v.add("key_check: invalid require")
+	}
+	if !httpsURL(k.Source) {
+		v.add("key_check: https source required")
+	}
+	date, err := time.Parse(time.DateOnly, k.CheckedAt)
+	if err != nil || date.After(now.UTC().AddDate(0, 0, 1)) {
+		v.add("key_check: invalid or future checked_at")
+	}
+}
+
+// sameSite reports whether a's host is b's host or a sibling of it
+// (platform.trestleiq.com for api.trestleiq.com), so a typo can't send our
+// customers' keys to another company.
+// ponytail: drops b's first label, so b must be a subdomain; fine for every provider so far.
+func sameSite(a, b string) bool {
+	ua, errA := url.Parse(a)
+	ub, errB := url.Parse(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	host := ub.Hostname()
+	_, parent, ok := strings.Cut(host, ".")
+	return ua.Hostname() == host || (ok && strings.Contains(parent, ".") && strings.HasSuffix(ua.Hostname(), "."+parent))
 }
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }

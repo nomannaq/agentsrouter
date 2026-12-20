@@ -146,6 +146,10 @@ func (c *Catalog) Provider(id string) (Provider, bool) {
 	if !ok {
 		return Provider{}, false
 	}
+	if p.KeyCheck != nil {
+		k := *p.KeyCheck
+		p.KeyCheck = &k
+	}
 	p.Tools = slices.Clone(p.Tools)
 	for i := range p.Tools {
 		p.Tools[i] = p.Tools[i].clone()

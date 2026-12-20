@@ -9,6 +9,11 @@ approval:
   byok: allowed
   byok_evidence: https://numlookupapi.com/docs/mcp/
   reviewed_at: 2026-12-20
+key_check:
+  method: GET
+  path: /v1/status
+  source: https://numlookupapi.com/docs/status/
+  checked_at: 2026-12-21
 # Batch returns an object keyed by input number, so array-based settlement cannot count distinct entries.
 # Status is a free account endpoint.
 tools:

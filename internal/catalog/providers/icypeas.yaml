@@ -13,6 +13,8 @@ approval:
   reviewed_at: 2026-12-20
 # Email search, email verification and domain search are asynchronous (submit, then poll) and are left
 # out until the relay supports jobs. The lead database takes a query object and is left out.
+# No key_check: its free subscription-information call needs the account's email
+# in the body, which we don't collect yet.
 tools:
   - id: profile
     name: LinkedIn profile

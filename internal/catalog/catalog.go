@@ -123,11 +123,12 @@ type Provider struct {
 	ID               string
 	Name             string
 	Homepage         string
-	BaseURL          string   `yaml:"base_url"`
-	Auth             Auth     `json:"-"`
-	DataRegion       Region   `yaml:"data_region"`
-	DataRegionSource string   `yaml:"data_region_source"`
-	Approval         Approval `json:"-"`
+	BaseURL          string    `yaml:"base_url"`
+	Auth             Auth      `json:"-"`
+	DataRegion       Region    `yaml:"data_region"`
+	DataRegionSource string    `yaml:"data_region_source"`
+	Approval         Approval  `json:"-"`
+	KeyCheck         *KeyCheck `yaml:"key_check" json:"-"`
 	Tools            []Tool
 }
 

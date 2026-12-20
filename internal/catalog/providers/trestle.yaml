@@ -8,6 +8,13 @@ approval:
   byok: allowed
   byok_evidence: https://trestleiq.com/zapier-partner/
   reviewed_at: 2026-12-20
+key_check:
+  # The usage API lives on platform.trestleiq.com, not the api. host.
+  base_url: https://platform.trestleiq.com
+  method: GET
+  path: /1.0/get_key_details
+  source: https://docs.trestleiq.com/api-reference/usage-api
+  checked_at: 2026-12-21
 # Pay-as-you-go: Phone Validation $0.015, Real Contact $0.03, Reverse Phone $0.07 per query
 # (https://trestleiq.com/pricing/). Left out: add_ons (each adds $0.005 or more; outbound_intelligence is
 # Enterprise only), dial_from_numbers, and the dotted hint and address fields (phone.country_hint,

@@ -3,7 +3,7 @@
 For each provider approved for customers' own keys: an endpoint that takes the same key, is
 documented as free, and tells a valid key from a bad one. Read from each provider's own docs by
 research agents; no API key was used. "Not mentioned in pricing" does not count as free. Feeds the
-`verify:` block planned in [the BYOK plan](plans/byok.md). Re-check a provider's page before relying
+`key_check:` blocks (see "In the catalog" below; plan in [the BYOK plan](plans/byok.md)). Re-check a provider's page before relying
 on a row: docs change.
 
 ## Free checks found (11)
@@ -35,12 +35,23 @@ its credits endpoint; re-check), scrapingdog (Account API page not found; re-che
 
 These keys stay "Saved · not yet verified" until their first real call.
 
-## What the `verify:` block needs to express
+## In the catalog
 
-- A path on `base_url`, or a full https URL on the provider's own domain (trestle, serpapi,
-  scrapegraphai use another host).
-- GET or POST, with an optional fixed JSON body (airscale: none; icypeas: the email, which comes
-  from the customer, so icypeas waits until we support a second credential field).
-- Which statuses mean a bad key (401, 403), and optionally a field that must be present for a good
-  one (keenable answers 200 without a key, so require `account`).
-- Anything else (429, 5xx, timeout, unexpected status) leaves the key unverified.
+The 9 checks without a caveat are `key_check:` blocks in the providers' YAML (pinned by
+`TestKeyChecks`): method, path, an optional `base_url` for another host on the provider's own
+domain (trestle), and an optional `require` field a good answer must carry (keenable).
+`KeyCheck.Result` reads the answer: 401 or 403 means rejected, a 2xx (with the field, if required)
+means valid, anything else (redirect, 429, 5xx, timeout) leaves the key unverified. Not added:
+icypeas (needs the account's email) and scrapecreators (reportedly accepts any key).
+
+Nothing calls them yet: the call goes out with the relay, through its HTTP client and credential
+injection. Before trusting a check, call it once with a real key and once with a made-up one, and
+record both answers here.
+
+## Testing tools live (planned)
+
+Each tool's `example` is already validated against its parameters; it doubles as the test request.
+A test run calls it with a real key from an environment variable, never from a file, and reports
+pass or fail per tool. A person then records the date, only for a pass. Before that run, change
+examples whose target can't exist (`example.com`, `Jane Doe`) to a well-known public company or
+the provider's own support address, and check the charge against the provider's balance.

@@ -8,6 +8,11 @@ approval:
   byok: allowed
   byok_evidence: https://serpapi.com/integrations/n8n
   reviewed_at: 2026-12-20
+key_check:
+  method: GET
+  path: /account.json
+  source: https://serpapi.com/account-api
+  checked_at: 2026-12-21
 tools:
   - id: google-search
     name: Google search
