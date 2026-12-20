@@ -31,7 +31,7 @@ sheets; Google and AWS envelope-encryption docs; Nango's credential encryption; 
 | Platform fee | **None.** BYOK calls are free (owner, 2026-12-20). They still count against budgets at our catalog price. |
 | Provider approvals | Track BYOK and resale independently. Both modes are disabled until approved. Public discovery requires resale approval for the tool and a ready platform integration. |
 | Key echoes | Some providers echo the key in the response (SerpWow puts it in `search_metadata`). The relay replaces any exact occurrence of the injected credential in the response body and headers before screening and returning it. This applies to our keys too. |
-| Logging | Never log, return or audit the key. The dashboard shows a hint (`…a1b2`, last 4 characters) stored at save time. The call row records `credential_source` (`own` or `ours`) and the key's ID, never the key. |
+| Logging | Never log, return or audit the key. The dashboard shows a hint (`…a1b2`, the last 4 characters of keys at least 32 characters long; none for shorter keys) stored at save time. The call row records `credential_source` (`own` or `ours`) and the key's ID, never the key. |
 
 ## Table
 

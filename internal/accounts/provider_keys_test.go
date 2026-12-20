@@ -26,7 +26,7 @@ func TestPutAndReplaceProviderKey(t *testing.T) {
 	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
 	svc := tests.Accounts(t)
 
-	first := []byte("synthetic-value-αβγδ")
+	first := []byte("synthetic-provider-value-0000-αβγδ")
 	id := putProviderKey(t, ctx, svc, orgID, actor, providerA, first)
 	listed := onlyProviderKey(t, ctx, svc, orgID)
 	if listed.ID != id || listed.ProviderID != providerA || listed.Hint != "…αβγδ" ||

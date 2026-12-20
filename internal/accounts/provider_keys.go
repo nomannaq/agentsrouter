@@ -76,11 +76,11 @@ func (s *Service) PutProviderKey(ctx context.Context, orgID int64, actor Actor, 
 				key_version = excluded.key_version,
 				hint = excluded.hint,
 				credential_revision = provider_keys.credential_revision + 1,
-				state = case when provider_keys.state = 'disabled' then 'disabled' else 'unverified' end,
+				state = case when provider_keys.state = any(?) then 'unverified' else provider_keys.state end,
 				verified_at = null,
 				updated_at = excluded.updated_at
 			returning id, (xmax = 0) as inserted`,
-			orgID, providerID, kid[:], ciphertext, int16(version), providerKeyHint(key), actor.UserID, now, now)
+			orgID, providerID, kid[:], ciphertext, int16(version), providerKeyHint(key), actor.UserID, now, now, replaceFrom())
 		if err != nil {
 			return err
 		}
@@ -109,9 +109,20 @@ func validProviderKey(key []byte) bool {
 	return true
 }
 
+// replaceFrom lists the states a replaced key leaves for unverified: the table's
+// moves to unverified except re-enabling, because a replacement keeps a disabled
+// key disabled. An unverified key stays unverified.
+func replaceFrom() []string {
+	return slices.DeleteFunc(providerKeyFrom(ProviderKeyUnverified), func(state string) bool {
+		return state == string(ProviderKeyDisabled)
+	})
+}
+
+// providerKeyHint shows the last 4 characters only of long keys, so the hint
+// never gives away a meaningful part of a short one.
 func providerKeyHint(key []byte) string {
 	characters := []rune(string(key))
-	if len(characters) < 16 {
+	if len(characters) < 32 {
 		return ""
 	}
 	return "…" + string(characters[len(characters)-4:])

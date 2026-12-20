@@ -15,7 +15,7 @@ import (
 	"app/tests"
 )
 
-const connectionFixture = "fixture-provider-token-1234"
+const connectionFixture = "fixture-provider-token-000000001234"
 
 func seedConnection(t *testing.T, client *laraveltest.Client, orgID, userID int64, provider string) int64 {
 	t.Helper()
