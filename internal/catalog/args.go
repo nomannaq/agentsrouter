@@ -46,8 +46,10 @@ func (t Tool) ParseArgs(raw []byte) (Args, error) {
 }
 
 // RequestPath fills the tool's {name} placeholders with values from args.
-// Each value is escaped into exactly one path segment, so it can't change
-// the host or any other part of the path.
+// It refuses empty values, leading dots, slashes, backslashes, percent signs,
+// question marks, hashes, and ASCII control characters, so a provider cannot
+// route the request elsewhere by decoding escapes or normalizing the path.
+// All other values are escaped as a single segment.
 func (t Tool) RequestPath(args Args) (string, error) {
 	if args.values == nil {
 		return "", ErrInvalidArgs
@@ -55,7 +57,8 @@ func (t Tool) RequestPath(args Args) (string, error) {
 	var err error
 	path := placeholder.ReplaceAllStringFunc(t.Path, func(m string) string {
 		s, ok := args.values[m[1:len(m)-1]].(string)
-		if !ok || s == "" || s == "." || s == ".." {
+		if !ok || s == "" || strings.HasPrefix(s, ".") || strings.ContainsAny(s, `/\%?#`) ||
+			strings.IndexFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
 			err = ErrInvalidArgs
 			return ""
 		}

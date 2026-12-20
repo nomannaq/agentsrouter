@@ -116,6 +116,7 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 					when 'member.role_changed' then targets.name
 					when 'member.removed' then targets.name
 					when 'member.left' then targets.name
+					else audit_events.provider_id
 				end as target_label,
 				audit_events.role,
 				audit_events.created_at
@@ -183,6 +184,15 @@ func auditEventFrom(row auditEventRow) (AuditEvent, error) {
 		Role:        role,
 		CreatedAt:   row.CreatedAt,
 	}, nil
+}
+
+// recordProviderKey inserts one audit row inside the provider key change's transaction.
+func recordProviderKey(ctx context.Context, orgID, actorID int64, action AuditAction, keyID int64, providerID string) error {
+	_, err := db.Exec(ctx, `
+		insert into audit_events (org_id, actor_user_id, action, target_id, provider_id, created_at)
+		values (?, ?, ?, ?, ?, ?)`,
+		orgID, actorID, string(action), keyID, providerID, date.Now(ctx))
+	return err
 }
 
 // record inserts one audit row. An empty role is stored as null.

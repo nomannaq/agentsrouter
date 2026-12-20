@@ -89,7 +89,7 @@ func (s *Service) PutProviderKey(ctx context.Context, orgID int64, actor Actor, 
 		if row.Inserted {
 			action = AuditProviderKeyCreated
 		}
-		return record(ctx, orgID, &actor.UserID, action, row.ID, "")
+		return recordProviderKey(ctx, orgID, actor.UserID, action, row.ID, providerID)
 	})
 	if err != nil {
 		return 0, fmt.Errorf("accounts: put provider key: %w", err)
@@ -185,16 +185,15 @@ func changeProviderKeyState(ctx context.Context, orgID int64, actor Actor, id in
 		return ErrRoleTooHigh
 	}
 	return inOrg(ctx, orgID, func(ctx context.Context) error {
-		n, err := db.Table("provider_keys").
-			WhereEq("id", id).
-			WhereEq("org_id", orgID).
-			WhereIn("state", from).
-			Update(ctx, db.Values{"state": string(to), "updated_at": date.Now(ctx)})
-		if err != nil {
-			return err
+		providerID, err := db.SelectOne[string](ctx, `
+			update provider_keys set state = ?, updated_at = ?
+			where id = ? and org_id = ? and state = any(?)
+			returning provider_id`, string(to), date.Now(ctx), id, orgID, from)
+		if err == nil {
+			return recordProviderKey(ctx, orgID, actor.UserID, action, id, providerID)
 		}
-		if n > 0 {
-			return record(ctx, orgID, &actor.UserID, action, id, "")
+		if !db.IsNotFound(err) {
+			return err
 		}
 
 		stored, err := db.SelectOne[string](ctx, "select state from provider_keys where id = ? and org_id = ?", id, orgID)
@@ -221,17 +220,15 @@ func (s *Service) DeleteProviderKey(ctx context.Context, orgID int64, actor Acto
 		return fmt.Errorf("accounts: delete provider key: %w", ErrRoleTooHigh)
 	}
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
-		n, err := db.Table("provider_keys").
-			WhereEq("id", id).
-			WhereEq("org_id", orgID).
-			Delete(ctx)
+		providerID, err := db.SelectOne[string](ctx, `
+			delete from provider_keys where id = ? and org_id = ? returning provider_id`, id, orgID)
+		if db.IsNotFound(err) {
+			return ErrProviderKeyNotFound
+		}
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return ErrProviderKeyNotFound
-		}
-		return record(ctx, orgID, &actor.UserID, AuditProviderKeyDeleted, id, "")
+		return recordProviderKey(ctx, orgID, actor.UserID, AuditProviderKeyDeleted, id, providerID)
 	})
 	if err != nil {
 		return fmt.Errorf("accounts: delete provider key: %w", err)

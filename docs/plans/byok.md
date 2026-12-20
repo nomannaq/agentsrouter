@@ -50,7 +50,7 @@ State machine in `accounts/state.go`, with a `CHECK` in Postgres:
 |---|---|
 | `unverified` | `active`, `invalid`, `disabled` |
 | `active` | `invalid`, `disabled`, `unverified` (replacement without verification) |
-| `invalid` | `active` (replaced or re-verified), `disabled`, `unverified` (replacement without verification) |
+| `invalid` | `unverified` (replacement) |
 | `disabled` | `unverified` (re-enabled) |
 
 When a free verifier exists, verify a replacement before switching. A failed check leaves the saved

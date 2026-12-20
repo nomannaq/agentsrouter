@@ -70,7 +70,7 @@ const (
 var providerKeyTransitions = map[ProviderKeyState][]ProviderKeyState{
 	ProviderKeyUnverified: {ProviderKeyActive, ProviderKeyInvalid, ProviderKeyDisabled},
 	ProviderKeyActive:     {ProviderKeyInvalid, ProviderKeyDisabled, ProviderKeyUnverified},
-	ProviderKeyInvalid:    {ProviderKeyActive, ProviderKeyDisabled, ProviderKeyUnverified},
+	ProviderKeyInvalid:    {ProviderKeyUnverified},
 	ProviderKeyDisabled:   {ProviderKeyUnverified},
 }
 

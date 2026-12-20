@@ -2,6 +2,7 @@
 package audit
 
 import (
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -29,9 +30,19 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	orgID, _ := orgs.Current(r)
-	rows, err := services.From(r).Accounts.AuditEvents(r, orgID)
+	svc := services.From(r)
+	rows, err := svc.Accounts.AuditEvents(r, orgID)
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	for i, row := range rows {
+		if row.TargetLabel == nil || !strings.HasPrefix(string(row.Action), "provider_key.") {
+			continue
+		}
+		if provider, ok := svc.Catalog.Provider(*row.TargetLabel); ok {
+			rows[i].TargetLabel = &provider.Name
+		}
 	}
 
 	return inertia.Render("Audit", inertia.Props{"events": listEvents(rows)})

@@ -73,7 +73,7 @@ func TestProviderKeyTransitions(t *testing.T) {
 	allowed := [4][4]bool{
 		{false, true, true, true},
 		{true, false, true, true},
-		{true, true, false, true},
+		{true, false, false, false},
 		{true, false, false, false},
 	}
 	for i, from := range states {

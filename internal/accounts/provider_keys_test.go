@@ -137,6 +137,32 @@ func TestProviderKeyLifecycle(t *testing.T) {
 	assertProviderAudit(t, ctx, orgID, owner.ID, id, accounts.AuditProviderKeyDisabled, accounts.AuditProviderKeyEnabled, accounts.AuditProviderKeyDeleted)
 }
 
+func TestInvalidProviderKeyMustBeReplaced(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	owner, orgID := tests.VerifiedUser(t, client)
+	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
+	svc := tests.Accounts(t)
+
+	id := putProviderKey(t, ctx, svc, orgID, actor, providerA, []byte("initial-value"))
+	tests.InOrg(t, ctx, orgID)
+	if _, err := db.Exec(ctx, "update provider_keys set state = 'invalid' where id = ? and org_id = ?", id, orgID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := svc.DisableProviderKey(ctx, orgID, actor, id); !errors.Is(err, accounts.ErrProviderKeyTransition) {
+		t.Fatalf("disable invalid key = %v, want ErrProviderKeyTransition", err)
+	}
+	if got := onlyProviderKey(t, ctx, svc, orgID).State; got != accounts.ProviderKeyInvalid {
+		t.Fatalf("state after refused disable = %s, want invalid", got)
+	}
+
+	putProviderKey(t, ctx, svc, orgID, actor, providerA, []byte("fresh-value"))
+	if got := onlyProviderKey(t, ctx, svc, orgID).State; got != accounts.ProviderKeyUnverified {
+		t.Fatalf("state after replacement = %s, want unverified", got)
+	}
+}
+
 func TestProviderKeyWritesAreScopedAndRequireAdmin(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -324,8 +350,8 @@ func assertProviderAudit(t *testing.T, ctx context.Context, orgID, actorID, keyI
 		}
 		event := findEvent(t, rows, action)
 		wantEvent(t, event, action, actorID, keyID, "")
-		if event.TargetLabel != nil {
-			t.Fatalf("provider key audit %s includes a target label", action)
+		if event.TargetLabel == nil || *event.TargetLabel != providerA {
+			t.Fatalf("provider key audit %s = %+v, want provider %s", action, event, providerA)
 		}
 	}
 }

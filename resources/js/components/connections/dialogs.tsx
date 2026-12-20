@@ -175,21 +175,23 @@ export function ConnectionActions({ connection, provider }: { connection: Connec
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                     {provider && <DropdownMenuItem onClick={() => setReplaceOpen(true)}>Replace key</DropdownMenuItem>}
-                    <DropdownMenuItem
-                        onClick={() =>
-                            router.patch(
-                                action,
-                                { enabled: !enabled },
-                                {
-                                    preserveScroll: true,
-                                    onStart: () => setUpdating(true),
-                                    onFinish: () => setUpdating(false),
-                                },
-                            )
-                        }
-                    >
-                        {enabled ? 'Disable' : 'Enable'}
-                    </DropdownMenuItem>
+                    {connection.state !== 'invalid' && (
+                        <DropdownMenuItem
+                            onClick={() =>
+                                router.patch(
+                                    action,
+                                    { enabled: !enabled },
+                                    {
+                                        preserveScroll: true,
+                                        onStart: () => setUpdating(true),
+                                        onFinish: () => setUpdating(false),
+                                    },
+                                )
+                            }
+                        >
+                            {enabled ? 'Disable' : 'Enable'}
+                        </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
                         Delete
                     </DropdownMenuItem>

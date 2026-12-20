@@ -3,7 +3,6 @@ package catalog
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 )
@@ -100,13 +99,41 @@ func TestNestedArgs(t *testing.T) {
 		t.Fatalf("default mutated: %s", out)
 	}
 
-	for _, tc := range []struct{ q, want string }{{"ok", "/find/ok"}, {"a/", "/find/a%2F"}, {"%", "/find/%25"}, {".", ""}, {"..", ""}} {
-		path, err := tool.RequestPath(parse(t, tool, fmt.Sprintf(`{"q":%q}`, tc.q)))
-		if path != tc.want || (tc.want == "") != errors.Is(err, ErrInvalidArgs) {
-			t.Errorf("RequestPath(%q) = %q, %v", tc.q, path, err)
-		}
+	if path, err := tool.RequestPath(args); err != nil || path != "/find/ok" {
+		t.Fatalf("RequestPath with parsed arguments = %q, %v", path, err)
 	}
 	if _, err := tool.RequestPath(Args{}); !errors.Is(err, ErrInvalidArgs) {
 		t.Error("accepted zero Args")
+	}
+}
+
+func TestRequestPathPlaceholder(t *testing.T) {
+	tool := Tool{Path: "/find/{q}"}
+	for _, tc := range []struct{ q, want string }{
+		{"id-123", "/find/id-123"},
+		{"+31612345678", "/find/+31612345678"},
+		{"2001:db8::1", "/find/2001:db8::1"},
+		{"user_name-1", "/find/user_name-1"},
+		{"example.com", "/find/example.com"},
+		{"id 1", "/find/id%201"},
+		{".", ""},
+		{"..", ""},
+		{"../admin", ""},
+		{"..%2Fadmin", ""},
+		{"a/b", ""},
+		{`a\b`, ""},
+		{"%2e%2e", ""},
+		{".hidden", ""},
+		{"a?b", ""},
+		{"a#b", ""},
+		{"a\nb", ""},
+		{"a\x00b", ""},
+		{"a\x1fb", ""},
+		{"a\x7fb", ""},
+	} {
+		path, err := tool.RequestPath(Args{values: map[string]any{"q": tc.q}})
+		if path != tc.want || (tc.want == "" && !errors.Is(err, ErrInvalidArgs)) || (tc.want != "" && err != nil) {
+			t.Errorf("RequestPath(%q) = %q, %v", tc.q, path, err)
+		}
 	}
 }

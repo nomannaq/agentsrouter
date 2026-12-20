@@ -289,6 +289,14 @@ func TestAuditActionCheckMatchesGo(t *testing.T) {
 		}
 	}
 
+	providerDef, err := db.SelectOne[string](ctx, "select pg_get_constraintdef(oid) from pg_constraint where conname = 'audit_events_provider_id_check'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if patterns := quoted(providerDef); !patterns["provider_key.%"] || len(patterns) != 1 {
+		t.Fatalf("provider ID check %s must apply only to provider-key actions", providerDef)
+	}
+
 	roleDef, err := db.SelectOne[string](ctx, "select pg_get_constraintdef(oid) from pg_constraint where conname = 'audit_events_role_check'")
 	if err != nil {
 		t.Fatal(err)
