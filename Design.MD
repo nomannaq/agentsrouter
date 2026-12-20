@@ -1,6 +1,6 @@
 # AgentsRouter design system
 
-AgentsRouter uses compact forms, slightly squared corners, and thin borders to make controls and surfaces easy to read. Stronger frames belong to forms that open above the page. Everyday surfaces use a lighter frame so the sidebar, tables, and content can sit next to each other without competing for attention.
+AgentsRouter uses compact forms, slightly squared corners, and thin borders to make controls and surfaces easy to read. Stronger frames belong to forms that open above the page. Everyday surfaces inside the dashboard use lighter outlines.
 
 The form proportions, layered edge, dashed action divider, and continuity between a button and its panel take inspiration from the [Cult UI Popover Form](https://www.cult-ui.com/docs/components/popover-form). The implementation uses AgentsRouter’s existing Inertia forms, Base UI primitives, and theme tokens.
 
@@ -28,9 +28,9 @@ Person avatars and status dots can stay circular. Keep control sizes, touch targ
 
 | Surface | Treatment |
 | --- | --- |
-| Sidebar and dashboard shell | The dashboard uses an inset content area with a thin outline on desktop. A dashed seam with small end notches separates the tinted organisation switcher header from navigation. The account footer uses a thin solid divider. |
+| Sidebar and dashboard shell | The dashboard sits flush with the viewport. On desktop, navigation and content meet at a thin vertical divider. The sidebar stays expanded. On narrow screens the menu button next to the page title opens the sidebar. |
 | Cards, tables, and auth panels | Use a 3 px tinted outer frame and a 1 px inset outline. The shared CSS targets card and table slots. The auth layout applies `.surface-frame` around the page content. |
-| Form dialogs and Members Invite | Use a 6 px tinted outer frame, a 1 px inset outline, and a dashed divider above the actions. Keep the form compact with a clear primary action in the footer. |
+| Form dialogs and Members Invite | Use a 6 px tinted outer frame, a 1 px inset outline, and a dashed divider with small end notches above the actions. Keep the form compact with a clear primary action in the footer. |
 | Menus and select lists | Use the shared corners and a single token-coloured outline. |
 | Empty state | Use the shared [EmptyState](resources/js/components/empty-state.tsx) component with an unfilled, dotted outline. Use `Skeleton` for loading and the appropriate error component for failures. |
 
@@ -46,13 +46,19 @@ Destructive actions keep neutral backgrounds and use semantic text or icons. Kee
 
 ## Layout and alignment
 
-- Use the shared dashboard gutter for the top bar and page content. It is 16 px by default and 20 px on wide screens. The top bar, sidebar header, and sidebar footer share a 56 px minimum height when expanded and 48 px when collapsed. The desktop sidebar and main content share the same frame corners and outlines.
+Use Tailwind's 4 px spacing scale. Use 8 px between closely related elements, 12 px for compact insets, 16 px between form rows and adjacent panels, 24 px between groups, and 32 px between major sections when space allows. Preserve the responsive page and panel gutters.
+
+- Align the page title and content to the shared dashboard gutter, 16 px by default and 20 px on wide screens. The sidebar header and footer have a 60 px minimum height and use 36 px avatars. Navigation rows are 36 px high with 15 px labels and 18 px icons. Group headings and the account email use 13 px text.
 - Use `.dashboard-toolbar` for a page description and its primary action. Keep them vertically aligned when they share a row and let them wrap on narrow screens.
 - Use the shared table slots for 12 px horizontal cell insets and a 44 px minimum body row height. Keep comparable columns aligned across related tables. The Invitations table puts the status badge beside the email and keeps dates in their own column. Let long emails and their badges wrap when needed, and keep horizontal scrolling inside the table frame.
+- Keep Billing's empty sections compact. Balance and Budgets share a row on wide screens, and History sits below at full width.
 
 ## Navigation and forms
 
-- The organisation switcher shows the active organisation’s avatar and name on one line. The [sidebar](resources/js/components/app-sidebar.tsx) uses a bordered rectangle for the active page. It slides behind the link on route changes while keeping its shape and follows the link when the sidebar collapses to icons. With reduced motion it moves immediately. The [indicator component](resources/js/components/liquid-nav.tsx) measures the active link and `design.css` draws the frame.
+- Centre the wordmark above the auth panel. On Log in and Forgot password, centre the heading and supporting links. Use 16 px between form rows and 24 px between the intro, form, and secondary action below it.
+- Keep Remember me hidden on Log in. Separate the full-width outlined Sign up button from the primary action with a dotted divider and centred “OR”.
+- On Forgot password, centre the explanatory text and leave 8 px between it and the heading. Place the centred Back to log in link below the form.
+- The organisation switcher shows the active organisation’s avatar and name on one line. The [sidebar](resources/js/components/app-sidebar.tsx) uses a bordered rectangle for the active page. It slides behind the link on route changes while keeping its shape. With reduced motion it moves immediately. The [indicator component](resources/js/components/liquid-nav.tsx) measures the active link and `design.css` draws the frame.
 - [Members → Invite](resources/js/pages/Members.tsx) is the reference implementation for a trigger-to-popover morph. On desktop, the shell expands from the Invite button while the email and role fields stay in place and fade in. Validation messages stay with the fields, and a successful submission closes the form. Preserve Escape dismissal and focus return. Narrow screens use the shared framed dialog and the same Inertia form. Reduced motion skips the desktop morph.
 - [API keys → Create key](resources/js/pages/Keys.tsx) uses the shared framed dialog for the name form and the one-time reveal. The reveal shows the key in a full-width, read-only monospace field and puts **Copy** in the footer. Preserve the one-time reveal and copy feedback.
 - Use Inertia’s `<Form>` with [FormField](resources/js/components/form-field.tsx) for labelled inputs and validation messages. `FieldControl` provides the same shape for select triggers and read-only values. Keep loading, errors, and success states in the context of the action.
@@ -67,16 +73,15 @@ Destructive actions keep neutral backgrounds and use semantic text or icons. Kee
 | Button, input, and select trigger colour changes | `--duration-instant`, 50 ms |
 | Small fades and overlay exits | `--duration-fast`, 120 ms |
 | Menu and select opening | `--duration-base`, 200 ms |
-| Desktop sidebar collapse or expand | `--duration-sidebar`, 240 ms |
 | Active sidebar indicator | `--duration-sidebar-indicator`, 260 ms |
 | Dialog and sheet opening | `--duration-slow`, 320 ms |
 | Morph opening and closing | 205 ms open, 145 ms close |
 | Morph content reveal, when needed | 145 ms fade beginning 10 ms after the morph starts |
 
-Use these timings and `ease-out` for morphing animations across the app. The sidebar indicator uses the shared `--ease-out` curve. The desktop sidebar, its gutter, and the header heights change together with linear easing. With reduced motion, show the final state immediately.
+Use these timings and `ease-out` for morphing animations across the app. The sidebar indicator uses the shared `--ease-out` curve. With reduced motion, show the final state immediately.
 
 Use quiet easing and keep table rows, logs, money, form layouts, and destructive and security screens still. Every animation needs a `prefers-reduced-motion` fallback.
 
 ## Checking changes
 
-Run `npm run check` and `npm run build` for frontend changes. For visual review, check light and dark themes, expanded and collapsed navigation, narrow layouts, visible keyboard focus, and reduced motion. Settings shows the shared form controls, Members shows the Invite interaction, and API keys shows the framed creation and reveal states.
+Run `npm run check` and `npm run build` for frontend changes. For visual review, check light and dark themes, desktop navigation, the mobile drawer, narrow layouts, visible keyboard focus, and reduced motion. Settings shows the shared form controls, Members shows the Invite interaction, and API keys shows the framed creation and reveal states.
