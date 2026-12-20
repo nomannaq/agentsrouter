@@ -17,7 +17,7 @@ tools:
   - id: find
     name: Find
     description: Find items
-    category: data
+    category: companies
     method: GET
     path: /find
     timeout: 1s
@@ -60,7 +60,7 @@ func TestValidation(t *testing.T) {
 		{"id: find", "id: a--b"},
 		{"name: Find", "name: ''"},
 		{"description: Find items", "description: ''"},
-		{"category: data", "category: other"},
+		{"category: companies", "category: data"},
 		{"GET", "PUT"},
 		{"1s", "0s"},
 		{"1s", "121s"},

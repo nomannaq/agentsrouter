@@ -11,7 +11,7 @@ tools:
   - id: validate
     name: Validate an email
     description: Check whether an email address is valid, invalid, catch-all, a spam trap or disposable.
-    category: enrichment
+    category: email-verification
     method: GET
     path: /validate
     timeout: 70s

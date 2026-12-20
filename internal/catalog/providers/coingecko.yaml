@@ -10,7 +10,7 @@ tools:
   - id: simple-price
     name: Coin prices
     description: Current prices of one or more coins in one or more currencies.
-    category: data
+    category: finance
     method: GET
     path: /simple/price
     timeout: 15s
@@ -33,7 +33,7 @@ tools:
   - id: markets
     name: Coin markets
     description: Prices, market caps and volumes of coins, ranked and paginated.
-    category: data
+    category: finance
     method: GET
     path: /coins/markets
     timeout: 15s
@@ -55,7 +55,7 @@ tools:
   - id: market-chart
     name: Coin price history
     description: Historical prices, market caps and volumes of one coin.
-    category: data
+    category: finance
     method: GET
     path: /coins/{id}/market_chart
     timeout: 30s

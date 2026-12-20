@@ -16,7 +16,7 @@ tools:
   - id: export-person
     name: Export a person
     description: A person's profile and verified email from their AI Ark ID or LinkedIn URL.
-    category: enrichment
+    category: people
     method: POST
     path: /people/export/single
     timeout: 60s
@@ -35,7 +35,7 @@ tools:
   - id: mobile-phone
     name: Find a mobile phone
     description: Find a person's mobile number from a LinkedIn URL, or a domain and name.
-    category: enrichment
+    category: people
     method: POST
     path: /people/mobile-phone-finder
     timeout: 60s

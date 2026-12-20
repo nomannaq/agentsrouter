@@ -166,6 +166,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 ## Catalog rules
 
 - One file per provider, `internal/catalog/providers/<provider>.yaml`, validated strictly by the test and again at startup, in `services.New`. `exa.yaml` is the reference example.
+- Each tool has one `category`, chosen by what the tool does, from the list in `catalog.go` (`Category.Label` names each one). A provider's categories are those of its tools. Add a category only when no existing one fits a tool.
 - Each provider's `approval` says whether we may serve it on our key (`resale`) and with a customer's own key (`byok`). Both are off unless set, with evidence and `reviewed_at`; `TestApprovals` lists every approved provider.
 - `cost` is what the provider charges us, `price` what we charge. Keep both, even while equal. `cost` and `auth` are never public: public API types are separate and don't have those fields. (Go includes untagged fields in JSON, so a missing tag hides nothing.)
 - Pricing is a list of lines that add up. `when` applies a line only for certain enum values; `units` charges per started block of `per` results above `free`, counted at `response`. `MaxCharge` is what to reserve, `ActualCharge` what to settle.

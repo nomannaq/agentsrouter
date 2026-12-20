@@ -19,7 +19,7 @@ tools:
   - id: domain-search
     name: Domain search
     description: List the email addresses found for a company domain, with names and positions.
-    category: enrichment
+    category: people
     method: GET
     path: /domain-search
     timeout: 30s
@@ -42,7 +42,7 @@ tools:
   - id: email-finder
     name: Email finder
     description: Find a person's work email from their name and company domain.
-    category: enrichment
+    category: people
     method: GET
     path: /email-finder
     timeout: 30s
@@ -66,7 +66,7 @@ tools:
   - id: email-verifier
     name: Email verifier
     description: Check whether an email address is deliverable.
-    category: enrichment
+    category: email-verification
     method: GET
     path: /email-verifier
     timeout: 30s

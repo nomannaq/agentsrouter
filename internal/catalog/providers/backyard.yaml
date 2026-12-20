@@ -20,7 +20,7 @@ tools:
   - id: product
     name: Product details
     description: Get a Home Depot product listing by item ID.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -40,7 +40,7 @@ tools:
   - id: search
     name: Product search
     description: Search Home Depot by keyword.
-    category: search
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -55,7 +55,7 @@ tools:
   - id: reviews
     name: Product reviews
     description: Get customer reviews for a Home Depot product.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -69,7 +69,7 @@ tools:
   - id: category
     name: Category listings
     description: Get product listings from a Home Depot category.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -84,7 +84,7 @@ tools:
   - id: questions
     name: Product questions
     description: Get customer questions and answers for a Home Depot product.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s

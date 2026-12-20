@@ -14,7 +14,7 @@ tools:
   - id: company-lookup
     name: Company profile
     description: Retrieve the basic profile of a Dutch Business Register entry.
-    category: data
+    category: companies
     method: GET
     path: /basisprofielen/{kvkNummer}
     timeout: 20s
@@ -33,7 +33,7 @@ tools:
   - id: company-owner
     name: Registered owner
     description: Retrieve registered owner details by KVK number.
-    category: data
+    category: companies
     method: GET
     path: /basisprofielen/{kvkNummer}/eigenaar
     timeout: 20s
@@ -52,7 +52,7 @@ tools:
   - id: main-branch
     name: Main branch
     description: Retrieve the main establishment of a Dutch Business Register entry.
-    category: data
+    category: companies
     method: GET
     path: /basisprofielen/{kvkNummer}/hoofdvestiging
     timeout: 20s
@@ -71,7 +71,7 @@ tools:
   - id: company-branches
     name: Company branches
     description: List the establishments associated with a Dutch Business Register entry.
-    category: data
+    category: companies
     method: GET
     path: /basisprofielen/{kvkNummer}/vestigingen
     timeout: 20s
@@ -89,7 +89,7 @@ tools:
   - id: branch-lookup
     name: Branch profile
     description: Retrieve establishment details including activities and registered addresses.
-    category: data
+    category: companies
     method: GET
     path: /vestigingsprofielen/{vestigingsnummer}
     timeout: 20s
@@ -108,7 +108,7 @@ tools:
   - id: company-names
     name: Registered company names
     description: Retrieve statutory names and trade names by KVK number.
-    category: data
+    category: companies
     method: GET
     path: /naamgevingen/kvknummer/{kvkNummer}
     timeout: 20s

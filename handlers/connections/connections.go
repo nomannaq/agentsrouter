@@ -16,6 +16,7 @@ import (
 
 	"app/handlers/orgs"
 	"app/internal/accounts"
+	"app/internal/catalog"
 	"app/models"
 	"app/policies"
 	"app/services"
@@ -39,6 +40,13 @@ type listedProvider struct {
 	Homepage   string `json:"homepage"`
 	DataRegion string `json:"data_region"`
 	ToolCount  int    `json:"tool_count"`
+	// Categories are the distinct categories of the provider's tools, sorted by label.
+	Categories []listedCategory `json:"categories"`
+}
+
+type listedCategory struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
 }
 
 type storeConnection struct {
@@ -109,6 +117,7 @@ func Index(r *web.Request) *web.Response {
 				Homepage:   provider.Homepage,
 				DataRegion: string(provider.DataRegion),
 				ToolCount:  len(provider.Tools),
+				Categories: categoriesOf(provider),
 			})
 		}
 	}
@@ -200,4 +209,16 @@ func finish(r *web.Request, err error, status string) *web.Response {
 	}
 
 	return web.RedirectRoute("connections")
+}
+
+// categoriesOf lists each category of the provider's tools once, sorted by label.
+func categoriesOf(p catalog.Provider) []listedCategory {
+	var out []listedCategory
+	for _, tool := range p.Tools {
+		if !slices.ContainsFunc(out, func(c listedCategory) bool { return c.Value == string(tool.Category) }) {
+			out = append(out, listedCategory{Value: string(tool.Category), Label: tool.Category.Label()})
+		}
+	}
+	slices.SortFunc(out, func(a, b listedCategory) int { return cmp.Compare(a.Label, b.Label) })
+	return out
 }

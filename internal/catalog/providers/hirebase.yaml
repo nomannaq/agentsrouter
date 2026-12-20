@@ -11,7 +11,7 @@ tools:
   - id: job-search
     name: Job search
     description: Search job postings by title, keyword, location type, seniority and date.
-    category: data
+    category: companies
     method: POST
     path: /jobs/search
     timeout: 60s

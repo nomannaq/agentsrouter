@@ -17,7 +17,7 @@ tools:
   - id: company
     name: Company record
     description: Collect a full multi-source company record by Coresignal ID or profile shorthand name.
-    category: enrichment
+    category: companies
     method: GET
     path: /company_multi_source/collect/{company_id}
     timeout: 60s
@@ -36,7 +36,7 @@ tools:
   - id: employee
     name: Employee record
     description: Collect a full multi-source employee record by Coresignal ID or profile shorthand name.
-    category: enrichment
+    category: people
     method: GET
     path: /employee_multi_source/collect/{employee_id}
     timeout: 60s
@@ -53,7 +53,7 @@ tools:
   - id: job
     name: Job posting record
     description: Collect a full multi-source job posting by Coresignal job ID.
-    category: enrichment
+    category: companies
     method: GET
     path: /job_multi_source/collect/{job_id}
     timeout: 60s

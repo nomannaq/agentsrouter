@@ -14,7 +14,7 @@ tools:
   - id: email-verification
     name: Verify email address
     description: "Check deliverability and identify risky, disposable and role addresses."
-    category: enrichment
+    category: email-verification
     method: GET
     path: /api/v3
     timeout: 65s

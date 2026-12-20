@@ -19,7 +19,7 @@ tools:
   - id: product
     name: Product details
     description: Get a Walmart product listing by item ID.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -39,7 +39,7 @@ tools:
   - id: product-ca
     name: Canadian product details
     description: Get Walmart Canada product details for a given store.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -54,7 +54,7 @@ tools:
   - id: search
     name: Product search
     description: Search Walmart US or Canada by keyword.
-    category: search
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -69,7 +69,7 @@ tools:
   - id: reviews
     name: Product reviews
     description: Get reviews for a Walmart US product.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -82,7 +82,7 @@ tools:
   - id: autocomplete
     name: Search suggestions
     description: Get Walmart US search suggestions for a partial keyword.
-    category: search
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -95,7 +95,7 @@ tools:
   - id: category
     name: Category listings
     description: Get product listings in a Walmart US category.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -109,7 +109,7 @@ tools:
   - id: seller-profile
     name: Seller profile
     description: Get a Walmart US marketplace seller profile.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s

@@ -16,7 +16,7 @@ tools:
   - id: verify
     name: Verify an email
     description: Check whether an email address can receive mail.
-    category: enrichment
+    category: email-verification
     method: POST
     path: /check/single
     timeout: 60s

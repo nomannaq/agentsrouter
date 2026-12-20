@@ -12,7 +12,7 @@ tools:
   - id: company
     name: Company lookup
     description: Look up a company by its domain and return its profile.
-    category: enrichment
+    category: companies
     method: GET
     path: /companies/{domain}
     timeout: 30s

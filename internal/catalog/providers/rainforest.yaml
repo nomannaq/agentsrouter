@@ -23,7 +23,7 @@ tools:
   - id: product
     name: Product details
     description: Get Amazon listing details, prices, and top reviews for an ASIN.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -43,7 +43,7 @@ tools:
   - id: search
     name: Product search
     description: Search Amazon products by keyword.
-    category: search
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -58,7 +58,7 @@ tools:
   - id: offers
     name: Product offers
     description: Get marketplace seller offers for an Amazon product.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -73,7 +73,7 @@ tools:
   - id: stock-estimate
     name: Stock estimate
     description: Estimate stock for an Amazon product.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 90s
@@ -94,7 +94,7 @@ tools:
   - id: bestsellers
     name: Best sellers
     description: Get Amazon best sellers for a category.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -108,7 +108,7 @@ tools:
   - id: category
     name: Category listings
     description: Get products listed in an Amazon category.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -122,7 +122,7 @@ tools:
   - id: also-bought
     name: Also bought
     description: Get products frequently bought with an Amazon listing.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -136,7 +136,7 @@ tools:
   - id: seller-profile
     name: Seller profile
     description: Get an Amazon marketplace seller profile.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -150,7 +150,7 @@ tools:
   - id: seller-feedback
     name: Seller feedback
     description: Get feedback for an Amazon marketplace seller.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -164,7 +164,7 @@ tools:
   - id: seller-products
     name: Seller products
     description: Get products listed by an Amazon marketplace seller.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -178,7 +178,7 @@ tools:
   - id: reviewer-profile
     name: Reviewer profile
     description: Get an Amazon reviewer’s public profile.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -192,7 +192,7 @@ tools:
   - id: autocomplete
     name: Search suggestions
     description: Get Amazon search suggestions for a partial keyword.
-    category: search
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -206,7 +206,7 @@ tools:
   - id: author
     name: Author page
     description: Get an Amazon author page by author ASIN.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -220,7 +220,7 @@ tools:
   - id: brand-store
     name: Brand store
     description: Get an Amazon brand store page by store ID.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -234,7 +234,7 @@ tools:
   - id: charts
     name: Book charts
     description: Get the book rankings on an Amazon Charts page.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -247,7 +247,7 @@ tools:
   - id: gtin-from-asin
     name: GTIN from ASIN
     description: Look up identifiers such as UPC or ISBN for an Amazon listing.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -261,7 +261,7 @@ tools:
   - id: deals
     name: Deals
     description: Get a page of Amazon deals for a marketplace.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s

@@ -16,7 +16,7 @@ tools:
   - id: email-finder
     name: Find an email
     description: Find a person's work email from their name and company.
-    category: enrichment
+    category: people
     method: GET
     path: /people/email
     timeout: 30s

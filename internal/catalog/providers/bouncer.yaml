@@ -11,7 +11,7 @@ tools:
   - id: email-verification
     name: Verify email address
     description: "Check deliverability and retrieve account and domain signals for an email address."
-    category: enrichment
+    category: email-verification
     method: GET
     path: /v1.1/email/verify
     timeout: 20s
@@ -31,7 +31,7 @@ tools:
   - id: domain-verification
     name: Verify email domain
     description: "Check a domain's MX records and whether it accepts mail addressed to any mailbox."
-    category: enrichment
+    category: email-verification
     method: GET
     path: /v1.1/domain
     timeout: 30s

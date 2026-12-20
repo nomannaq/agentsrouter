@@ -15,7 +15,7 @@ tools:
   - id: company
     name: Company enrichment
     description: Look up a company by its domain and return its profile.
-    category: enrichment
+    category: companies
     method: GET
     path: /companies/enrich
     timeout: 60s
@@ -33,7 +33,7 @@ tools:
   - id: company-search
     name: Company search
     description: Find companies matching a description in plain language.
-    category: enrichment
+    category: companies
     method: POST
     path: /companies/search
     timeout: 60s
@@ -55,7 +55,7 @@ tools:
   - id: similar-companies
     name: Similar companies
     description: Find companies similar to up to 10 example domains.
-    category: enrichment
+    category: companies
     method: POST
     path: /companies/search
     timeout: 60s
@@ -88,7 +88,7 @@ tools:
   - id: people-search
     name: People search
     description: Find people matching a description in plain language.
-    category: enrichment
+    category: people
     method: POST
     path: /people/search
     timeout: 60s

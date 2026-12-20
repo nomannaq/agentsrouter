@@ -16,7 +16,7 @@ tools:
   - id: lookup
     name: IP lookup
     description: Location, connection, company and threat data for one IP address.
-    category: data
+    category: location
     method: GET
     path: /{ip}
     timeout: 15s

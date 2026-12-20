@@ -10,7 +10,7 @@ tools:
   - id: weather-alert
     name: Weather alert details
     description: Get the full text and details of a weather alert by ID.
-    category: data
+    category: location
     method: GET
     path: /data/4.0/onecall/alert/{alert_id}
     timeout: 15s

@@ -12,7 +12,7 @@ tools:
   - id: person-email
     name: Find a person's email
     description: Find a person's email from their name and company, or from their LinkedIn URL.
-    category: enrichment
+    category: people
     method: POST
     path: /find-email/person
     timeout: 60s
@@ -35,7 +35,7 @@ tools:
   - id: company-emails
     name: Find a company's emails
     description: Find up to 20 email addresses at a company.
-    category: enrichment
+    category: people
     method: POST
     path: /find-email/company
     timeout: 60s
@@ -54,7 +54,7 @@ tools:
   - id: decision-maker
     name: Find a decision maker's email
     description: Find the email of a company's decision maker in a given function, such as the CEO or head of sales.
-    category: enrichment
+    category: people
     method: POST
     path: /find-email/decision-maker
     timeout: 60s
@@ -81,7 +81,7 @@ tools:
   - id: verify-email
     name: Verify an email
     description: Check whether an email address is valid, risky or invalid.
-    category: enrichment
+    category: email-verification
     method: POST
     path: /verify-email
     timeout: 60s

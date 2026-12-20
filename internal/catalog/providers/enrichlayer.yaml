@@ -15,7 +15,7 @@ tools:
   - id: person-lookup
     name: Find a person's profile
     description: Find a person's professional profile from their name and company.
-    category: enrichment
+    category: people
     method: GET
     path: /profile/resolve
     timeout: 60s

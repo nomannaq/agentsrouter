@@ -12,7 +12,7 @@ tools:
   - id: brand
     name: Brand lookup
     description: Look up a company's brand by domain, name, email or ticker, including logos, colors, fonts and styleguide.
-    category: enrichment
+    category: companies
     method: POST
     path: /brand
     timeout: 2m

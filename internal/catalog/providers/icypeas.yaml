@@ -17,7 +17,7 @@ tools:
   - id: profile
     name: LinkedIn profile
     description: Read a public LinkedIn profile and return it as structured data.
-    category: enrichment
+    category: people
     method: GET
     path: /scrape/profile
     timeout: 60s

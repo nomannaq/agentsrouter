@@ -79,6 +79,10 @@ func TestConnectionsShowOnlyCurrentOrgMetadata(t *testing.T) {
 				"homepage":    "https://hunter.io",
 				"data_region": "eu",
 				"tool_count":  3,
+				"categories": []any{
+					map[string]any{"value": "email-verification", "label": "Email verification"},
+					map[string]any{"value": "people", "label": "People & contacts"},
+				},
 			})
 			return
 		}
