@@ -15,7 +15,7 @@ tools:
   - id: email-finder
     name: Find an email
     description: Find a person's professional email from a LinkedIn URL, or a name and company.
-    category: enrichment
+    category: people
     method: POST
     path: /email
     timeout: 60s

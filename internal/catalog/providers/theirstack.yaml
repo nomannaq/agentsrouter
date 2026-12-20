@@ -15,7 +15,7 @@ tools:
   - id: job-search
     name: Job search
     description: Search job postings by title, country, technology and age.
-    category: data
+    category: companies
     method: POST
     path: /jobs/search
     timeout: 60s
@@ -41,7 +41,7 @@ tools:
   - id: company-search
     name: Company search
     description: Search companies by name, domain and country.
-    category: data
+    category: companies
     method: POST
     path: /companies/search
     timeout: 60s
@@ -64,7 +64,7 @@ tools:
   - id: technographics
     name: Company technologies
     description: List the technologies a company uses, found from its job postings.
-    category: data
+    category: companies
     method: POST
     path: /companies/technologies
     timeout: 60s

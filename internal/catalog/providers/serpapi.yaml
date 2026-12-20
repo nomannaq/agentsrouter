@@ -64,7 +64,7 @@ tools:
   - id: google-maps
     name: Google Maps
     description: Places from Google Maps for a query, or one place's details.
-    category: data
+    category: location
     method: GET
     path: /search
     timeout: 60s

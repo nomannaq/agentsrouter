@@ -130,9 +130,7 @@ func (v *problems) tool(t Tool, now time.Time) {
 	if blank(t.Name) || blank(t.Description) {
 		v.add("name and description required")
 	}
-	switch t.Category {
-	case CategorySearch, CategoryScraping, CategoryEnrichment, CategoryData:
-	default:
+	if t.Category.Label() == "" {
 		v.add("unknown category")
 	}
 	switch t.Method {

@@ -12,6 +12,7 @@ export type Provider = {
     homepage: string;
     data_region: string;
     tool_count: number;
+    categories: { value: string; label: string }[];
 };
 
 const logoFiles = import.meta.glob('../../../images/providers/*.{svg,png}', { eager: true, import: 'default' });

@@ -18,7 +18,7 @@ tools:
   - id: person-enrich
     name: Person enrichment
     description: Match one person by email, profile URL or name and company, and return their profile.
-    category: enrichment
+    category: people
     method: GET
     path: /person/enrich
     timeout: 30s
@@ -41,7 +41,7 @@ tools:
   - id: company-enrich
     name: Company enrichment
     description: Match one company by name, website, ticker or profile URL, and return its profile.
-    category: enrichment
+    category: companies
     method: GET
     path: /company/enrich
     timeout: 30s
@@ -63,7 +63,7 @@ tools:
   - id: person-search
     name: Person search
     description: Find people matching an SQL query over the People Data Labs person dataset.
-    category: enrichment
+    category: people
     method: GET
     path: /person/search
     timeout: 60s
@@ -84,7 +84,7 @@ tools:
   - id: company-search
     name: Company search
     description: Find companies matching an SQL query over the People Data Labs company dataset.
-    category: enrichment
+    category: companies
     method: GET
     path: /company/search
     timeout: 60s

@@ -14,7 +14,7 @@ tools:
   - id: find-email
     name: Find an email
     description: Find a person's verified work email from their name and company.
-    category: enrichment
+    category: people
     method: GET
     path: /v6/findEmail
     timeout: 60s
@@ -34,7 +34,7 @@ tools:
   - id: enrich
     name: Enrich a person or company
     description: Person and company data from a profile URL or email, or from a name and company.
-    category: enrichment
+    category: people
     method: GET
     path: /v2/full
     timeout: 60s

@@ -16,7 +16,7 @@ tools:
   - id: phone-validation
     name: Validate a phone number
     description: Check whether a phone number is valid and active, with its line type and carrier.
-    category: enrichment
+    category: phone
     method: GET
     path: /3.0/phone_intel
     timeout: 30s
@@ -34,7 +34,7 @@ tools:
   - id: real-contact
     name: Grade a contact
     description: Check that a name, phone and email belong together, with contact grades.
-    category: enrichment
+    category: phone
     method: GET
     path: /2.0/real_contact
     timeout: 30s
@@ -54,7 +54,7 @@ tools:
   - id: reverse-phone
     name: Reverse phone lookup
     description: Find the owners of a phone number and their addresses.
-    category: enrichment
+    category: phone
     method: GET
     path: /3.2/phone
     timeout: 30s

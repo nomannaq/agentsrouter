@@ -18,7 +18,7 @@ tools:
   - id: post
     name: Post lookup
     description: Get one post by its ID.
-    category: data
+    category: social
     method: GET
     path: /tweets/{id}
     timeout: 15s
@@ -36,7 +36,7 @@ tools:
   - id: user
     name: User lookup
     description: Get one user by numeric ID.
-    category: data
+    category: social
     method: GET
     path: /users/{id}
     timeout: 15s
@@ -54,7 +54,7 @@ tools:
   - id: user-by-username
     name: User lookup by username
     description: Get one user by username.
-    category: data
+    category: social
     method: GET
     path: /users/by/username/{username}
     timeout: 15s
@@ -71,7 +71,7 @@ tools:
   - id: search-recent
     name: Recent search
     description: Search posts from the last 7 days.
-    category: search
+    category: social
     method: GET
     path: /tweets/search/recent
     timeout: 30s
@@ -96,7 +96,7 @@ tools:
   - id: user-posts
     name: User timeline
     description: Posts by one user, newest first.
-    category: data
+    category: social
     method: GET
     path: /users/{id}/tweets
     timeout: 30s

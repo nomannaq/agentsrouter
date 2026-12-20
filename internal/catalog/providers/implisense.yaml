@@ -19,7 +19,7 @@ tools:
   - id: search
     name: Search German companies
     description: Full-text search over German register companies.
-    category: data
+    category: companies
     method: POST
     path: /search
     timeout: 30s
@@ -38,7 +38,7 @@ tools:
   - id: company
     name: German company profile
     description: Basic profile of one German company by Implisense ID.
-    category: data
+    category: companies
     method: GET
     path: /companies/{id}
     timeout: 30s

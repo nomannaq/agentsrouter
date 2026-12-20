@@ -16,7 +16,7 @@ tools:
   - id: search-organizations
     name: Search German companies
     description: Find companies in the German commercial register by name, up to 30 per page.
-    category: data
+    category: companies
     method: GET
     path: /search-organizations
     timeout: 60s
@@ -36,7 +36,7 @@ tools:
   - id: fetch-organization
     name: German company profile
     description: Register details for one German company, by name, register number (e.g. Ansbach HRB 6089) or entity ID.
-    category: data
+    category: companies
     method: GET
     path: /fetch-organization
     timeout: 2m

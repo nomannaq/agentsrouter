@@ -10,7 +10,7 @@ tools:
   - id: verify
     name: Verify an email
     description: Check whether an email address can receive mail. Power mode runs the full checks.
-    category: enrichment
+    category: email-verification
     method: GET
     path: /verify
     timeout: 90s

@@ -16,7 +16,7 @@ tools:
   - id: company-lookup
     name: Company lookup
     description: Retrieve legal and business information for a French company or establishment.
-    category: data
+    category: companies
     method: GET
     path: /v2/company.json/{registration_number}
     timeout: 20s
@@ -37,7 +37,7 @@ tools:
   - id: company-enrich
     name: Company enrichment
     description: Match a French company using its name and optional address or domain.
-    category: enrichment
+    category: companies
     method: GET
     path: /v2/company.json
     timeout: 20s
@@ -59,7 +59,7 @@ tools:
   - id: search
     name: Company search
     description: Search company summaries by keyword or registered name.
-    category: search
+    category: companies
     method: GET
     path: /v2/companies.json
     timeout: 20s
@@ -81,7 +81,7 @@ tools:
   - id: search-by-officer
     name: Companies by officer
     description: Search for French companies associated with a named legal officer.
-    category: search
+    category: companies
     method: GET
     path: /v2/companies.json
     timeout: 20s
@@ -102,7 +102,7 @@ tools:
   - id: search-by-contact-role
     name: Companies by contact role
     description: Find French companies with contacts matching a role query.
-    category: search
+    category: companies
     method: GET
     path: /v2/companies.json
     timeout: 20s
@@ -122,7 +122,7 @@ tools:
   - id: contact-enrich
     name: Contact enrichment
     description: Match a named professional to company contact information.
-    category: enrichment
+    category: people
     method: GET
     path: /v2/contact.json
     timeout: 20s
@@ -143,7 +143,7 @@ tools:
   - id: company-contacts
     name: Company contacts
     description: Return a bounded list of professional contacts for a French company by SIREN.
-    category: data
+    category: people
     method: GET
     path: /v2/contacts.json/{registration_number}
     timeout: 20s
@@ -165,7 +165,7 @@ tools:
   - id: financial-statements
     name: Company financial statements
     description: Retrieve available French statutory accounts or financial indicators.
-    category: data
+    category: companies
     method: GET
     path: /v2/financial/statements.json/{registration_number}
     timeout: 20s
@@ -185,7 +185,7 @@ tools:
   - id: company-events
     name: Company events
     description: Retrieve reported strategic events for a French company or establishment.
-    category: data
+    category: companies
     method: GET
     path: /v2/events.json/{registration_number}
     timeout: 20s
@@ -203,7 +203,7 @@ tools:
   - id: bodacc-notices
     name: BODACC notices
     description: Retrieve French official civil and commercial notices by SIREN.
-    category: data
+    category: companies
     method: GET
     path: /v2/bodacc.json/{registration_number}
     timeout: 20s

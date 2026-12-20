@@ -13,7 +13,7 @@ tools:
   - id: company-lookup
     name: Company lookup
     description: Retrieve a registered company by name and optionally its city.
-    category: data
+    category: companies
     method: GET
     path: /company/v1/company
     timeout: 20s
@@ -35,7 +35,7 @@ tools:
   - id: company-publications
     name: Company publications
     description: Retrieve registry publication metadata for a named company.
-    category: data
+    category: companies
     method: GET
     path: /company/v1/publications
     timeout: 20s
@@ -59,7 +59,7 @@ tools:
   - id: person-lookup
     name: Registry person lookup
     description: Retrieve a registry person using the North Data identifier from a company record.
-    category: data
+    category: companies
     method: GET
     path: /person/v1/person
     timeout: 20s
@@ -78,7 +78,7 @@ tools:
   - id: person-publications
     name: Person publications
     description: Retrieve registry publication metadata for a North Data person identifier.
-    category: data
+    category: companies
     method: GET
     path: /person/v1/publications
     timeout: 20s
@@ -101,7 +101,7 @@ tools:
   - id: publication-lookup
     name: Registry publication lookup
     description: Retrieve metadata for one North Data publication identifier.
-    category: data
+    category: companies
     method: GET
     path: /pub/v1/publications
     timeout: 20s
@@ -121,7 +121,7 @@ tools:
   - id: search
     name: Company search
     description: Search North Data for matching legal entities.
-    category: search
+    category: companies
     method: GET
     path: /search/v1/universal
     timeout: 20s
@@ -142,7 +142,7 @@ tools:
   - id: advanced-search
     name: Company keyword search
     description: Search registered companies by activity keywords and optional city.
-    category: search
+    category: companies
     method: GET
     path: /search/v1/power
     timeout: 20s

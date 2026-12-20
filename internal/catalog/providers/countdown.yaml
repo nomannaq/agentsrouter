@@ -18,7 +18,7 @@ tools:
   - id: product
     name: Product details
     description: Get an eBay product listing by identifier.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -38,7 +38,7 @@ tools:
   - id: search
     name: Product search
     description: Search eBay listings by keyword.
-    category: search
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -52,7 +52,7 @@ tools:
   - id: reviews
     name: Product reviews
     description: Get eBay product reviews by identifier.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -66,7 +66,7 @@ tools:
   - id: autocomplete
     name: Search suggestions
     description: Get eBay search suggestions for a partial keyword.
-    category: search
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -80,7 +80,7 @@ tools:
   - id: seller-profile
     name: Seller profile
     description: Get an eBay seller profile by username.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s
@@ -94,7 +94,7 @@ tools:
   - id: seller-feedback
     name: Seller feedback
     description: Get eBay feedback for a seller by username.
-    category: data
+    category: ecommerce
     method: GET
     path: /request
     timeout: 60s

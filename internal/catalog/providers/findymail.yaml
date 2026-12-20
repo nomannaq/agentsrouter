@@ -18,7 +18,7 @@ tools:
   - id: email-finder
     name: Find an email by name
     description: Find a person's verified work email from their name and company domain.
-    category: enrichment
+    category: people
     method: POST
     path: /search/name
     timeout: 60s
@@ -37,7 +37,7 @@ tools:
   - id: email-from-linkedin
     name: Find an email from LinkedIn
     description: Find a person's verified work email from their LinkedIn profile URL.
-    category: enrichment
+    category: people
     method: POST
     path: /search/business-profile
     timeout: 60s
@@ -54,7 +54,7 @@ tools:
   - id: phone-finder
     name: Find a phone number
     description: Find a US person's phone number from their LinkedIn profile URL. Returns nothing for EU citizens.
-    category: enrichment
+    category: people
     method: POST
     path: /search/phone
     timeout: 60s
@@ -73,7 +73,7 @@ tools:
   - id: company
     name: Company lookup
     description: Look up a company's name, domain, size and industry.
-    category: enrichment
+    category: companies
     method: POST
     path: /search/company
     timeout: 60s

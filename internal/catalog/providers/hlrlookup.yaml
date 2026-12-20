@@ -17,7 +17,7 @@ tools:
   - id: hlr
     name: HLR lookup
     description: Check whether a mobile number is live and connected, and which network serves it.
-    category: enrichment
+    category: phone
     method: POST
     path: /hlr-lookup
     timeout: 30s
@@ -36,7 +36,7 @@ tools:
   - id: mnp
     name: Number portability lookup
     description: Find a mobile number's current network and whether it was ported.
-    category: enrichment
+    category: phone
     method: POST
     path: /mnp-lookup
     timeout: 30s
@@ -54,7 +54,7 @@ tools:
   - id: number-type
     name: Number type lookup
     description: Tell whether a phone number is a landline, mobile, toll-free, VoIP or other type.
-    category: enrichment
+    category: phone
     method: POST
     path: /nt-lookup
     timeout: 30s

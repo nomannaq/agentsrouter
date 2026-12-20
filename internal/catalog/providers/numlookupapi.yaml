@@ -15,7 +15,7 @@ tools:
   - id: phone-validation
     name: Validate phone number
     description: "Check numbering-plan validity and retrieve carrier, line type, location and number formats."
-    category: enrichment
+    category: phone
     method: GET
     path: /v1/validate/{number}
     timeout: 15s

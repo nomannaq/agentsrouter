@@ -15,7 +15,7 @@ tools:
   - id: tiktok-profile
     name: TikTok profile
     description: Public profile and stats of a TikTok account.
-    category: data
+    category: social
     method: GET
     path: /tiktok/profile
     timeout: 60s
@@ -34,7 +34,7 @@ tools:
   - id: instagram-profile
     name: Instagram profile
     description: Public profile and recent posts of an Instagram account.
-    category: data
+    category: social
     method: GET
     path: /instagram/profile
     timeout: 60s
@@ -53,7 +53,7 @@ tools:
   - id: youtube-video
     name: YouTube video
     description: Details and stats of a YouTube video.
-    category: data
+    category: social
     method: GET
     path: /youtube/video
     timeout: 60s

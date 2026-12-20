@@ -11,7 +11,7 @@ tools:
   - id: screenshot
     name: Screenshot a page
     description: Take a screenshot of a web page.
-    category: scraping
+    category: screenshots
     method: GET
     path: /urltoimage
     timeout: 60s

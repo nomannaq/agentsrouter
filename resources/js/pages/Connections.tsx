@@ -1,5 +1,20 @@
 import { usePage } from '@inertiajs/react';
-import { Grid2x2Icon, ListIcon } from '@solar-icons/react/linear';
+import {
+    Buildings2Icon,
+    CameraIcon,
+    Cart3Icon,
+    ChartSquareIcon,
+    ChatRoundDotsIcon,
+    CodeIcon,
+    Grid2x2Icon,
+    LetterIcon,
+    ListIcon,
+    MagnifierIcon,
+    MapPointIcon,
+    PhoneIcon,
+    UsersGroupRoundedIcon,
+    WidgetIcon,
+} from '@solar-icons/react/linear';
 import { useState } from 'react';
 
 import { Connect, ConnectionActions, RequestProvider } from '@/components/connections/dialogs';
@@ -24,6 +39,7 @@ export default function Connections({ connections, providers, can_manage }: Prop
     const { flash } = usePage();
     const [query, setQuery] = useState('');
     const [grid, setGrid] = useState(false);
+    const [category, setCategory] = useState('');
     const rows = new Map<string, ProviderRow>(
         providers.map((provider) => [provider.id, { id: provider.id, name: provider.name, provider }]),
     );
@@ -33,9 +49,21 @@ export default function Connections({ connections, providers, can_manage }: Prop
         rows.set(id, { id, name: provider?.name ?? connection.provider_name, provider, connection });
     }
 
+    // Each category with how many listed providers have a tool in it, most common first.
+    const categories = new Map<string, { label: string; count: number }>();
+    for (const { provider } of rows.values()) {
+        for (const { value, label } of provider?.categories ?? []) {
+            categories.set(value, { label, count: (categories.get(value)?.count ?? 0) + 1 });
+        }
+    }
+    const categoryList = [...categories.entries()].sort(
+        ([, a], [, b]) => b.count - a.count || a.label.localeCompare(b.label),
+    );
+
     const search = query.trim().toLocaleLowerCase();
     const matches = [...rows.values()]
         .filter(({ name }) => name.toLocaleLowerCase().includes(search))
+        .filter(({ provider }) => !category || provider?.categories.some(({ value }) => value === category))
         .sort((a, b) => Number(Boolean(b.connection)) - Number(Boolean(a.connection)) || a.name.localeCompare(b.name));
 
     return (
@@ -90,8 +118,35 @@ export default function Connections({ connections, providers, can_manage }: Prop
                             <RequestProvider />
                         </div>
                     </div>
+                    {categoryList.length > 1 && (
+                        <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2">
+                            <CategoryButton
+                                icon={WidgetIcon}
+                                label="All"
+                                count={rows.size}
+                                selected={!category}
+                                onClick={() => setCategory('')}
+                            />
+                            {categoryList.map(([value, { label, count }]) => (
+                                <CategoryButton
+                                    key={value}
+                                    icon={categoryIcons[value]}
+                                    label={label}
+                                    count={count}
+                                    selected={category === value}
+                                    onClick={() => setCategory(category === value ? '' : value)}
+                                />
+                            ))}
+                        </div>
+                    )}
                     {matches.length === 0 ? (
-                        <EmptyState title={`No providers match “${query.trim()}”`}>
+                        <EmptyState
+                            title={
+                                query.trim()
+                                    ? `No providers match “${query.trim()}”`
+                                    : 'No providers in this category yet'
+                            }
+                        >
                             <RequestProvider />
                         </EmptyState>
                     ) : (
@@ -137,6 +192,9 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
                                     {provider.tool_count} {provider.tool_count === 1 ? 'tool' : 'tools'}
                                 </span>
                                 {provider.data_region === 'eu' && <span>· EU</span>}
+                                {provider.categories.length > 0 && (
+                                    <span>· {provider.categories.map(({ label }) => label).join(', ')}</span>
+                                )}
                             </>
                         ) : (
                             'No longer available'
@@ -170,5 +228,42 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
                 </div>
             )}
         </li>
+    );
+}
+
+// Keyed by catalog.Category; a category without an entry shows no icon.
+const categoryIcons: Record<string, typeof MagnifierIcon> = {
+    search: MagnifierIcon,
+    scraping: CodeIcon,
+    screenshots: CameraIcon,
+    people: UsersGroupRoundedIcon,
+    'email-verification': LetterIcon,
+    phone: PhoneIcon,
+    companies: Buildings2Icon,
+    ecommerce: Cart3Icon,
+    social: ChatRoundDotsIcon,
+    finance: ChartSquareIcon,
+    location: MapPointIcon,
+};
+
+function CategoryButton({
+    icon: Icon,
+    label,
+    count,
+    selected,
+    onClick,
+}: {
+    icon?: typeof MagnifierIcon;
+    label: string;
+    count: number;
+    selected: boolean;
+    onClick: () => void;
+}) {
+    return (
+        <Button variant={selected ? 'secondary' : 'outline'} size="sm" aria-pressed={selected} onClick={onClick}>
+            {Icon && <Icon data-icon="inline-start" />}
+            {label}
+            <span className="text-muted-foreground tabular-nums">{count}</span>
+        </Button>
     );
 }

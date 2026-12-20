@@ -12,7 +12,7 @@ tools:
   - id: email-finder
     name: Find an email
     description: Find a person's work email from their name and company.
-    category: enrichment
+    category: people
     method: POST
     path: /email-finder
     timeout: 60s
@@ -37,7 +37,7 @@ tools:
   - id: email-validation
     name: Validate an email
     description: Check whether an email address can receive mail.
-    category: enrichment
+    category: email-verification
     method: POST
     path: /email-validation
     timeout: 60s

@@ -47,14 +47,53 @@ const (
 	ResaleAgreement Resale = "agreement"
 )
 
+// Category is what a tool does, from a fixed list a customer can browse by.
+// A provider's categories are the set of its tools' categories.
 type Category string
 
 const (
-	CategorySearch     Category = "search"
-	CategoryScraping   Category = "scraping"
-	CategoryEnrichment Category = "enrichment"
-	CategoryData       Category = "data"
+	CategorySearch            Category = "search"             // search the web or answer from web results
+	CategoryScraping          Category = "scraping"           // fetch, render or extract a given URL or site
+	CategoryScreenshots       Category = "screenshots"        // render a page to an image or PDF
+	CategoryPeople            Category = "people"             // find or enrich people and their contact details
+	CategoryEmailVerification Category = "email-verification" // check whether an email address is deliverable
+	CategoryPhone             Category = "phone"              // look up, validate or message phone numbers
+	CategoryCompanies         Category = "companies"          // company profiles, registries, tech stacks, job listings
+	CategoryEcommerce         Category = "ecommerce"          // product, price and marketplace data
+	CategorySocial            Category = "social"             // posts, profiles and metrics from social platforms
+	CategoryFinance           Category = "finance"            // stock, crypto and financial market data
+	CategoryLocation          Category = "location"           // places, local businesses, maps, IP lookup, weather
 )
+
+// Label is the category's name as customers see it. Unknown values have none.
+func (c Category) Label() string {
+	switch c {
+	case CategorySearch:
+		return "Web search"
+	case CategoryScraping:
+		return "Scraping & crawling"
+	case CategoryScreenshots:
+		return "Screenshots"
+	case CategoryPeople:
+		return "People & contacts"
+	case CategoryEmailVerification:
+		return "Email verification"
+	case CategoryPhone:
+		return "Phone & messaging"
+	case CategoryCompanies:
+		return "Companies & jobs"
+	case CategoryEcommerce:
+		return "E-commerce"
+	case CategorySocial:
+		return "Social media"
+	case CategoryFinance:
+		return "Finance & markets"
+	case CategoryLocation:
+		return "Places, maps & IP"
+	default:
+		return ""
+	}
+}
 
 type Method string
 

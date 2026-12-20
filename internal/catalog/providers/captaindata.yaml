@@ -13,7 +13,7 @@ tools:
   - id: person-lookup
     name: Find a person
     description: Find a LinkedIn profile by full name and optional company name.
-    category: enrichment
+    category: people
     method: GET
     path: /people/find
     timeout: 30s
@@ -32,7 +32,7 @@ tools:
   - id: person-enrich
     name: Enrich a person
     description: Get LinkedIn profile details from a profile URL.
-    category: enrichment
+    category: people
     method: GET
     path: /people/enrich
     timeout: 30s
@@ -51,7 +51,7 @@ tools:
   - id: company-by-domain
     name: Find a company by domain
     description: Resolve a company domain to a LinkedIn company profile.
-    category: enrichment
+    category: companies
     method: GET
     path: /companies/find
     timeout: 30s
@@ -70,7 +70,7 @@ tools:
   - id: company-by-name
     name: Find a company by name
     description: Resolve a company name to a LinkedIn company profile.
-    category: enrichment
+    category: companies
     method: GET
     path: /companies/find
     timeout: 30s
@@ -88,7 +88,7 @@ tools:
   - id: company-enrich
     name: Enrich a company
     description: Get company details from a LinkedIn company URL.
-    category: enrichment
+    category: companies
     method: GET
     path: /companies/enrich
     timeout: 30s
