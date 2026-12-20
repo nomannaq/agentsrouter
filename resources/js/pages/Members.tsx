@@ -108,7 +108,7 @@ function PeopleTable({ children, actions = true }: { children: ReactNode; action
         <Table className="min-w-[42rem] table-fixed">
             <colgroup>
                 <col className="w-2/5" />
-                <col className="w-24" />
+                <col className="w-28" />
                 <col />
                 {actions && <col className="w-32" />}
             </colgroup>

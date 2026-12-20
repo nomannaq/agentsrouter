@@ -36,9 +36,11 @@ Person avatars and status dots can stay circular. Keep control sizes, touch targ
 
 ## Colour and badges
 
-Use neutral backgrounds for controls, surfaces, and badges in both themes. Use the shared [role components](resources/js/components/role-label.tsx) for role badges, selectors, and role changes. Pair the label with a muted Solar icon: a crown for Owner, a shield for Admin, and a person for Member. Keep the text visible and hide the decorative icon from assistive technology.
+Badges share a fixed size of `5.5rem × 1.375rem` (88 × 22 px at a 16 px root) in both themes. Keep the existing square corners and choose short labels so the icon and text fit on one line. Size table columns and gaps to accommodate the full badge.
 
-Use [StatusBadge](resources/js/components/status-badge.tsx) for lifecycle states. It pairs a visible label with a small Solar icon. Use semantic colour on the icon where it helps distinguish the state. Keep inactive states muted. Static badges stay still, including in tables. The compact icon-and-label treatment takes inspiration from [beUI Animated Badge](https://beui.dev/components/motion/animated-badge) and [Spectrum UI Status Badge](https://ui.spectrumhq.in/docs/status-badge).
+Use the shared [role components](resources/js/components/role-label.tsx) for role badges, selectors, and role changes. Role badges use a neutral fill, border, and label with a small dot at the leading edge. Use amber for Owner, blue for Admin, and green for Member. Align the dot and label consistently across badges. Role selectors and menus use muted icons. Keep role text visible and hide decorative icons from assistive technology.
+
+Use [StatusBadge](resources/js/components/status-badge.tsx) for lifecycle states. Use a matching tint across the fill, outline, icon, and label where colour helps identify the state. Keep inactive states muted and static badges still. The compact treatment takes inspiration from [beUI Animated Badge](https://beui.dev/components/motion/animated-badge) and [Spectrum UI Status Badge](https://ui.spectrumhq.in/docs/status-badge).
 
 Destructive actions keep neutral backgrounds and use semantic text or icons. Keep field errors and keyboard focus clearly visible. Generated organisation and person avatars retain their seed-specific colours and patterns. The surrounding controls and surfaces stay neutral.
 

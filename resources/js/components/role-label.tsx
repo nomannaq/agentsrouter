@@ -26,8 +26,8 @@ export function RoleLabel({ role, className }: { role: string; className?: strin
 
 export function RoleBadge({ role }: { role: string }) {
     return (
-        <Badge variant="outline">
-            <RoleLabel role={role} />
+        <Badge variant="outline" data-role={role}>
+            <span className="truncate">{roleLabel(role)}</span>
         </Badge>
     );
 }
