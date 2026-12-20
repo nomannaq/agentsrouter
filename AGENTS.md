@@ -226,7 +226,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Frontend (resources/js/)
 
-- Inertia 3, React, TypeScript, Tailwind, shadcn/ui (Base UI), Lucide icons. Handlers pass props with `inertia.Render`; there is no separate API for the dashboard.
+- Inertia 3, React, TypeScript, Tailwind, shadcn/ui (Base UI), Solar icons (`@solar-icons/react/linear`; the `ui/` components keep Lucide, because the shadcn CLI cannot generate Solar). Solar's artwork is CC BY 4.0: the product must credit "Icons by 480 Design". Handlers pass props with `inertia.Render`; there is no separate API for the dashboard.
 - `app.tsx` picks the layout: none for pages in `standalone`, `auth-layout` for `pages/auth/`, the dashboard's for the rest.
 - Forms use Inertia's `<Form>` with `components/form-field.tsx`. One-time messages use `inertia.Flash(r, "status", ...)`.
 - `components/ui/` is shadcn-generated: don't hand-edit. Add one with `npx shadcn@latest add <name>`. Regenerating `sidebar` overwrites our `hooks/use-mobile.ts`; restore it.
@@ -235,8 +235,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Every empty state uses `components/empty-state.tsx` (box with a dotted border, no fill): an empty page, list or table, or a placeholder for something not built yet. Don't make another one. Don't use it for loading (`Skeleton`) or errors.
 - Money is formatted from micro-USD integers in `lib/money.ts` *(planned)*; never do arithmetic on floats.
 - Live data uses Inertia polling every few seconds. No Reverb in v1.
-- Theme: `app.css` holds shadcn's own tokens; `resources/css/design.css` adds ours (`brand`, `success`, `warning`, `info`, each with `-foreground`, `-subtle`, `-border`; `border-strong`; motion durations and easings) and restyles shadcn components through `data-slot` selectors, so `ui/` stays untouched. Use these tokens, never raw colours. Brand blue is rare: the active nav item, links, focus.
-- Motion is quiet: popups and dialogs use the duration tokens with `ease-out`, nothing bounces. The gooey `liquid-gooey` effect is only for the sidebar's active item (`components/liquid-nav.tsx`); tables, logs, money, forms, destructive and security screens don't animate. Every animation has a `prefers-reduced-motion` fallback.
+- Follow [Design.MD](Design.MD) for theme tokens, corners, frames, navigation, form dialogs, and motion. Apply shared visual changes in `resources/css/design.css` through `data-slot` selectors and keep the design reference in step with the implementation.
 
 ## Adding things
 

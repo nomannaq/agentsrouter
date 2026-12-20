@@ -1,8 +1,8 @@
 import { Form, Link } from '@inertiajs/react';
-import { CheckIcon, CopyIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon } from '@solar-icons/react/linear';
 import { useState } from 'react';
 
-import { FormField } from '@/components/form-field';
+import { FieldControl, FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -73,9 +73,16 @@ function Issued({ issued, keyURL }: { issued: IssuedKey; keyURL: string }) {
         <>
             <div className="grid gap-2">
                 <p className="text-sm">Copy this key now. You won't be able to see it again.</p>
-                <div className="flex gap-2">
-                    <Input readOnly value={issued.key} aria-label="API key" className="font-mono" />
-                    <Button type="button" variant="outline" onClick={() => void copy('key', issued.key)}>
+                <FieldControl id="onboarding-api-key" label="API key">
+                    <Input id="onboarding-api-key" readOnly value={issued.key} className="pe-24 font-mono" />
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="absolute inset-y-0 end-1 my-auto w-20"
+                        aria-label={copied === 'key' ? 'API key copied' : 'Copy API key'}
+                        onClick={() => void copy('key', issued.key)}
+                    >
                         {copied === 'key' ? (
                             <CheckIcon data-icon="inline-start" />
                         ) : (
@@ -83,7 +90,7 @@ function Issued({ issued, keyURL }: { issued: IssuedKey; keyURL: string }) {
                         )}
                         {copied === 'key' ? 'Copied' : 'Copy'}
                     </Button>
-                </div>
+                </FieldControl>
             </div>
             <div className="grid gap-2">
                 <p className="text-sm">Try it:</p>

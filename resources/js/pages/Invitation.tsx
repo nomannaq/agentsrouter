@@ -1,11 +1,10 @@
 import { Form, Link, usePage } from '@inertiajs/react';
-import { CheckIcon, LogOutIcon } from 'lucide-react';
+import { CheckIcon, Logout2Icon } from '@solar-icons/react/linear';
 
 import { TextLink } from '@/components/text-link';
-import { Badge } from '@/components/ui/badge';
+import { RoleBadge } from '@/components/role-label';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { roleLabel } from '@/lib/roles';
 
 // Auth layout (app.tsx): this route is not behind orgs.Member, so the invitee may have no current org for the sidebar.
 
@@ -57,7 +56,7 @@ export default function Invitation({ invitation, wrong_account, signed_in_as, gu
             <div className="grid gap-2">
                 <h1 className="text-xl font-semibold">Join {invitation.org_name}</h1>
                 <p className="text-sm text-muted-foreground">
-                    You've been invited as <Badge variant="secondary">{roleLabel(invitation.role)}</Badge>.
+                    You've been invited as <RoleBadge role={invitation.role} />.
                 </p>
                 {invitation.state === 'pending' && (
                     <p className="text-sm text-muted-foreground">Expires {formatWhen(invitation.expires_at)}.</p>
@@ -137,7 +136,7 @@ function WrongAccount({ email }: { email: string }) {
                             {processing ? (
                                 <Spinner data-icon="inline-start" />
                             ) : (
-                                <LogOutIcon data-icon="inline-start" />
+                                <Logout2Icon data-icon="inline-start" />
                             )}
                             Sign out and switch account
                         </Button>

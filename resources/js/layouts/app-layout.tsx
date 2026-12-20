@@ -15,9 +15,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     return (
         <SidebarProvider defaultOpen={sidebarOpen}>
             <AppSidebar />
-            <SidebarInset>
+            <SidebarInset className="min-w-0">
                 <SiteHeader />
-                <div className="flex flex-1 flex-col gap-4 p-4">
+                <div data-slot="dashboard-content" className="flex min-w-0 flex-1 flex-col gap-4">
                     {status && (
                         <p role="status" className="rounded-lg border px-3 py-2 text-sm">
                             {status}

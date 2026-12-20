@@ -1,9 +1,9 @@
 import { Form, router } from '@inertiajs/react';
-import { CheckIcon, CopyIcon, PlusIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, AddIcon } from '@solar-icons/react/linear';
 import { useEffect, useRef, useState } from 'react';
 
 import { EmptyState } from '@/components/empty-state';
-import { FormField } from '@/components/form-field';
+import { FieldControl, FormField } from '@/components/form-field';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -15,7 +15,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -89,14 +89,14 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
 
     return (
         <>
-            <div className="flex items-start justify-between gap-4">
+            <div className="dashboard-toolbar">
                 <p className="max-w-prose text-sm text-muted-foreground">
                     Keys agents use to call the API. A new key's secret is shown only once.
                 </p>
                 {can_manage && (
                     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                         <DialogTrigger render={<Button />}>
-                            <PlusIcon data-icon="inline-start" />
+                            <AddIcon data-icon="inline-start" />
                             Create key
                         </DialogTrigger>
                         <DialogContent>
@@ -157,11 +157,7 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
                                 <TableCell>{formatWhen(key.created_at)}</TableCell>
                                 <TableCell>{key.last_used_at ? formatWhen(key.last_used_at) : 'Never'}</TableCell>
                                 <TableCell>
-                                    {key.revoked_at ? (
-                                        <Badge variant="outline">Revoked</Badge>
-                                    ) : (
-                                        <Badge variant="secondary">Active</Badge>
-                                    )}
+                                    <StatusBadge status={key.revoked_at ? 'revoked' : 'active'} />
                                 </TableCell>
                                 {can_manage && (
                                     <TableCell className="text-right">
@@ -214,17 +210,21 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
                         <DialogDescription>Copy this key now. You won't be able to see it again.</DialogDescription>
                     </DialogHeader>
                     {new_key && revealOpen && (
-                        <div className="flex gap-2">
-                            <Input readOnly value={new_key.key} aria-label="API key" className="font-mono" />
-                            <Button type="button" variant="outline" onClick={() => void copy(new_key.key)}>
-                                {copied ? (
-                                    <CheckIcon data-icon="inline-start" />
-                                ) : (
-                                    <CopyIcon data-icon="inline-start" />
-                                )}
-                                {copied ? 'Copied' : 'Copy'}
-                            </Button>
-                        </div>
+                        <>
+                            <FieldControl id="issued-api-key" label="API key">
+                                <Input id="issued-api-key" readOnly value={new_key.key} className="font-mono" />
+                            </FieldControl>
+                            <DialogFooter>
+                                <Button type="button" onClick={() => void copy(new_key.key)}>
+                                    {copied ? (
+                                        <CheckIcon data-icon="inline-start" />
+                                    ) : (
+                                        <CopyIcon data-icon="inline-start" />
+                                    )}
+                                    {copied ? 'Copied' : 'Copy'}
+                                </Button>
+                            </DialogFooter>
+                        </>
                     )}
                 </DialogContent>
             </Dialog>

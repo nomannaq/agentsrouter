@@ -1,9 +1,6 @@
-import { Liquid } from 'liquid-gooey';
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-// The sidebar's signature moment: the active item's background is a liquid drop
-// that stretches and trails as it moves to the new item. Everything else in the
-// sidebar stays calm. The drop is drawn behind the real, unfiltered links.
+// Measure the active link so the highlight stays aligned in both sidebar widths.
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -58,22 +55,15 @@ export function LiquidNav({ activeKey, children }: { activeKey: string; children
     }, [activeKey]);
 
     return (
-        <div ref={ref} data-liquid-nav className="relative">
+        <div ref={ref} data-sidebar-nav data-has-indicator={box ? '' : undefined} className="relative">
             {box && (
-                <div aria-hidden className="pointer-events-none absolute inset-0">
-                    {reduced ? (
-                        <div className="absolute top-0 left-0 rounded-md bg-sidebar-accent" style={place(box)} />
-                    ) : (
-                        <Liquid fill="var(--sidebar-accent)" blur={6} style={{ height: '100%' }}>
-                            <Liquid.Item effect="move" move={{ springiness: 0.55, wobble: 0, trail: 0 }}>
-                                <div
-                                    className="absolute top-0 left-0 rounded-md transition-transform duration-(--duration-base) ease-out"
-                                    style={place(box)}
-                                />
-                            </Liquid.Item>
-                        </Liquid>
-                    )}
-                </div>
+                <div
+                    aria-hidden
+                    data-slot="sidebar-indicator"
+                    data-reduced-motion={reduced ? '' : undefined}
+                    className="pointer-events-none absolute top-0 left-0"
+                    style={place(box)}
+                />
             )}
             <div className="relative">{children}</div>
         </div>

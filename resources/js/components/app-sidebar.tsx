@@ -1,6 +1,6 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { GradientAvatar } from '@outpacelabs/avatars';
-import { ChevronsUpDownIcon, PlusIcon } from 'lucide-react';
+import { SortVerticalIcon, AddIcon } from '@solar-icons/react/linear';
 import { useState } from 'react';
 
 import { FormField } from '@/components/form-field';
@@ -40,12 +40,15 @@ import {
 } from '@/components/ui/sidebar';
 import { Spinner } from '@/components/ui/spinner';
 import { isActive, nav } from '@/lib/nav';
-import { roleLabel } from '@/lib/roles';
 import type { OrgSummary } from '@/types/inertia';
 
 // Seeded by id, so the avatar survives a rename and two orgs with one name differ.
 function OrgAvatar({ id, size }: { id: number; size: number }) {
-    return <GradientAvatar seed={`org:${id}`} size={size} pattern="dither" radius={size / 4} className="shrink-0" />;
+    return (
+        <span className="shrink-0 overflow-hidden rounded-lg">
+            <GradientAvatar seed={`org:${id}`} size={size} pattern="dither" radius={0} />
+        </span>
+    );
 }
 
 function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID: number | null }) {
@@ -63,11 +66,8 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />}>
                         <OrgAvatar id={current.id} size={32} />
-                        <div className="grid flex-1 text-left text-sm leading-tight">
-                            <span className="truncate font-medium">{current.name}</span>
-                            <span className="truncate text-xs text-muted-foreground">{roleLabel(current.role)}</span>
-                        </div>
-                        <ChevronsUpDownIcon className="ml-auto size-4" />
+                        <span className="min-w-0 flex-1 truncate font-medium">{current.name}</span>
+                        <SortVerticalIcon className="ml-auto size-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                         className="min-w-56"
@@ -93,7 +93,7 @@ function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID
                         </DropdownMenuRadioGroup>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => setCreateOpen(true)}>
-                            <PlusIcon />
+                            <AddIcon />
                             Create organisation
                         </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -151,7 +151,7 @@ export function AppSidebar() {
         .filter((group) => group.items.length > 0);
 
     return (
-        <Sidebar collapsible="icon">
+        <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
                 <OrgSwitcher orgs={props.orgs} currentID={props.current_org_id} />
             </SidebarHeader>

@@ -1,8 +1,18 @@
+import { Popover } from '@base-ui/react/popover';
 import { Form, router, usePage } from '@inertiajs/react';
-import { EllipsisIcon, UserPlusIcon } from 'lucide-react';
-import { useState } from 'react';
+import {
+    CloseCircleIcon,
+    LetterIcon,
+    Logout2Icon,
+    MenuDotsIcon,
+    UserMinusIcon,
+    UserPlusIcon,
+} from '@solar-icons/react/linear';
+import { useRef, useState, type ReactNode } from 'react';
 
-import { FormField } from '@/components/form-field';
+import { FieldControl, FormField } from '@/components/form-field';
+import { RoleBadge, RoleIcon, RoleLabel } from '@/components/role-label';
+import { StatusBadge } from '@/components/status-badge';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -14,7 +24,6 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -32,10 +41,10 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { atLeast, roleLabel } from '@/lib/roles';
 
 type MemberRow = {
@@ -94,32 +103,94 @@ function canRemove(actor: string, target: string, owners: number) {
     return true;
 }
 
+function PeopleTable({ children, actions = true }: { children: ReactNode; actions?: boolean }) {
+    return (
+        <Table className="min-w-[42rem] table-fixed">
+            <colgroup>
+                <col className="w-2/5" />
+                <col className="w-28" />
+                <col />
+                {actions && <col className="w-32" />}
+            </colgroup>
+            {children}
+        </Table>
+    );
+}
+
+function InvitePopoverContent({ children }: { children: ReactNode }) {
+    return (
+        <Popover.Portal>
+            <Popover.Positioner align="end" sideOffset={({ anchor }) => -anchor.height} className="z-40">
+                <Popover.Popup
+                    data-slot="invite-popover-content"
+                    className="grid max-h-(--available-height) w-80 max-w-(--available-width) gap-4 overflow-auto bg-popover p-4 text-sm text-popover-foreground outline-none"
+                >
+                    {children}
+                </Popover.Popup>
+            </Popover.Positioner>
+        </Popover.Portal>
+    );
+}
+
+const inviteDialog = {
+    Root: Dialog,
+    Trigger: DialogTrigger,
+    Content: DialogContent,
+    Title: DialogTitle,
+    Description: DialogDescription,
+};
+
+const invitePopover = {
+    Root: Popover.Root,
+    Trigger: Popover.Trigger,
+    Content: InvitePopoverContent,
+    Title: Popover.Title,
+    Description: Popover.Description,
+};
+
 export default function Members({ members, invitations, can_manage, my_role, my_user_id }: Props) {
     const { errors } = usePage().props;
-    const [inviteOpen, setInviteOpen] = useState(false);
+    const isMobile = useIsMobile();
+    const [inviteMode, setInviteMode] = useState<'dialog' | 'popover' | null>(null);
+    const inviteOpen = inviteMode !== null;
+    const preferredInviteMode = isMobile ? 'dialog' : 'popover';
+    const Invite = (inviteMode ?? preferredInviteMode) === 'dialog' ? inviteDialog : invitePopover;
+    const inviteTrigger = useRef<HTMLButtonElement>(null);
+
+    function setInviteOpen(open: boolean) {
+        // Keep the form mounted if the viewport crosses the breakpoint while editing.
+        if (!open && inviteMode !== null && inviteMode !== preferredInviteMode) {
+            requestAnimationFrame(() => inviteTrigger.current?.focus());
+        }
+        setInviteMode(open ? preferredInviteMode : null);
+    }
+
     const [pending, setPending] = useState<MemberRow | null>(null);
     const owners = members.filter((member) => member.role === 'owner').length;
     const roleOptions = roles.filter((option) => atLeast(my_role, option));
     const leaving = pending != null && pending.user_id === my_user_id;
+    const MemberActionIcon = leaving ? Logout2Icon : UserMinusIcon;
 
     return (
         <>
-            <div className="flex items-start justify-between gap-4">
+            <div className="dashboard-toolbar">
                 <p className="max-w-prose text-sm text-muted-foreground">
                     People in this organisation, and the invitations sent in the last 30 days.
                 </p>
                 {can_manage && (
-                    <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-                        <DialogTrigger render={<Button />}>
+                    <Invite.Root open={inviteOpen} onOpenChange={setInviteOpen}>
+                        <Invite.Trigger render={<Button ref={inviteTrigger} />}>
                             <UserPlusIcon data-icon="inline-start" />
                             Invite
-                        </DialogTrigger>
-                        <DialogContent>
+                        </Invite.Trigger>
+                        <Invite.Content>
                             <DialogHeader>
-                                <DialogTitle>Invite someone</DialogTitle>
-                                <DialogDescription>
+                                <Invite.Title className="font-heading text-base leading-none font-medium">
+                                    Invite someone
+                                </Invite.Title>
+                                <Invite.Description className="text-sm text-muted-foreground">
                                     They get an email with a link to join this organisation.
-                                </DialogDescription>
+                                </Invite.Description>
                             </DialogHeader>
                             <Form
                                 action="/members/invitations"
@@ -138,24 +209,27 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                             autoFocus
                                             error={formErrors.email}
                                         />
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="role">Role</Label>
+                                        <FieldControl id="role" label="Role" error={formErrors.role}>
                                             <Select name="role" defaultValue="member">
-                                                <SelectTrigger id="role" className="w-full">
-                                                    <SelectValue>{(value: string) => roleLabel(value)}</SelectValue>
+                                                <SelectTrigger
+                                                    id="role"
+                                                    className="w-full"
+                                                    aria-invalid={Boolean(formErrors.role)}
+                                                    aria-describedby={formErrors.role ? 'role-error' : undefined}
+                                                >
+                                                    <SelectValue>
+                                                        {(value: string) => <RoleLabel role={value} />}
+                                                    </SelectValue>
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {roleOptions.map((option) => (
                                                         <SelectItem key={option} value={option}>
-                                                            {roleLabel(option)}
+                                                            <RoleLabel role={option} />
                                                         </SelectItem>
                                                     ))}
                                                 </SelectContent>
                                             </Select>
-                                            {formErrors.role && (
-                                                <p className="text-sm text-destructive">{formErrors.role}</p>
-                                            )}
-                                        </div>
+                                        </FieldControl>
                                         <DialogFooter>
                                             <Button type="submit" disabled={processing}>
                                                 {processing && <Spinner data-icon="inline-start" />}
@@ -165,13 +239,13 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                     </>
                                 )}
                             </Form>
-                        </DialogContent>
-                    </Dialog>
+                        </Invite.Content>
+                    </Invite.Root>
                 )}
             </div>
             {!inviteOpen && errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
             {!inviteOpen && errors.role && <p className="text-sm text-destructive">{errors.role}</p>}
-            <Table>
+            <PeopleTable>
                 <TableHeader>
                     <TableRow>
                         <TableHead>Name</TableHead>
@@ -188,19 +262,19 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                         const grants = can_manage
                             ? roles.filter((option) => canGrant(my_role, member.role, option, owners))
                             : [];
-                        const remove = can_manage && canRemove(my_role, member.role, owners);
-                        const showMenu = mine || grants.length > 0 || remove;
+                        const canLeaveOrRemove = (mine || can_manage) && canRemove(my_role, member.role, owners);
+                        const showMenu = grants.length > 0 || canLeaveOrRemove;
 
                         return (
                             <TableRow key={member.user_id}>
-                                <TableCell>
+                                <TableCell className="leading-5 wrap-anywhere whitespace-normal">
                                     <div className="font-medium">{member.name}</div>
-                                    <div className="text-muted-foreground">{member.email}</div>
+                                    <div className="text-xs text-muted-foreground">{member.email}</div>
                                 </TableCell>
                                 <TableCell>
-                                    <Badge variant="secondary">{roleLabel(member.role)}</Badge>
+                                    <RoleBadge role={member.role} />
                                 </TableCell>
-                                <TableCell>{formatWhen(member.joined_at)}</TableCell>
+                                <TableCell className="whitespace-normal">{formatWhen(member.joined_at)}</TableCell>
                                 <TableCell className="text-right">
                                     {showMenu && (
                                         <DropdownMenu>
@@ -213,7 +287,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                                     />
                                                 }
                                             >
-                                                <EllipsisIcon />
+                                                <MenuDotsIcon />
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
                                                 {grants.map((option) => (
@@ -227,15 +301,17 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                                             )
                                                         }
                                                     >
+                                                        <RoleIcon role={option} />
                                                         Make {roleLabel(option)}
                                                     </DropdownMenuItem>
                                                 ))}
-                                                {grants.length > 0 && (mine || remove) && <DropdownMenuSeparator />}
-                                                {(mine || remove) && (
+                                                {grants.length > 0 && canLeaveOrRemove && <DropdownMenuSeparator />}
+                                                {canLeaveOrRemove && (
                                                     <DropdownMenuItem
                                                         variant="destructive"
                                                         onClick={() => setPending(member)}
                                                     >
+                                                        {mine ? <Logout2Icon /> : <UserMinusIcon />}
                                                         {mine ? 'Leave organisation' : 'Remove'}
                                                     </DropdownMenuItem>
                                                 )}
@@ -247,16 +323,16 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                         );
                     })}
                 </TableBody>
-            </Table>
+            </PeopleTable>
             {invitations.length > 0 && (
                 <section className="grid gap-2">
                     <h2 className="text-sm font-medium">Invitations</h2>
-                    <Table>
+                    <PeopleTable actions={can_manage}>
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Email</TableHead>
                                 <TableHead>Role</TableHead>
-                                <TableHead>Status</TableHead>
+                                <TableHead>Date</TableHead>
                                 {can_manage && (
                                     <TableHead>
                                         <span className="sr-only">Actions</span>
@@ -267,12 +343,22 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                         <TableBody>
                             {invitations.map((invitation) => (
                                 <TableRow key={invitation.id}>
-                                    <TableCell>{invitation.email}</TableCell>
-                                    <TableCell>
-                                        <Badge variant="secondary">{roleLabel(invitation.role)}</Badge>
+                                    <TableCell className="whitespace-normal">
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                            <span className="min-w-0 wrap-anywhere">{invitation.email}</span>
+                                            <StatusBadge status={invitation.state} />
+                                        </div>
                                     </TableCell>
                                     <TableCell>
-                                        <InvitationStatus invitation={invitation} />
+                                        <RoleBadge role={invitation.role} />
+                                    </TableCell>
+                                    <TableCell className="whitespace-normal text-muted-foreground">
+                                        {invitation.state === 'pending' && 'Expires '}
+                                        {formatWhen(
+                                            invitation.state === 'declined'
+                                                ? invitation.updated_at
+                                                : invitation.expires_at,
+                                        )}
                                     </TableCell>
                                     {can_manage && (
                                         <TableCell className="text-right">
@@ -286,7 +372,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                 </TableRow>
                             ))}
                         </TableBody>
-                    </Table>
+                    </PeopleTable>
                 </section>
             )}
             <AlertDialog
@@ -312,7 +398,11 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                             <Form action={`/members/${pending.user_id}`} method="delete">
                                 {({ processing }) => (
                                     <AlertDialogAction type="submit" variant="destructive" disabled={processing}>
-                                        {processing && <Spinner data-icon="inline-start" />}
+                                        {processing ? (
+                                            <Spinner data-icon="inline-start" />
+                                        ) : (
+                                            <MemberActionIcon data-icon="inline-start" />
+                                        )}
                                         {leaving ? 'Leave organisation' : 'Remove'}
                                     </AlertDialogAction>
                                 )}
@@ -326,36 +416,13 @@ export default function Members({ members, invitations, can_manage, my_role, my_
 }
 
 // Text and a badge, so the state never depends on colour alone.
-function InvitationStatus({ invitation }: { invitation: InvitationRow }) {
-    switch (invitation.state) {
-        case 'pending':
-            return (
-                <div className="grid gap-1">
-                    <Badge variant="secondary">Pending</Badge>
-                    <span className="text-muted-foreground">Expires {formatWhen(invitation.expires_at)}</span>
-                </div>
-            );
-        case 'declined':
-            return (
-                <div className="grid gap-1">
-                    <Badge variant="outline">Declined</Badge>
-                    <span className="text-muted-foreground">{formatWhen(invitation.updated_at)}</span>
-                </div>
-            );
-        case 'expired':
-            return (
-                <div className="grid gap-1">
-                    <Badge variant="outline">Expired</Badge>
-                    <span className="text-muted-foreground">{formatWhen(invitation.expires_at)}</span>
-                </div>
-            );
-    }
-}
-
 function RevokeInvitation({ invitation }: { invitation: InvitationRow }) {
     return (
         <AlertDialog>
-            <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>Revoke</AlertDialogTrigger>
+            <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>
+                <CloseCircleIcon data-icon="inline-start" />
+                Revoke
+            </AlertDialogTrigger>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>Revoke invitation?</AlertDialogTitle>
@@ -368,7 +435,11 @@ function RevokeInvitation({ invitation }: { invitation: InvitationRow }) {
                     <Form action={`/members/invitations/${invitation.id}`} method="delete">
                         {({ processing }) => (
                             <AlertDialogAction type="submit" variant="destructive" disabled={processing}>
-                                {processing && <Spinner data-icon="inline-start" />}
+                                {processing ? (
+                                    <Spinner data-icon="inline-start" />
+                                ) : (
+                                    <CloseCircleIcon data-icon="inline-start" />
+                                )}
                                 Revoke
                             </AlertDialogAction>
                         )}
@@ -388,7 +459,7 @@ function InviteAgain({ invitation }: { invitation: InvitationRow }) {
                     <input type="hidden" name="email" value={invitation.email} />
                     <input type="hidden" name="role" value={invitation.role} />
                     <Button type="submit" variant="ghost" size="sm" disabled={processing}>
-                        {processing && <Spinner data-icon="inline-start" />}
+                        {processing ? <Spinner data-icon="inline-start" /> : <LetterIcon data-icon="inline-start" />}
                         Invite again
                     </Button>
                 </>

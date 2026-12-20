@@ -110,7 +110,16 @@
     --duration-instant: 50ms; /* hover colour, press feedback */
     --duration-fast: 120ms; /* tooltip, small fades, menu exit */
     --duration-base: 200ms; /* menus and popovers in, page fade, toast */
+    --duration-sidebar: 240ms;
+    --duration-sidebar-indicator: 260ms;
     --duration-slow: 320ms; /* dialogs and sheets in */
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --duration-sidebar: 0ms;
+        --duration-sidebar-indicator: 0ms;
+    }
 }
 
 /* ---------- Overrides of generated shadcn classes ---------- */
@@ -127,6 +136,289 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
     --tw-ring-shadow: 0 0 #0000;
+}
+
+[data-slot='alert-dialog-content'],
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'],
+[data-slot='select-content'] {
+    @apply ring-border;
+}
+
+[data-slot='dialog-content'],
+[data-slot='invite-popover-content'] {
+    --form-frame-width: 6px;
+    --form-frame-radius: calc(var(--radius-xl) + var(--form-frame-width));
+    border: var(--form-frame-width) solid color-mix(in oklab, var(--popover) 35%, var(--border));
+    border-radius: var(--form-frame-radius);
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer'] {
+    border-top: 1px dashed var(--border);
+    background: transparent;
+    padding-block: 0.75rem;
+}
+
+.surface-frame,
+[data-slot='card'],
+[data-slot='table-container'] {
+    --surface-frame-width: 3px;
+    border: var(--surface-frame-width) solid color-mix(in oklab, var(--card) 40%, var(--border));
+    border-radius: calc(var(--radius-xl) + var(--surface-frame-width));
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:root {
+    --dashboard-gutter: calc(var(--spacing) * 4);
+    --dashboard-bar-height: 3.5rem;
+}
+
+@media (width >= 64rem) {
+    [data-slot='sidebar-wrapper'] {
+        --dashboard-gutter: 1.25rem;
+    }
+}
+
+[data-slot='sidebar-wrapper']:has([data-collapsible='icon']) {
+    --dashboard-bar-height: 3rem;
+}
+
+[data-slot='dashboard-header'],
+[data-slot='sidebar-header'],
+[data-slot='sidebar-footer'] {
+    min-block-size: var(--dashboard-bar-height);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-slot='dashboard-header'],
+    [data-slot='sidebar-header'],
+    [data-slot='sidebar-footer'] {
+        transition: min-block-size var(--duration-sidebar) ease-linear;
+    }
+}
+
+[data-slot='dashboard-header'],
+[data-slot='dashboard-content'] {
+    padding-inline: var(--dashboard-gutter);
+}
+
+[data-slot='dashboard-content'] {
+    padding-block: var(--dashboard-gutter);
+}
+
+.dashboard-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.dashboard-toolbar > :last-child:not(:first-child) {
+    margin-inline-start: auto;
+}
+
+[data-slot='sidebar-inset'] {
+    @apply md:ring-1 md:ring-border;
+}
+
+[data-slot='sidebar-inner'] {
+    @apply ring-1 ring-border;
+    border-radius: var(--radius-xl);
+}
+
+[data-slot='sidebar-inner'] > [data-slot='sidebar-header'] {
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+}
+
+[data-slot='sidebar-inner'] > [data-slot='sidebar-footer'] {
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+}
+
+[data-slot='sidebar-header'],
+[data-slot='sidebar-footer'] {
+    flex-shrink: 0;
+    justify-content: center;
+    padding-block: 0;
+    background-color: color-mix(in oklab, var(--sidebar) 75%, var(--sidebar-border));
+}
+
+[data-slot='sidebar-header'] {
+    border-bottom: 1px solid var(--sidebar-border);
+}
+
+[data-slot='sidebar-footer'] {
+    border-top: 1px solid var(--sidebar-border);
+}
+
+[data-slot='badge'] {
+    inline-size: 5.5rem;
+    block-size: 1.375rem;
+    padding-inline: 0.5rem;
+    border-color: var(--badge-border, var(--border));
+    border-radius: var(--radius-md);
+    background-color: var(--badge-fill, var(--card));
+    color: var(--badge-text, var(--foreground));
+    vertical-align: middle;
+    transition: none;
+}
+
+[data-slot='badge'][data-role] {
+    justify-content: flex-start;
+    gap: 0.375rem;
+}
+
+[data-slot='badge'][data-role]::before {
+    content: '';
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    flex: none;
+    border-radius: 50%;
+    background-color: var(--role-dot, var(--muted-foreground));
+}
+
+[data-slot='badge'][data-role='owner'] {
+    --role-dot: var(--warning);
+}
+
+[data-slot='badge'][data-role='admin'] {
+    --role-dot: var(--info);
+}
+
+[data-slot='badge'][data-role='member'] {
+    --role-dot: var(--success);
+}
+
+[data-slot='badge'][data-status='pending'] {
+    --badge-fill: var(--warning-subtle);
+    --badge-border: var(--warning-border);
+    --badge-text: var(--warning);
+}
+
+[data-slot='badge'][data-status='active'] {
+    --badge-fill: var(--success-subtle);
+    --badge-border: var(--success-border);
+    --badge-text: var(--success);
+}
+
+[data-slot='badge'][data-status='declined'] {
+    --badge-fill: var(--destructive-subtle);
+    --badge-border: var(--destructive-border);
+    --badge-text: var(--destructive);
+}
+
+[data-slot='badge']:is([data-status='expired'], [data-status='revoked']) {
+    --badge-text: var(--muted-foreground);
+}
+
+[data-slot='button'].text-destructive {
+    border-color: var(--border);
+    background-color: var(--background);
+}
+
+[data-slot='button'].text-destructive:hover,
+[data-slot='dropdown-menu-item'][data-variant='destructive']:is(:focus, [data-highlighted]) {
+    background-color: var(--accent);
+}
+
+[data-slot='form-control'] :is([data-slot='input'], [data-slot='select-trigger']) {
+    height: 3rem;
+    padding-inline-start: 0.75rem;
+    background-color: var(--muted);
+}
+
+[data-slot='form-control'] [data-slot='input']:not([data-label-display='placeholder']) {
+    padding-block: 1.375rem 0.25rem;
+}
+
+[data-slot='form-control'] [data-slot='select-value'] {
+    margin-block-start: 1rem;
+}
+
+[data-slot='form-control'] > label {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0.375rem;
+    inset-inline: 0.75rem 2.75rem;
+    display: block;
+    overflow: hidden;
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    line-height: 1rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+[data-slot='form-control']:has([data-label-display='placeholder']) > label {
+    @apply sr-only;
+}
+
+[data-slot='button'],
+[data-slot='input'],
+[data-slot='select-trigger'] {
+    transition:
+        color var(--duration-instant) var(--ease-out),
+        background-color var(--duration-instant) var(--ease-out),
+        border-color var(--duration-instant) var(--ease-out);
+}
+
+/* The invite panel is laid out at its full size so the fields never move. */
+@media (prefers-reduced-motion: no-preference) {
+    [data-slot='invite-popover-content'] {
+        --invite-inline-inset: max(0px, calc(100% - var(--anchor-width)));
+        --invite-block-inset: max(0px, calc(100% - var(--anchor-height)));
+        --invite-top: 0px;
+        --invite-bottom: var(--invite-block-inset);
+        --invite-left: var(--invite-inline-inset);
+        --invite-right: 0px;
+        clip-path: inset(0 round var(--form-frame-radius));
+        transition:
+            clip-path 205ms ease-out,
+            background-color 145ms ease-out,
+            border-color 145ms ease-out,
+            box-shadow 145ms ease-out;
+    }
+
+    [data-slot='invite-popover-content'][data-side='top'] {
+        --invite-top: var(--invite-block-inset);
+        --invite-bottom: 0px;
+    }
+
+    [data-slot='invite-popover-content']:dir(rtl) {
+        --invite-left: 0px;
+        --invite-right: var(--invite-inline-inset);
+    }
+
+    [data-slot='invite-popover-content'] > * {
+        transition: opacity 145ms ease-out 10ms;
+    }
+
+    [data-slot='invite-popover-content']:is([data-starting-style], [data-ending-style]) {
+        clip-path: inset(
+            var(--invite-top) var(--invite-right) var(--invite-bottom) var(--invite-left) round var(--radius-lg)
+        );
+        background-color: var(--primary);
+        border-color: var(--primary);
+        box-shadow: inset 0 0 0 1px transparent;
+    }
+
+    [data-slot='invite-popover-content']:is([data-starting-style], [data-ending-style]) > * {
+        opacity: 0;
+    }
+
+    [data-slot='invite-popover-content'][data-ending-style] {
+        transition-duration: 145ms;
+        pointer-events: none;
+    }
+
+    [data-slot='invite-popover-content'][data-ending-style] > * {
+        transition-duration: var(--duration-fast);
+        transition-delay: 0s;
+    }
 }
 
 /* Popups enter with ease-out; small ones fast, dialogs and sheets slower.
@@ -157,15 +449,38 @@
     --tw-ease: var(--ease-in);
 }
 
-/* In the liquid nav the active item's background is the liquid drop behind it
-   (components/liquid-nav.tsx), so the button's own fill would hide it. */
-[data-liquid-nav] [data-slot='sidebar-menu-button'][data-active],
-[data-liquid-nav] [data-slot='sidebar-menu-button'][data-active]:hover {
+[data-slot='sidebar-indicator'] {
+    border: 1px solid color-mix(in oklab, var(--sidebar-border), var(--sidebar-accent-foreground) 16%);
+    border-radius: var(--radius-lg);
+    background-color: var(--sidebar-accent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sidebar-border) 50%, transparent);
+}
+
+[data-slot='sidebar-gap'],
+[data-slot='sidebar-container'],
+[data-slot='sidebar-group-label'],
+[data-slot='sidebar-menu-button'] {
+    transition-duration: var(--duration-sidebar);
+}
+
+[data-slot='sidebar-indicator']:not([data-reduced-motion]) {
+    transition: transform var(--duration-sidebar-indicator) var(--ease-out);
+}
+
+/* Use the button's default fill until the sliding indicator has been measured. */
+[data-sidebar-nav][data-has-indicator] [data-slot='sidebar-menu-button'][data-active],
+[data-sidebar-nav][data-has-indicator] [data-slot='sidebar-menu-button'][data-active]:hover {
     background-color: transparent;
 }
 
-/* Numbers line up in tables: amounts, counts, times. */
+[data-slot='table-head'],
 [data-slot='table-cell'] {
+    padding-inline: 0.75rem;
+}
+
+/* Match row spacing while letting longer cells expand. */
+[data-slot='table-cell'] {
+    height: 2.75rem;
     font-variant-numeric: tabular-nums;
 }
 

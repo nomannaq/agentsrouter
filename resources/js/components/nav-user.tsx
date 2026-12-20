@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { GradientAvatar } from '@outpacelabs/avatars';
-import { ChevronsUpDownIcon, LogOutIcon } from 'lucide-react';
+import { SortVerticalIcon, Logout2Icon } from '@solar-icons/react/linear';
 
 import {
     DropdownMenu,
@@ -31,11 +31,11 @@ export function NavUser({ user }: { user: User }) {
                             <span className="truncate font-medium">{user.name}</span>
                             <span className="truncate text-xs">{user.email}</span>
                         </div>
-                        <ChevronsUpDownIcon className="ml-auto size-4" />
+                        <SortVerticalIcon className="ml-auto size-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent side={isMobile ? 'bottom' : 'right'} align="end" sideOffset={4}>
                         <DropdownMenuItem onClick={logOut}>
-                            <LogOutIcon />
+                            <Logout2Icon />
                             Log out
                         </DropdownMenuItem>
                     </DropdownMenuContent>
