@@ -31,6 +31,22 @@ const (
 	RegionUnknown Region = "unknown"
 )
 
+type BYOK string
+
+const (
+	BYOKUnknown BYOK = "unknown"
+	BYOKDenied  BYOK = "denied"
+	BYOKAllowed BYOK = "allowed"
+)
+
+type Resale string
+
+const (
+	ResaleNone      Resale = "none"
+	ResaleTerms     Resale = "terms"
+	ResaleAgreement Resale = "agreement"
+)
+
 type Category string
 
 const (
@@ -68,11 +84,44 @@ type Provider struct {
 	ID               string
 	Name             string
 	Homepage         string
-	BaseURL          string `yaml:"base_url"`
-	Auth             Auth   `json:"-"`
-	DataRegion       Region `yaml:"data_region"`
-	DataRegionSource string `yaml:"data_region_source"`
+	BaseURL          string   `yaml:"base_url"`
+	Auth             Auth     `json:"-"`
+	DataRegion       Region   `yaml:"data_region"`
+	DataRegionSource string   `yaml:"data_region_source"`
+	Approval         Approval `json:"-"`
 	Tools            []Tool
+}
+
+type Approval struct {
+	BYOK           BYOK   `yaml:"byok" json:"-"`
+	BYOKEvidence   string `yaml:"byok_evidence" json:"-"`
+	Resale         Resale `yaml:"resale" json:"-"`
+	ResaleEvidence string `yaml:"resale_evidence" json:"-"`
+	ReviewedAt     string `yaml:"reviewed_at" json:"-"`
+}
+
+// OwnKeyAllowed reports whether we may serve this provider with a customer's own key.
+func (p Provider) OwnKeyAllowed() bool {
+	switch p.Approval.BYOK {
+	case BYOKAllowed:
+		return true
+	case BYOKUnknown, BYOKDenied:
+		return false
+	default:
+		return false
+	}
+}
+
+// OurKeyAllowed reports whether we may serve this provider on our key.
+func (p Provider) OurKeyAllowed() bool {
+	switch p.Approval.Resale {
+	case ResaleTerms, ResaleAgreement:
+		return true
+	case ResaleNone:
+		return false
+	default:
+		return false
+	}
 }
 
 type Auth struct {

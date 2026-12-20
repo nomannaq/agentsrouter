@@ -13,17 +13,22 @@ import (
 type AuditAction string
 
 const (
-	AuditOrgCreated         AuditAction = "org.created"
-	AuditOrgRenamed         AuditAction = "org.renamed"
-	AuditKeyCreated         AuditAction = "key.created"
-	AuditKeyRevoked         AuditAction = "key.revoked"
-	AuditInvitationSent     AuditAction = "invitation.sent"
-	AuditInvitationRevoked  AuditAction = "invitation.revoked"
-	AuditInvitationAccepted AuditAction = "invitation.accepted"
-	AuditInvitationDeclined AuditAction = "invitation.declined"
-	AuditMemberRoleChanged  AuditAction = "member.role_changed"
-	AuditMemberRemoved      AuditAction = "member.removed"
-	AuditMemberLeft         AuditAction = "member.left"
+	AuditOrgCreated          AuditAction = "org.created"
+	AuditOrgRenamed          AuditAction = "org.renamed"
+	AuditKeyCreated          AuditAction = "key.created"
+	AuditKeyRevoked          AuditAction = "key.revoked"
+	AuditInvitationSent      AuditAction = "invitation.sent"
+	AuditInvitationRevoked   AuditAction = "invitation.revoked"
+	AuditInvitationAccepted  AuditAction = "invitation.accepted"
+	AuditInvitationDeclined  AuditAction = "invitation.declined"
+	AuditMemberRoleChanged   AuditAction = "member.role_changed"
+	AuditMemberRemoved       AuditAction = "member.removed"
+	AuditMemberLeft          AuditAction = "member.left"
+	AuditProviderKeyCreated  AuditAction = "provider_key.created"
+	AuditProviderKeyReplaced AuditAction = "provider_key.replaced"
+	AuditProviderKeyDisabled AuditAction = "provider_key.disabled"
+	AuditProviderKeyEnabled  AuditAction = "provider_key.enabled"
+	AuditProviderKeyDeleted  AuditAction = "provider_key.deleted"
 )
 
 // ParseAuditAction checks an action read from outside the program.
@@ -51,6 +56,16 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditMemberRemoved, nil
 	case AuditMemberLeft:
 		return AuditMemberLeft, nil
+	case AuditProviderKeyCreated:
+		return AuditProviderKeyCreated, nil
+	case AuditProviderKeyReplaced:
+		return AuditProviderKeyReplaced, nil
+	case AuditProviderKeyDisabled:
+		return AuditProviderKeyDisabled, nil
+	case AuditProviderKeyEnabled:
+		return AuditProviderKeyEnabled, nil
+	case AuditProviderKeyDeleted:
+		return AuditProviderKeyDeleted, nil
 	default:
 		return "", fmt.Errorf("accounts: parse audit action: %q", s)
 	}

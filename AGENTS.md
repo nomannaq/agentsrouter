@@ -144,6 +144,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - `share()` in `bootstrap/app.go` sends only the user's name and email to the browser. Forms that can be abused have a throttle with its own bucket.
 - Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation. After it come optional invite and API key steps; skipped steps stay on the Overview checklist, which is worked out from what exists, never from an "onboarded" flag.
 - Agents use our API keys (`ar_live_` + random + checksum): store the display prefix and an HMAC-SHA256 hash keyed with `API_KEY_SECRET`, never the key. The app refuses to start without that secret.
+- Stored provider keys are sealed with AES-256-GCM using `PROVIDER_KEYS` (never `APP_KEY`), bound to their org, provider and row; the app refuses to start without it.
 - Every query for customer data is scoped by the `org_id` from the verified credential or login session, never one taken from the request.
 
 ## Money and state rules (do not break)
@@ -164,6 +165,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 ## Catalog rules
 
 - One file per provider, `internal/catalog/providers/<provider>.yaml`, validated strictly by the test and again at startup, in `services.New`. `exa.yaml` is the reference example.
+- Each provider's `approval` says whether we may serve it on our key (`resale`) and with a customer's own key (`byok`). Both are off unless set, with evidence and `reviewed_at`; `TestApprovals` lists every approved provider.
 - `cost` is what the provider charges us, `price` what we charge. Keep both, even while equal. `cost` and `auth` are never public: public API types are separate and don't have those fields. (Go includes untagged fields in JSON, so a missing tag hides nothing.)
 - Pricing is a list of lines that add up. `when` applies a line only for certain enum values; `units` charges per started block of `per` results above `free`, counted at `response`. `MaxCharge` is what to reserve, `ActualCharge` what to settle.
 - List only parameters whose effect on the provider's price is covered by those lines. Unlisted parameters are rejected, because one could raise our cost unnoticed. Say in a YAML comment which ones you left out and why.

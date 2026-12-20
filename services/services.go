@@ -29,9 +29,20 @@ func New(env *config.Env, app *laravel.App) Services {
 	if err != nil {
 		panic("API_KEY_SECRET must be standard base64")
 	}
-	accountsSvc, err := accounts.New(secret)
-	if err != nil {
+	if len(secret) < 32 {
 		panic("API_KEY_SECRET must be at least 32 bytes")
+	}
+
+	providerKeys, err := accounts.ParseKeyring(env.String("PROVIDER_KEYS"))
+	if err != nil {
+		panic("PROVIDER_KEYS must be version:base64 entries of 32-byte keys")
+	}
+	accountsSvc, err := accounts.New(secret, providerKeys, func(id string) bool {
+		p, ok := tools.Provider(id)
+		return ok && p.OwnKeyAllowed()
+	})
+	if err != nil {
+		panic(err)
 	}
 
 	return Services{

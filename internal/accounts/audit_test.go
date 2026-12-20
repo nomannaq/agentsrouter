@@ -389,6 +389,11 @@ func auditActions() []accounts.AuditAction {
 		accounts.AuditMemberRoleChanged,
 		accounts.AuditMemberRemoved,
 		accounts.AuditMemberLeft,
+		accounts.AuditProviderKeyCreated,
+		accounts.AuditProviderKeyReplaced,
+		accounts.AuditProviderKeyDisabled,
+		accounts.AuditProviderKeyEnabled,
+		accounts.AuditProviderKeyDeleted,
 	}
 }
 

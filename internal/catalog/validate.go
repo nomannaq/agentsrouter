@@ -56,6 +56,7 @@ func validate(file string, p Provider, now time.Time) []error {
 	default:
 		v.add("unknown data_region")
 	}
+	v.approval(p.Approval, now)
 	if len(p.Tools) == 0 {
 		v.add("no tools")
 	}
@@ -69,6 +70,47 @@ func validate(file string, p Provider, now time.Time) []error {
 		v.tool(t, now)
 	}
 	return v.errs
+}
+
+func (v *problems) approval(a Approval, now time.Time) {
+	switch a.BYOK {
+	case BYOKAllowed, BYOKDenied:
+		if blank(a.BYOKEvidence) {
+			v.add("approval.byok_evidence required")
+		}
+	case BYOKUnknown:
+		if a.BYOKEvidence != "" {
+			v.add("approval.byok_evidence requires a byok decision")
+		}
+	default:
+		v.add("unknown approval.byok")
+	}
+	switch a.Resale {
+	case ResaleTerms:
+		if !httpsURL(a.ResaleEvidence) {
+			v.add("https approval.resale_evidence required")
+		}
+	case ResaleAgreement:
+		if blank(a.ResaleEvidence) || strings.Contains(a.ResaleEvidence, "://") {
+			v.add("internal approval.resale_evidence required")
+		}
+	case ResaleNone:
+		if a.ResaleEvidence != "" {
+			v.add("approval.resale_evidence requires a resale decision")
+		}
+	default:
+		v.add("unknown approval.resale")
+	}
+	if a.BYOK == BYOKUnknown && a.Resale == ResaleNone {
+		if a.ReviewedAt != "" {
+			v.add("approval.reviewed_at requires a decision")
+		}
+		return
+	}
+	reviewed, err := time.Parse(time.DateOnly, a.ReviewedAt)
+	if err != nil || reviewed.After(now) {
+		v.add("invalid approval.reviewed_at")
+	}
 }
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }

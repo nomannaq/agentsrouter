@@ -8,6 +8,8 @@ var (
 	ErrInvalidKey           = errors.New("invalid api key")
 	ErrKeyNotFound          = errors.New("api key not found")
 	ErrWeakKeySecret        = errors.New("api key secret must be at least 32 bytes")
+	ErrInvalidKeyring       = errors.New("accounts: invalid provider keyring")
+	ErrSealedKey            = errors.New("accounts: sealed provider key can't be opened")
 	ErrRoleTooHigh          = errors.New("role is too high")
 	ErrAlreadyMember        = errors.New("already a member")
 	ErrAlreadyInvited       = errors.New("already invited")
@@ -15,4 +17,19 @@ var (
 	ErrInvitationNotPending = errors.New("invitation is not pending")
 	ErrInvalidTransition    = errors.New("invalid transition")
 	ErrLastOwner            = errors.New("last owner")
+)
+
+var (
+	// ErrMissingProviderApproval means a service has no provider approval check.
+	ErrMissingProviderApproval = errors.New("provider approval check is required")
+	// ErrProviderNotAllowed means the provider is unknown or has no BYOK approval.
+	ErrProviderNotAllowed = errors.New("provider does not allow customer keys")
+	// ErrInvalidProviderKey means a supplied key fails input validation.
+	ErrInvalidProviderKey = errors.New("invalid provider key")
+	// ErrProviderKeyNotFound means the org has no matching provider key.
+	ErrProviderKeyNotFound = errors.New("provider key not found")
+	// ErrProviderKeyTransition means the current state does not allow the requested change.
+	ErrProviderKeyTransition = errors.New("invalid provider key transition")
+	// ErrProviderKeyUnusable means the key is invalid or disabled.
+	ErrProviderKeyUnusable = errors.New("provider key is unusable")
 )

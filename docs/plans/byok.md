@@ -1,6 +1,6 @@
 # Plan: bring your own key (BYOK)
 
-Status: proposed, nothing built. Delete this file when the work is done and AGENTS.md describes it.
+Status: in progress. Delete this file when the work is done and AGENTS.md describes it.
 
 An org stores its own key for a provider. The relay injects it server-side instead of ours, so the call
 runs under the org's own contract with the provider, where the BYOK arrangement is approved. The
@@ -18,7 +18,7 @@ sheets; Google and AWS envelope-encryption docs; Nango's credential encryption; 
 |---|---|
 | Owner | `accounts` stores provider keys (as AGENTS.md says). `relay` asks for a credential through an interface it declares; `services` connects them. `injectors` place it in the request. |
 | Encryption | AES-256-GCM from the standard library (`cipher.NewGCMWithRandomNonce`, Go 1.24+), with associated data that binds each ciphertext to its org, provider and row. Not Laravel Go's `crypt`: it uses `APP_KEY` (also used for sessions and cookies), defaults to CBC, and takes no associated data, so a ciphertext copied into another org's row would still decrypt. |
-| Key hierarchy | A versioned keyring of 32-byte keys. In production each key is stored wrapped by a KMS key and unwrapped once at startup (one KMS call per boot, none per request), as Nango does with `NANGO_ENCRYPTION_KEY_WRAPPED`. In dev and test the keyring comes from `PROVIDER_KEY_SECRET` in `.env`. A stolen database plus app settings is then not enough: unwrapping needs the KMS and the machine's identity. |
+| Key hierarchy | A versioned keyring of 32-byte keys. In production each key is stored wrapped by a KMS key and unwrapped once at startup (one KMS call per boot, none per request), as Nango does with `NANGO_ENCRYPTION_KEY_WRAPPED`. In dev and test the keyring comes from `PROVIDER_KEYS` (`version:base64` entries, first one current) in `.env`. A stolen database plus app settings is then not enough: unwrapping needs the KMS and the machine's identity. |
 | Per-row data keys | Not now. Rows are few (one per org and provider), so rotating means re-encrypting every row in one batched command, which OWASP prefers anyway. Add per-row DEKs only if rows reach millions or we need per-row crypto-shredding. |
 | Which KMS | **Open**, depends on where we host. Candidates, all in the EU: Google Cloud KMS in `europe-west3` or `europe-west9` (key material confined to the region, about $0.06 per key a month plus $0.03 per 10,000 operations), OVHcloud KMS (about €0.06 per key a month, no request fees; check its backup-region wording), OpenBao transit self-hosted (no licence cost; we run it). AWS KMS ($1 per key a month) if we host on AWS. Scaleway's pages refused our fetcher; check it by hand. One small `Unwrapper` per KMS, chosen by config. |
 | Libraries | Standard library only for the cipher. One KMS SDK for unwrapping at startup. No Tink: its keysets and envelope helpers solve per-message DEKs and KMS calls per operation, which we don't need. Revisit if we need key-committing AEAD or per-row DEKs. |
@@ -63,16 +63,16 @@ revision that was checked and its current state permits the transition.
 
 ```go
 // accounts/seal.go: pure, no I/O.
-aad := "agentsrouter/provider-key/v1|" + strconv.FormatInt(orgID, 10) + "|" + providerID + "|" + hex(kid)
+aad := providerKeyAAD(orgID, providerID, kid) // NUL-separated domain, decimal org ID, provider ID, and lowercase hex kid
 block, _ := aes.NewCipher(keyring[version])      // 32 bytes
 gcm, _ := cipher.NewGCMWithRandomNonce(block)    // 12-byte random nonce prepended, 16-byte tag
-ciphertext := gcm.Seal(nil, nil, plaintext, []byte(aad))
+ciphertext := gcm.Seal(nil, nil, plaintext, aad)
 ```
 
 - Decrypting needs the same `org_id`, `provider_id` and `kid`, so swapping ciphertexts between rows or
   orgs fails, even for someone who can write to the table.
 - Random nonces allow 2^32 seals per key; we will seal thousands. The rotation command resets the count.
-- The keyring is a `map[uint8][]byte` set in `services.New`. The current version seals; any listed version opens.
+- `services.New` loads the keyring. The current version seals; any listed version opens.
 - Rotation: add a new version as current, run `laravel provider-keys:reseal` (batched, safe to run
   twice: it re-seals rows whose `key_version` isn't current with one conditional `UPDATE` each), then
   drop the old version from the config.
@@ -149,10 +149,10 @@ the credential source and shows the platform charge, with BYOK usage counted sep
 
 Each step is one PR with its tests.
 
-1. `accounts/seal.go`, the keyring and `PROVIDER_KEY_SECRET` (the app refuses to start without it, as it does for `API_KEY_SECRET`).
-2. `provider_keys` migration, RLS, state machine, `accounts` methods (put, disable, enable, delete, list, get-for-relay), audit events.
-3. Catalog approval fields, public discovery filter, and optional verifier configuration. Leave every real provider disabled for both modes pending approval.
-4. Connections page with provider-first setup, status and the request-provider empty state. Test connect, verify, call, rotate and disable with a fake provider before onboarding real providers.
+1. `accounts/seal.go`, the keyring and `PROVIDER_KEYS` (the app refuses to start without it, as it does for `API_KEY_SECRET`). Built.
+2. `provider_keys` migration, RLS, state machine, `accounts` methods (put, disable, enable, delete, list, get-for-relay), audit events. Built, except the concurrent-transition test, which waits for a committed-connection test helper.
+3. Catalog approval fields, public discovery filter, and optional verifier configuration. Leave every real provider disabled for both modes pending approval. Built: approval fields and validation; the discovery filter comes with the first listing endpoint.
+4. Connections page with provider-first setup, status and the request-provider empty state. Test connect, verify, call, rotate and disable with a fake provider before onboarding real providers. Built: the page, add/replace, disable/enable and delete. Not yet: "Request a provider" (needs somewhere to store requests), and connect/verify/call with a fake provider (needs the relay).
 5. With the relay: approval checks, credential selection, injection, echo scrubbing, revision-aware verification and `X-AR-Credential`.
 6. With billing: BYOK counts against budgets only; the platform fee line if we charge one.
 7. Before real customers store keys: KMS-wrapped keyring in production, and the `provider-keys:reseal` command.
@@ -170,7 +170,7 @@ Each step is one PR with its tests.
 - The key never appears in logs, errors, audit rows, JSON responses or Inertia props (`crypt.Encrypted`-style redacting type for the in-memory value).
 - Echo scrubbing: a fake provider (`httptest`) that echoes the key gets it replaced in body and headers.
 - Budgets: BYOK calls count against budgets and never touch the balance (with billing).
-- The app doesn't start without `PROVIDER_KEY_SECRET`, or with one shorter than 32 bytes.
+- The app doesn't start without `PROVIDER_KEYS`, or when any entry fails to decode to exactly 32 bytes.
 
 ## Open decisions for the owner
 

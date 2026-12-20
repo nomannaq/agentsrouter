@@ -81,6 +81,12 @@ func readProvider(fsys fs.FS, name string) (Provider, error) {
 }
 
 func normalize(p *Provider) {
+	if p.Approval.BYOK == "" {
+		p.Approval.BYOK = BYOKUnknown
+	}
+	if p.Approval.Resale == "" {
+		p.Approval.Resale = ResaleNone
+	}
 	for i := range p.Tools {
 		p.Tools[i].ProviderID = p.ID
 		normalizeParams(p.Tools[i].Params)
@@ -124,15 +130,34 @@ func (c *Catalog) Tools() []Tool {
 	return out
 }
 
+// Providers returns copies ordered by provider ID.
+func (c *Catalog) Providers() []Provider {
+	out := make([]Provider, 0, len(c.providers))
+	for _, id := range slices.Sorted(maps.Keys(c.providers)) {
+		provider, _ := c.Provider(id)
+		out = append(out, provider)
+	}
+	return out
+}
+
+// Provider returns a copy of the provider, or false if the ID is unknown.
+func (c *Catalog) Provider(id string) (Provider, bool) {
+	p, ok := c.providers[id]
+	if !ok {
+		return Provider{}, false
+	}
+	p.Tools = slices.Clone(p.Tools)
+	for i := range p.Tools {
+		p.Tools[i] = p.Tools[i].clone()
+	}
+	return p, true
+}
+
 // Tool returns copies of the provider and tool, or false if either ID is unknown.
 func (c *Catalog) Tool(provider, id string) (Provider, Tool, bool) {
-	p := c.providers[provider]
-	for i, t := range p.Tools {
+	for i, t := range c.providers[provider].Tools {
 		if t.ID == id {
-			p.Tools = slices.Clone(p.Tools)
-			for j := range p.Tools {
-				p.Tools[j] = p.Tools[j].clone()
-			}
+			p, _ := c.Provider(provider)
 			return p, p.Tools[i], true
 		}
 	}

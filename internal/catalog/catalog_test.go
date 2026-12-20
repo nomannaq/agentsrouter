@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -46,6 +47,61 @@ func TestCatalog(t *testing.T) {
 	_, again, _ := c.Tool("exa", "search")
 	if again.Params[1].Enum[0] != "auto" || again.Pricing.Price[0].When.In[0] != "auto" || *again.Params[2].Max != 25 {
 		t.Fatal("catalog mutated")
+	}
+}
+
+func TestApprovalKeyModes(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		byok      BYOK
+		resale    Resale
+		own, ours bool
+	}{
+		{"defaults", BYOKUnknown, ResaleNone, false, false},
+		{"denied with terms", BYOKDenied, ResaleTerms, false, true},
+		{"allowed with agreement", BYOKAllowed, ResaleAgreement, true, true},
+		{"invalid", BYOK("other"), Resale("other"), false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := Provider{Approval: Approval{BYOK: tc.byok, Resale: tc.resale}}
+			if got := p.OwnKeyAllowed(); got != tc.own {
+				t.Errorf("OwnKeyAllowed() = %t, want %t", got, tc.own)
+			}
+			if got := p.OurKeyAllowed(); got != tc.ours {
+				t.Errorf("OurKeyAllowed() = %t, want %t", got, tc.ours)
+			}
+		})
+	}
+}
+
+func TestApprovals(t *testing.T) {
+	got := map[string]Approval{}
+	for id, p := range embedded(t).providers {
+		if p.OwnKeyAllowed() || p.OurKeyAllowed() || p.Approval.BYOK == BYOKDenied {
+			got[id] = p.Approval
+		}
+	}
+
+	// Approving a provider is a reviewed decision: change this list in the same PR as the YAML.
+	want := map[string]Approval{}
+	if maps.Equal(got, want) {
+		return
+	}
+
+	ids := slices.Collect(maps.Keys(got))
+	ids = slices.AppendSeq(ids, maps.Keys(want))
+	slices.Sort(ids)
+	for _, id := range slices.Compact(ids) {
+		actual, found := got[id]
+		expected, listed := want[id]
+		switch {
+		case !listed:
+			t.Errorf("unexpected approval for provider %q", id)
+		case !found:
+			t.Errorf("missing approval for provider %q", id)
+		case actual != expected:
+			t.Errorf("approval differs for provider %q", id)
+		}
 	}
 }
 
@@ -378,5 +434,26 @@ func TestUnpriceable(t *testing.T) {
 		if _, err := ActualCharge(tool.Pricing.Price, args, []byte(raw)); !errors.Is(err, ErrUnpriceable) {
 			t.Errorf("want ErrUnpriceable, got %v", err)
 		}
+	}
+}
+
+func TestProviderLookup(t *testing.T) {
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok := c.Provider("exa")
+	if !ok || p.ID != "exa" || len(p.Tools) == 0 {
+		t.Fatal("expected Exa and its tools")
+	}
+	if _, ok := c.Provider("unknown-provider"); ok {
+		t.Fatal("expected unknown provider lookup to fail")
+	}
+
+	id := p.Tools[0].ID
+	p.Tools[0].ID = "changed"
+	again, ok := c.Provider("exa")
+	if !ok || again.Tools[0].ID != id {
+		t.Fatal("changing the returned provider changed the catalog")
 	}
 }

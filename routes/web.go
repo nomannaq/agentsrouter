@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/audit"
+	"app/handlers/connections"
 	"app/handlers/invitations"
 	"app/handlers/keys"
 	"app/handlers/members"
@@ -101,7 +102,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/onboarding/key", keys.StoreOnboarding).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Get("/catalog", page("Catalog")).Name("catalog").WithHead(head.Head{Title: "Catalog"})
-		route.Get("/connections", page("Connections")).Name("connections").WithHead(head.Head{Title: "Connections"})
+		route.Middleware(connections.NoStore{}).Group(func(route *routing.Router) {
+			route.Get("/connections", connections.Index).Name("connections").WithHead(head.Head{Title: "Connections"})
+			route.Post("/connections", connections.Store).
+				Middleware(middleware.ThrottlePerMinute(10).WithBucket("connect-provider"))
+			route.Patch("/connections/{id}", connections.Update).Where("id", routing.Number)
+			route.Delete("/connections/{id}", connections.Destroy).Where("id", routing.Number)
+		})
 		route.Get("/activity", page("Activity")).Name("activity").WithHead(head.Head{Title: "Activity"})
 		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
 		route.Get("/keys", keys.Index).Name("keys").WithHead(head.Head{Title: "API keys"})

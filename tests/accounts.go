@@ -14,7 +14,7 @@ import (
 	"app/models"
 )
 
-// Accounts returns the accounts service used in tests, keyed with apiKeySecret.
+// Accounts returns the accounts service configured with the test keys.
 func Accounts(t testing.TB) *accounts.Service {
 	t.Helper()
 
@@ -22,7 +22,13 @@ func Accounts(t testing.TB) *accounts.Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := accounts.New(secret)
+	providerKeys, err := accounts.ParseKeyring(testProviderKeys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := accounts.New(secret, providerKeys, func(id string) bool {
+		return id == "test-provider-a" || id == "test-provider-b"
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

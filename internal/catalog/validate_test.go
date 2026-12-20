@@ -148,6 +148,89 @@ func TestValidation(t *testing.T) {
 	}
 }
 
+func TestApprovalValidation(t *testing.T) {
+	for _, tc := range []struct {
+		block string
+		want  string
+	}{
+		{"{byok: other, reviewed_at: 2020-01-01}", "unknown approval.byok"},
+		{"{resale: other, reviewed_at: 2020-01-01}", "unknown approval.resale"},
+		{"{byok: allowed, reviewed_at: 2020-01-01}", "approval.byok_evidence required"},
+		{"{byok: denied, byok_evidence: ' ', reviewed_at: 2020-01-01}", "approval.byok_evidence required"},
+		{"{resale: terms, resale_evidence: http://example.org, reviewed_at: 2020-01-01}", "https approval.resale_evidence required"},
+		{"{resale: terms, resale_evidence: terms, reviewed_at: 2020-01-01}", "https approval.resale_evidence required"},
+		{"{resale: agreement, resale_evidence: https://example.org, reviewed_at: 2020-01-01}", "internal approval.resale_evidence required"},
+		{"{resale: agreement, reviewed_at: 2020-01-01}", "internal approval.resale_evidence required"},
+		{"{byok: allowed, byok_evidence: https://example.org}", "invalid approval.reviewed_at"},
+		{"{byok: allowed, byok_evidence: https://example.org, reviewed_at: 2020-02-30}", "invalid approval.reviewed_at"},
+		{"{byok: allowed, byok_evidence: https://example.org, reviewed_at: 9999-12-31}", "invalid approval.reviewed_at"},
+		{"{byok_evidence: https://example.org}", "approval.byok_evidence requires a byok decision"},
+		{"{resale_evidence: contract-123}", "approval.resale_evidence requires a resale decision"},
+		{"{reviewed_at: 2020-01-01}", "approval.reviewed_at requires a decision"},
+		{"{resale: terms, resale_evidence: https://example.org, byok_evidence: x, reviewed_at: 2020-01-01}", "approval.byok_evidence requires a byok decision"},
+		{"{byok: allowed, byok_evidence: x, resale_evidence: y, reviewed_at: 2020-01-01}", "approval.resale_evidence requires a resale decision"},
+	} {
+		t.Run(tc.block, func(t *testing.T) {
+			_, err := load(fixture(valid + "approval: " + tc.block + "\n"))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected error containing %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestLoadApproval(t *testing.T) {
+	const (
+		evidence = "https://example.org/terms#4"
+		reviewed = "2020-01-01"
+	)
+	for _, tc := range []struct {
+		name, block string
+		want        Approval
+	}{
+		{
+			name: "defaults",
+			want: Approval{BYOK: BYOKUnknown, Resale: ResaleNone},
+		},
+		{
+			name:  "allowed and terms",
+			block: "{byok: allowed, byok_evidence: " + evidence + ", resale: terms, resale_evidence: " + evidence + ", reviewed_at: " + reviewed + "}",
+			want:  Approval{BYOK: BYOKAllowed, BYOKEvidence: evidence, Resale: ResaleTerms, ResaleEvidence: evidence, ReviewedAt: reviewed},
+		},
+		{
+			name:  "denied",
+			block: "{byok: denied, byok_evidence: " + evidence + ", reviewed_at: " + reviewed + "}",
+			want:  Approval{BYOK: BYOKDenied, BYOKEvidence: evidence, Resale: ResaleNone, ReviewedAt: reviewed},
+		},
+		{
+			name:  "agreement",
+			block: "{resale: agreement, resale_evidence: contract-123, reviewed_at: " + reviewed + "}",
+			want:  Approval{BYOK: BYOKUnknown, Resale: ResaleAgreement, ResaleEvidence: "contract-123", ReviewedAt: reviewed},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := valid
+			if tc.block != "" {
+				data += "approval: " + tc.block + "\n"
+			}
+			c, err := load(fixture(data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, _, ok := c.Tool("demo", "find")
+			if !ok {
+				t.Fatal("missing demo tool")
+			}
+			if p.Approval != tc.want {
+				t.Errorf("approval = %+v, want %+v", p.Approval, tc.want)
+			}
+			if tc.block == "" && (p.OwnKeyAllowed() || p.OurKeyAllowed()) {
+				t.Error("provider without approval allows a key")
+			}
+		})
+	}
+}
+
 func TestLoadErrors(t *testing.T) {
 	if _, err := load(fstest.MapFS{}); err == nil {
 		t.Fatal("accepted empty catalog")
