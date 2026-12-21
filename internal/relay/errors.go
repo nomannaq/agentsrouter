@@ -11,6 +11,7 @@ var (
 	ErrToolNotFound        = errors.New("tool not found")
 	ErrInvalidArgs         = errors.New("invalid arguments")
 	ErrUnpriced            = errors.New("tool has no usable price")
+	ErrBusy                = errors.New("too many concurrent calls")
 	ErrNoCredential        = errors.New("no usable provider credential")
 	ErrCredentialRequired  = errors.New("provider credential required")
 	ErrProviderTimeout     = errors.New("provider timed out")

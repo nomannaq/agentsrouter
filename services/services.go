@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/base64"
+	"strconv"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -50,8 +51,16 @@ func New(env *config.Env, app *laravel.App) Services {
 	return Services{
 		Catalog:  tools,
 		Accounts: accountsSvc,
-		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc)),
+		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc), relayMaxCalls(env)),
 	}
+}
+
+func relayMaxCalls(env *config.Env) int {
+	maxCalls, err := strconv.Atoi(env.String("RELAY_MAX_CALLS", "32"))
+	if err != nil || maxCalls < 1 {
+		panic("RELAY_MAX_CALLS must be a positive integer")
+	}
+	return maxCalls
 }
 
 func From(ctx context.Context) *Services {

@@ -124,7 +124,11 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "503":
-          description: The tool has no usable price (tool_unavailable).
+          description: The tool has no usable price (tool_unavailable), or the relay is overloaded (busy).
+          headers:
+            Retry-After:
+              description: Set for busy responses. Wait one second before retrying.
+              schema: { type: integer, enum: [1] }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -172,6 +176,7 @@ components:
                 - tool_not_found
                 - invalid_arguments
                 - tool_unavailable
+                - busy
                 - credential_required
                 - provider_timeout
                 - provider_unreachable
