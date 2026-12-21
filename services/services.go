@@ -50,11 +50,13 @@ func New(env *config.Env, app *laravel.App) Services {
 		panic(err)
 	}
 
+	billingSvc := billing.New(accountsSvc)
+
 	return Services{
 		Catalog:  tools,
 		Accounts: accountsSvc,
-		Billing:  billing.New(accountsSvc),
-		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc), relayMaxCalls(env)),
+		Billing:  billingSvc,
+		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc), RelayBudgets(billingSvc), relayMaxCalls(env)),
 	}
 }
 

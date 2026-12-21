@@ -8,6 +8,11 @@ the linked plans.
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-22 | **Budgets are monthly caps per currency**, for the workspace and for each API key, resetting at 00:00 UTC on the 1st. A call that doesn't fit gets `402 budget_exceeded` before the provider is called. | [Budgets plan](plans/budgets.md), billing |
+| 2026-12-22 | **A call with no usable answer counts its maximum price if it was sent, and nothing if it wasn't.** The same goes for a call lost in a crash: its reservation ends as `expired`. | Relay, billing |
+| 2026-12-22 | **A 401, 403, 429 or 503 costs nothing**, because the provider did no work. Documented by Exa (503), Scrape.do (401, 429) and Coresignal (charges only on 200); SerpApi and Scrapingdog don't say. | Relay |
+| 2026-12-22 | **We don't stop Go from resending a GET.** It only does so on reused HTTP/1 connections, and every approved provider with GET tools speaks HTTP/2 (checked 2026-12-22). A test covers HTTP/2. Check this when approving a provider. | Relay, catalog |
+| 2026-12-22 | **A stopping server waits 140 s for running calls**, just above the longest call. The host's kill delay must be longer. | `bootstrap/app.go`, deploy |
 | 2026-12-21 | **Cap concurrent relay calls per process** with `RELAY_MAX_CALLS` (default 32). After 250 ms waiting for a slot, return 503 `busy`. Relay queries have a 2 s deadline. A Laravel Go connection-acquire timeout would replace the query deadlines if it becomes available. | Relay, services, `.env.example` |
 | 2026-12-21 | **Results before screening exists are returned marked `X-AR-Guard: unscanned`.** Each org's fail mode defaults to `fail_open` until screening ships; an org that picks `fail_closed` is refused before the provider is called. | Relay, security |
 | 2026-12-21 | **A call the guard blocks counts against budgets at our catalog price but is not charged to the balance.** The provider was called, so budgets still cap it; the customer isn't billed for a result they never got. | AGENTS.md, relay, billing |
@@ -21,7 +26,7 @@ the linked plans.
 | 2026-12-20 | **The relay is built on its own branch**, after the open relay questions below are answered. | Relay |
 | 2026-12-20 | "Request a provider" requests go to the `provider_requests` table and are read with SQL. | Connections page |
 | Earlier | Prices stay in the provider's currency (`USD`, `EUR`); multi-currency settles through Stripe later. Never add amounts of different currencies. | AGENTS.md, catalog |
-| Earlier | We charge every call, even when a provider charges only for results. | AGENTS.md, catalog |
+| Earlier | We charge every call, even when a provider charges only for results. Since 2026-12-22, except a 401, 403, 429 or 503. | AGENTS.md, catalog |
 | Earlier | We'll support however a tool works (async jobs, other auth shapes); until then it waits in the [catalog backlog](catalog-backlog.md). | Catalog, relay |
 
 ## Open

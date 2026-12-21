@@ -3,8 +3,10 @@ package relay
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"app/internal/catalog"
+	"app/internal/money"
 )
 
 var (
@@ -14,6 +16,8 @@ var (
 	ErrBusy                = errors.New("too many concurrent calls")
 	ErrNoCredential        = errors.New("no usable provider credential")
 	ErrCredentialRequired  = errors.New("provider credential required")
+	ErrBudgetExceeded      = errors.New("budget exceeded")
+	ErrReservationClosed   = errors.New("reservation is closed")
 	ErrProviderTimeout     = errors.New("provider timed out")
 	ErrCanceled            = errors.New("call canceled")
 	ErrProviderUnreachable = errors.New("provider unreachable")
@@ -30,6 +34,19 @@ type CallError struct {
 func (e *CallError) Error() string { return e.Err.Error() }
 
 func (e *CallError) Unwrap() error { return e.Err }
+
+// BudgetExceededError says which monthly budget has no room for a call.
+type BudgetExceededError struct {
+	// APIKeyID is 0 for the workspace's budget.
+	APIKeyID int64
+	Currency money.Currency
+	Limit    money.Micro
+	ResetsAt time.Time
+}
+
+func (e *BudgetExceededError) Error() string { return ErrBudgetExceeded.Error() }
+
+func (e *BudgetExceededError) Unwrap() error { return ErrBudgetExceeded }
 
 // InvalidArgsError holds the catalog's client-facing validation message.
 type InvalidArgsError struct{ Detail string }

@@ -17,7 +17,7 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents can call tools through `POST /v1/tools/{provider}/{tool}`. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents can call tools through `POST /v1/tools/{provider}/{tool}`. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -69,7 +69,7 @@ internal/
   orgdb/            runs a domain's queries as one org, under row-level security
   accounts/         orgs, members, roles, API keys, stored provider keys
   relay/            provider key checks, BYOK forwarding and call records
-  billing/          (planned) balance, ledger (reserve / settle / release), budgets, Stripe top-ups
+  billing/          budgets and reservations (reserve / settle / release / expire); (planned) balance, ledger, Stripe top-ups
   security/         (planned) prompt-injection screening of tool results
   injectors/        credential shapes (header, query param, bearer, OAuth refresh), chosen per catalog entry
 ```
@@ -157,9 +157,11 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Balance changes are a single conditional `UPDATE ... WHERE balance_micro - reserved_micro - $amt >= floor_micro`. Never load, modify, save.
 - Every money mutation carries an idempotency key with a unique index. Insert with `ON CONFLICT DO NOTHING RETURNING`; never "try and catch the error" (it aborts the transaction).
 - Reserve the catalog's maximum price before forwarding; settle the actual price after; release the rest. A tool with no published price is refused, never served free.
-- Reserve and settle are durable database writes. Never settle from an in-memory queue: a crash would lose the charge. Reservations left behind by a crash are released by a scheduled sweep.
+- Reserve and settle are durable database writes. Never settle from an in-memory queue: a crash would lose the charge. A scheduled sweep ends reservations left behind by a crash as `expired`, which counts the maximum: we reserve just before sending, so most of those calls reached the provider.
 - Every call row stores the price lines it was charged with, not just a catalog version. Prices change with each deploy, and old invoices must stay explainable.
-- A response that can't be priced is not charged: release the reservation and record an `unpriced` entry.
+- A response that can't be priced is not charged to the balance (budgets still count it, see below): release the reservation and record an `unpriced` entry.
+- Budgets count what a call may have cost: the actual price when known, the maximum when the request was sent but the answer is missing, unreadable or unpriced, and nothing when it was never sent. A 401, 403, 429 or 503 costs nothing. Only `actualCharge` and `budgetCharge` in `relay/forward.go` decide this.
+- Usage rows are always locked in the same order: reservation, API key, workspace. Another order deadlocks.
 - When an org uses its own provider key, the call isn't charged to the balance, but it still counts against budgets.
 - A call the guard blocks counts against budgets at the catalog price, but is not charged to the balance.
 - State changes follow "State machines" above.
@@ -178,7 +180,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - `data_region` is where the provider processes data. Use `unknown` unless an official document says otherwise, and link it in `data_region_source`. An EU-only filter excludes everything but `eu`.
 - Build outbound URLs only from the catalog's `base_url` and `path`. Nothing from a request may change the host or the fixed parts of the path, or our key could be sent elsewhere. A `{name}` placeholder is filled from a required string parameter as exactly one escaped segment, only through `Tool.RequestPath`.
 - Parameters are `string`, `integer`, `boolean`, `array` (with `items` and `max_items`) or `object` (with `properties`). Nested values are checked as strictly as top-level ones: unknown or duplicate keys are rejected.
-- Providers often charge only when they find a result; for now we charge every call, and say so in the YAML.
+- Providers often charge only when they find a result; for now we charge every call except a 401, 403, 429 or 503, and say so in the YAML.
 - We will support however a tool works (async jobs, extra headers, other auth shapes and so on). Until the relay or the format supports what a tool needs, leave it out and list it in [docs/catalog-backlog.md](docs/catalog-backlog.md) under that capability, and in the provider's YAML comment if the provider is already in the catalog.
 
 ## Security rules (prompt injection)
@@ -213,7 +215,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - A state change outside money is one conditional update, `WhereIn("state", allowedFrom).Update(...)`, never load, change, save. Zero rows changed means not allowed or already done.
 - Money tables (balances, reservations, ledger entries, budgets, top-ups, payment events) have **no model structs**, so nobody can call `model.Save` on one. Only `billing` writes them, with raw SQL. Every balance, budget or state change is a guarded statement, and everything one operation changes is in one transaction.
 - Only `billing` reads them too. It may use the query builder for that, and gives pages and the API methods to call.
-- An architecture test fails if a model is declared for a money table, or if code outside `billing` names one *(planned)*: add it with the first money table.
+- An architecture test (`internal/billing/architecture_test.go`) fails if a model is declared for a money table, or if code outside `billing` queries one. Add each new money table to it.
 - Always use `?` placeholders. Never build SQL by joining strings with user input.
 - Column names are strings, so a typo only shows when the query runs. Every money and state query has a test against a real database, and every money write has a concurrency test: many calls at once on a small balance, then check that the totals are exact.
 

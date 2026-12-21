@@ -129,6 +129,10 @@ func hold(ctx context.Context, req ReserveRequest, keyID int64, period date.Date
 		select limit_micro from budgets
 		where org_id = ? and currency = ? and api_key_id is not distinct from nullif(?::bigint, 0)`,
 		req.OrgID, req.Currency, keyID)
+	if db.IsNotFound(err) {
+		// The limit that refused the call was removed just now, so nothing limits it.
+		return hold(ctx, req, keyID, period)
+	}
 	if err != nil {
 		return err
 	}

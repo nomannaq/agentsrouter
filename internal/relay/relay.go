@@ -19,6 +19,7 @@ type Service struct {
 	clients      map[string]*http.Client
 	tools        map[toolKey]catalog.Tool
 	credentials  Credentials
+	budgets      Budgets
 	responseCap  int64
 	slots        chan struct{}
 	slotWait     time.Duration
@@ -32,7 +33,7 @@ type Service struct {
 type toolKey struct{ provider, tool string }
 
 // New builds a client for each provider and limits concurrent tool calls to maxCalls.
-func New(providers []catalog.Provider, credentials Credentials, maxCalls int) *Service {
+func New(providers []catalog.Provider, credentials Credentials, budgets Budgets, maxCalls int) *Service {
 	if maxCalls < 1 {
 		panic("relay: maxCalls must be positive")
 	}
@@ -41,6 +42,7 @@ func New(providers []catalog.Provider, credentials Credentials, maxCalls int) *S
 		clients:      make(map[string]*http.Client, len(providers)),
 		tools:        make(map[toolKey]catalog.Tool),
 		credentials:  credentials,
+		budgets:      budgets,
 		responseCap:  maxResponseBody,
 		slots:        make(chan struct{}, maxCalls),
 		slotWait:     250 * time.Millisecond,

@@ -17,7 +17,7 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         "200":
-          description: The key is valid.
+          description: The key is valid. Lists the monthly budgets that limit its calls.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Key" }
@@ -78,6 +78,15 @@ paths:
           description: The API key is missing or invalid.
           headers:
             WWW-Authenticate: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "402":
+          description: |
+            The call's maximum price doesn't fit in a monthly budget of the key or the workspace
+            (budget_exceeded). The provider was not called. The message names the budget and when it
+            resets. Retrying before then fails again, unless running calls finish below their maximum
+            price or someone raises the budget.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -162,10 +171,33 @@ components:
         status: { type: string, enum: [ok] }
     Key:
       type: object
-      required: [key_id, org_id]
+      required: [key_id, org_id, budgets]
       properties:
         key_id: { type: integer, format: int64 }
         org_id: { type: integer, format: int64 }
+        budgets:
+          type: array
+          description: Empty when nothing limits the key.
+          items: { $ref: "#/components/schemas/Budget" }
+    Budget:
+      type: object
+      required: [scope, currency, limit_micro, remaining_micro, resets_at]
+      properties:
+        scope:
+          type: string
+          enum: [key, workspace]
+          description: Whether the budget covers this key or the whole workspace. A call must fit in both.
+        currency: { type: string, enum: [USD, EUR] }
+        limit_micro:
+          type: integer
+          format: int64
+          description: The monthly limit in millionths of the currency.
+        remaining_micro:
+          type: integer
+          format: int64
+          minimum: 0
+          description: What new calls can still use. Running calls hold their maximum price until they finish.
+        resets_at: { type: string, format: date-time }
     RequestBodyError:
       type: object
       required: [message]
@@ -190,6 +222,7 @@ components:
                 - tool_unavailable
                 - busy
                 - credential_required
+                - budget_exceeded
                 - provider_timeout
                 - provider_unreachable
                 - provider_response_too_large

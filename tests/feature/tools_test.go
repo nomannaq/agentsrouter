@@ -86,7 +86,7 @@ func (f toolFixture) credential(context.Context, int64, string) (relay.Credentia
 
 func (f toolFixture) useProvider(p catalog.Provider, upstream *httptest.Server, credentials relay.Credentials) {
 	p.BaseURL = upstream.URL
-	svc := relay.New([]catalog.Provider{p}, credentials, 1)
+	svc := relay.New([]catalog.Provider{p}, credentials, services.RelayBudgets(services.From(f.client.Context()).Billing), 1)
 	svc.TrustRoots(p.ID, upstream.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs)
 	services.From(f.client.Context()).Relay = svc
 }
