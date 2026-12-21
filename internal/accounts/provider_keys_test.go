@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"go.laravel.com/db"
@@ -359,8 +360,38 @@ func assertProviderAudit(t *testing.T, ctx context.Context, orgID, actorID, keyI
 	}
 }
 
+// Many people disable the same key at once: it is disabled and logged once.
 func TestConcurrentProviderKeyTransition(t *testing.T) {
-	// Same gap as TestConcurrentInvitationTransition: laraveltest never commits,
-	// so a second connection can't see the row. Add with the committed-connection helper.
-	t.Skip("laraveltest does not offer a committed connection")
+	ctx := tests.Committed(t)
+	svc := tests.Accounts(t)
+	ownerID, orgID := tests.CommittedOrg(t, ctx)
+	actor := accounts.Actor{UserID: ownerID, Role: accounts.RoleOwner}
+	id, err := svc.PutProviderKey(ctx, orgID, actor, providerA, []byte("synthetic-key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var running sync.WaitGroup
+	for range 10 {
+		running.Go(func() {
+			if err := svc.DisableProviderKey(ctx, orgID, actor, id); err != nil {
+				t.Errorf("disable: %v", err)
+			}
+		})
+	}
+	running.Wait()
+
+	events, err := svc.AuditEvents(ctx, orgID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	disabled := 0
+	for _, event := range events {
+		if event.Action == accounts.AuditProviderKeyDisabled {
+			disabled++
+		}
+	}
+	if disabled != 1 {
+		t.Errorf("disabled events = %d, want 1", disabled)
+	}
 }

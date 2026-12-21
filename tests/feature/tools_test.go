@@ -21,6 +21,7 @@ import (
 
 	"app/internal/accounts"
 	"app/internal/catalog"
+	"app/internal/money"
 	"app/internal/relay"
 	"app/services"
 	"app/tests"
@@ -47,7 +48,7 @@ func toolProvider() catalog.Provider {
 		Tools: []catalog.Tool{{
 			ID: "search", Method: catalog.MethodPOST, Path: "/search", Timeout: 3 * time.Second,
 			Params:  []catalog.Param{{Name: "q", Type: catalog.ParamString}, {Name: "empty", Type: catalog.ParamString}},
-			Pricing: catalog.Pricing{Currency: catalog.CurrencyUSD, Price: []catalog.PriceLine{{Name: "call", AmountMicro: 1}}},
+			Pricing: catalog.Pricing{Currency: money.USD, Price: []catalog.PriceLine{{Name: "call", AmountMicro: 1}}},
 		}},
 	}
 }

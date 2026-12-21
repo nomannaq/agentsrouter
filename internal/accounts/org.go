@@ -3,56 +3,16 @@ package accounts
 import (
 	"context"
 	"fmt"
-	"strconv"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+
+	"app/internal/orgdb"
 )
 
-// inOrg runs fn in a transaction with app.org_id set to orgID.
-//
-// The previous value is set back when fn succeeds. A value set inside a
-// released savepoint stays set for the rest of the outer transaction, so the
-// caller would otherwise see the other org's rows. When fn returns an error,
-// rolling the savepoint back restores the setting on its own.
+// inOrg runs fn in a transaction that sees only orgID's rows.
 func inOrg(ctx context.Context, orgID int64, fn func(ctx context.Context) error) error {
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		previous, err := currentOrgID(ctx)
-		if err != nil {
-			return err
-		}
-		if err := setOrgID(ctx, strconv.FormatInt(orgID, 10)); err != nil {
-			return err
-		}
-		if err := fn(ctx); err != nil {
-			return err
-		}
-
-		return setOrgID(ctx, previous)
-	})
-}
-
-// currentOrgID reads app.org_id. It is NULL when never set, and an empty
-// string after an earlier transaction on the same connection; both become
-// an empty string.
-func currentOrgID(ctx context.Context) (string, error) {
-	var row struct {
-		Value *string `db:"value"`
-	}
-	if err := db.SelectOneInto(ctx, &row, "select current_setting('app.org_id', true) as value"); err != nil {
-		return "", err
-	}
-	if row.Value == nil {
-		return "", nil
-	}
-
-	return *row.Value, nil
-}
-
-func setOrgID(ctx context.Context, orgID string) error {
-	_, err := db.SelectOne[string](ctx, "select set_config('app.org_id', ?, true)", orgID)
-
-	return err
+	return orgdb.Transaction(ctx, orgID, fn)
 }
 
 // CreateOrg creates an org named name, an owner membership for userID, and an org.created audit row.

@@ -1,17 +1,10 @@
 // Package catalog loads provider definitions and validates and prices tool calls.
 package catalog
 
-import "time"
+import (
+	"time"
 
-// Micro is an amount in millionths of a currency unit (1 USD = 1_000_000 micro-USD).
-// Pricing.Currency says which currency a price line is in.
-type Micro int64
-
-type Currency string
-
-const (
-	CurrencyUSD Currency = "USD"
-	CurrencyEUR Currency = "EUR"
+	"app/internal/money"
 )
 
 type AuthType string
@@ -205,16 +198,17 @@ type Param struct {
 type Pricing struct {
 	Source     string
 	VerifiedAt string `yaml:"verified_at"`
-	Currency   Currency
+	Currency   money.Currency
 	Cost       []PriceLine `json:"-"`
 	Price      []PriceLine
 }
 
 type PriceLine struct {
-	Name        string `json:"name"`
-	AmountMicro Micro  `yaml:"amount_micro" json:"amount_micro"`
-	When        *When  `json:"when,omitempty"`
-	Units       *Units `json:"units,omitempty"`
+	Name string `json:"name"`
+	// Pricing.Currency says which currency the amount is in.
+	AmountMicro money.Micro `yaml:"amount_micro" json:"amount_micro"`
+	When        *When       `json:"when,omitempty"`
+	Units       *Units      `json:"units,omitempty"`
 }
 
 type When struct {

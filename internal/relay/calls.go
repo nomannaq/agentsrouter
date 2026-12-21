@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strconv"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
 	"app/internal/catalog"
+	"app/internal/money"
+	"app/internal/orgdb"
 )
 
 type outcome string
@@ -71,8 +72,8 @@ type call struct {
 	status   int
 	duration int64
 	pricing  catalog.Pricing
-	maximum  catalog.Micro
-	actual   *catalog.Micro
+	maximum  money.Micro
+	actual   *money.Micro
 }
 
 func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record call) (int64, error) {
@@ -81,7 +82,7 @@ func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record
 		return 0, err
 	}
 	var id int64
-	err = inOrg(ctx, req.OrgID, func(ctx context.Context) error {
+	err = orgdb.Transaction(ctx, req.OrgID, func(ctx context.Context) error {
 		var err error
 		id, err = db.SelectOne[int64](ctx, `
 			insert into calls (
@@ -99,27 +100,4 @@ func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record
 		return 0, err
 	}
 	return id, nil
-}
-
-// inOrg mirrors accounts.inOrg. A successful savepoint needs to restore the
-// outer transaction's setting explicitly; rolling back restores it on failure.
-func inOrg(ctx context.Context, orgID int64, fn func(context.Context) error) error {
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		previous, err := db.SelectOne[string](ctx, "select coalesce(current_setting('app.org_id', true), '')")
-		if err != nil {
-			return err
-		}
-		if err := setOrgID(ctx, strconv.FormatInt(orgID, 10)); err != nil {
-			return err
-		}
-		if err := fn(ctx); err != nil {
-			return err
-		}
-		return setOrgID(ctx, previous)
-	})
-}
-
-func setOrgID(ctx context.Context, orgID string) error {
-	_, err := db.SelectOne[string](ctx, "select set_config('app.org_id', ?, true)", orgID)
-	return err
 }

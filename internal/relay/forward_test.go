@@ -28,6 +28,7 @@ import (
 
 	"app/internal/accounts"
 	"app/internal/catalog"
+	"app/internal/money"
 	"app/internal/relay"
 	"app/tests"
 )
@@ -94,7 +95,7 @@ func provider() catalog.Provider {
 				{Name: "enabled", Type: catalog.ParamBoolean, Default: false},
 			},
 			Pricing: catalog.Pricing{
-				Currency: catalog.CurrencyEUR, VerifiedAt: "2026-12-21",
+				Currency: money.EUR, VerifiedAt: "2026-12-21",
 				Cost:  []catalog.PriceLine{{Name: "cost", AmountMicro: 1}},
 				Price: []catalog.PriceLine{{Name: "results", AmountMicro: 10, Units: &catalog.Units{Param: "limit", Response: "results", Per: 1}}},
 			},

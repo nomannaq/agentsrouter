@@ -9,7 +9,7 @@ agentsrouter.io is one API for agent tools: a catalog of hundreds of third-party
 What v1 does:
 - **Catalog:** tools, endpoints, prices and auth described as data (`internal/catalog/providers/*.yaml`), not code.
 - **Relay:** resolves the tool, picks a credential (customer's own key first, then ours), injects it server-side, forwards the call, meters it.
-- **Billing:** prepaid balance in micro-USD, reserve before the call, settle after. Top-ups and budgets (spending limits).
+- **Billing:** prepaid balance in micro-units (millionths of the currency), reserve before the call, settle after. Top-ups and budgets (spending limits).
 - **Security:** prompt-injection screening of tool results (monitor, annotate, redact or block per org).
 - Per-call audit log, EU-only hosting.
 
@@ -65,7 +65,8 @@ tests/              feature tests
 internal/
   catalog/          loads and validates catalog YAML; tool lookup, search, prices
     providers/      one YAML file per provider. Data, reviewed in PRs.
-  money/            (planned) shared micro-USD type, once a second domain needs it
+  money/            the amount type (`Micro`) and `Currency`, shared by every domain
+  orgdb/            runs a domain's queries as one org, under row-level security
   accounts/         orgs, members, roles, API keys, stored provider keys
   relay/            provider key checks, BYOK forwarding and call records
   billing/          (planned) balance, ledger (reserve / settle / release), budgets, Stripe top-ups
@@ -150,7 +151,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Money and state rules (do not break)
 
-- Money is `catalog.Micro`, an `int64` of millionths of a currency unit. It moves to `internal/money` when `billing` or `relay` needs it. Never `float64`. Round once, at settle time, in one function.
+- Money is `money.Micro`, an `int64` of millionths of a currency unit, and always travels with its `money.Currency`. Never cents (most prices are a fraction of one), never `float64`. Amount columns and JSON fields end in `_micro`. Only Stripe takes cents: convert there. Round once, at settle time, in one function.
 - Every catalog price has a `currency` (`USD` or `EUR` for now): a provider is priced in the currency it publishes, never converted by hand. We will run a multi-currency system and settle currencies through Stripe; until that exists, never add amounts of different currencies together.
 - `ledger_entries` is append-only. Corrections are new entries.
 - Balance changes are a single conditional `UPDATE ... WHERE balance_micro - reserved_micro - $amt >= floor_micro`. Never load, modify, save.
@@ -220,7 +221,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 - Pure code: table tests and property tests, no database.
 - Code that touches Postgres: a real database (test Postgres, port 5436) through `tests.New(t)`. Not mocks.
-- `tests.New(t)` runs each test inside one transaction, which hides concurrency bugs. Billing tests need committed rows and several connections: add a helper for that with the first billing code *(planned)*.
+- `tests.New(t)` runs each test inside one transaction, which hides concurrency bugs. Concurrency tests use `tests.Committed(t)` instead: its rows are committed and its queries run on several connections.
 - Run with `-race`. Concurrency tests are required for changes to the ledger or budgets.
 - Every catalog file passes the catalog tests in `internal/catalog`. Add the new tool's real prices to `TestCharges`. Custom adapters also pass `adapters/adaptertest` *(planned)*.
 - Relay tests run against a fake provider server (`httptest`), never real providers.
@@ -243,7 +244,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Use Inertia's `Link`, not `<a>`, between pages.
 - The menu is `lib/nav.ts`. The top bar shows the page title from it as the `h1`, so pages don't repeat it. The browser title is set in `routes/web.go` with `WithHead`.
 - Every empty state uses `components/empty-state.tsx` (box with a dotted border, no fill): an empty page, list or table, or a placeholder for something not built yet. Don't make another one. Don't use it for loading (`Skeleton`) or errors.
-- Money is formatted from micro-USD integers in `lib/money.ts` *(planned)*; never do arithmetic on floats.
+- Money is formatted from micro-unit integers and their currency in `lib/money.ts` *(planned)*; never do arithmetic on floats.
 - Live data uses Inertia polling every few seconds. No Reverb in v1.
 - Follow [Design.MD](Design.MD) for theme tokens, corners, frames, navigation, form dialogs, and motion. Apply shared visual changes in `resources/css/design.css` through `data-slot` selectors and keep the design reference in step with the implementation.
 

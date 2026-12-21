@@ -15,6 +15,7 @@ import (
 
 	"app/internal/catalog"
 	"app/internal/injectors"
+	"app/internal/money"
 )
 
 const maxResponseBody = 10 << 20
@@ -101,7 +102,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	start := time.Now()
 	resp, outcome, callErr := s.roundTrip(ctx, outbound, tool.Timeout, req.ProviderID, cred.Secret)
 	duration := time.Since(start).Milliseconds()
-	var actual *catalog.Micro
+	var actual *money.Micro
 	var pricingErr error
 	if outcome == outcomeCompleted {
 		amount, err := catalog.ActualCharge(tool.Pricing.Price, args, resp.Body)
