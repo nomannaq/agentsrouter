@@ -131,7 +131,8 @@ These sit in the relay, not in `injectors`, but the injected key is what they le
    with a check). Not built: a sweep for checks lost with their job (the key stays unverified, which
    is still usable), audit events for checks (the actor is the system), concurrency tests on
    committed rows (same gap as the other state machines).
-3. `relay.Forward` for BYOK calls, against an `httptest` provider.
+3. Done: `relay.Forward` sends BYOK calls, scrubs echoes and records each attempt. Tested with
+   an `httptest` provider and Postgres. The HTTP endpoint comes next.
 
 ## Sources
 

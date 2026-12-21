@@ -25,4 +25,5 @@ var All = []db.Migration{
 	{Name: "2026_12_20_100001_add_provider_key_audit_actions", Run: addProviderKeyAuditActions},
 	{Name: "2026_12_20_200000_create_provider_requests_table", Run: createProviderRequestsTable},
 	{Name: "2026_12_20_300000_add_provider_id_to_audit_events", Run: addProviderIDToAuditEvents},
+	{Name: "2026_12_21_185511_create_calls_table", Run: createCallsTable},
 }

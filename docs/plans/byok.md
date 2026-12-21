@@ -153,7 +153,9 @@ Each step is one PR with its tests.
 2. `provider_keys` migration, RLS, state machine, `accounts` methods (put, disable, enable, delete, list, get-for-relay), audit events. Built, except the concurrent-transition test, which waits for a committed-connection test helper.
 3. Catalog approval fields, public discovery filter, and optional verifier configuration. Leave every real provider disabled for both modes pending approval. Built: approval fields and validation; the discovery filter comes with the first listing endpoint.
 4. Connections page with provider-first setup, status and the request-provider empty state. Test connect, verify, call, rotate and disable with a fake provider before onboarding real providers. Built: the page, add/replace, disable/enable and delete. Also built: "Request a provider" (stored in `provider_requests`, read with SQL). Not yet: connect/verify/call with a fake provider (needs the relay).
-5. With the relay: approval checks, credential selection, injection, echo scrubbing, revision-aware verification and `X-AR-Credential`.
+5. Built in `relay.Forward`: BYOK approval checks, credential selection, injection, echo scrubbing,
+   `X-AR-Credential` and call records. The HTTP endpoint comes next. Marking keys invalid from call
+   results and serving calls on our key come later.
 6. With billing: BYOK counts against budgets only; the platform fee line if we charge one.
 7. Before real customers store keys: KMS-wrapped keyring in production, and the `provider-keys:reseal` command.
 

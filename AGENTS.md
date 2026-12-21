@@ -17,7 +17,7 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** we are laying foundations, not building features yet. What exists: migrations, the health endpoint, the catalog format with its loader and price calculations, the dashboard with sign-up, login, API keys, and placeholder pages, and provider keys (sealed, and checked with the provider when saved). This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. The HTTP endpoint comes next. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -67,7 +67,7 @@ internal/
     providers/      one YAML file per provider. Data, reviewed in PRs.
   money/            (planned) shared micro-USD type, once a second domain needs it
   accounts/         orgs, members, roles, API keys, stored provider keys
-  relay/            calls to providers: key checks today; the hot path (planned): resolve tool → credential → inject → forward → screen → settle
+  relay/            provider key checks, BYOK forwarding and call records
   billing/          (planned) balance, ledger (reserve / settle / release), budgets, Stripe top-ups
   security/         (planned) prompt-injection screening of tool results
   injectors/        credential shapes (header, query param, bearer, OAuth refresh), chosen per catalog entry
