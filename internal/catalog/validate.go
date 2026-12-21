@@ -40,9 +40,13 @@ func validate(file string, p Provider, now time.Time) []error {
 		if p.Auth.Name != "" {
 			v.add("bearer forbids auth.name")
 		}
-	case AuthHeader, AuthQuery:
-		if blank(p.Auth.Name) {
-			v.add("auth.name required")
+	case AuthHeader:
+		if !headerPattern.MatchString(p.Auth.Name) || reservedHeader(p.Auth.Name) {
+			v.add("auth.name must be a header name we don't control")
+		}
+	case AuthQuery:
+		if !queryPattern.MatchString(p.Auth.Name) {
+			v.add("auth.name must be a query parameter name")
 		}
 	default:
 		v.add("unknown auth.type")
@@ -71,6 +75,10 @@ func validate(file string, p Provider, now time.Time) []error {
 		}
 		seen[t.ID] = true
 		v.tool(t, now)
+		// A parameter named like the key would let a caller send a second value.
+		if p.Auth.Type == AuthQuery && slices.ContainsFunc(t.Params, func(q Param) bool { return q.Name == p.Auth.Name }) {
+			v.add("param %q is the auth query name", p.Auth.Name)
+		}
 	}
 	return v.errs
 }
@@ -162,6 +170,24 @@ func sameSite(a, b string) bool {
 }
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }
+
+var (
+	// headerPattern is an RFC 9110 token.
+	headerPattern = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
+	queryPattern  = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+)
+
+// reservedHeader names headers that frame the request, are hop-by-hop, or are ours.
+func reservedHeader(name string) bool {
+	name = strings.ToLower(name)
+	switch name {
+	case "host", "content-length", "content-type", "content-encoding", "transfer-encoding",
+		"connection", "keep-alive", "te", "trailer", "upgrade", "proxy-authorization",
+		"proxy-connection", "cookie":
+		return true
+	}
+	return strings.HasPrefix(name, "x-ar-")
+}
 
 func validBaseURL(s string) bool {
 	u, err := url.Parse(s)
