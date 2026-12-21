@@ -444,6 +444,17 @@ func TestToolCallEmptyBodyAndUnexpectedFailure(t *testing.T) {
 	}
 }
 
+type observedToolCredentials struct {
+	relay.Credentials
+	reported chan error
+}
+
+func (c observedToolCredentials) ReportUse(ctx context.Context, orgID int64, cred relay.Credential, status catalog.KeyStatus) error {
+	err := c.Credentials.ReportUse(ctx, orgID, cred, status)
+	c.reported <- err
+	return err
+}
+
 func TestToolCallWithStoredProviderKey(t *testing.T) {
 	for _, tc := range []struct {
 		status int
@@ -465,8 +476,17 @@ func TestToolCallWithStoredProviderKey(t *testing.T) {
 				_, _ = io.WriteString(w, `{"answer":"ok"}`)
 			}))
 			defer upstream.Close()
-			f.useProvider(provider, upstream, services.RelayCredentials(svc.Accounts))
+			reported := make(chan error, 1)
+			f.useProvider(provider, upstream, observedToolCredentials{services.RelayCredentials(svc.Accounts), reported})
 			res := f.post("/v1/tools/exa/answer", `{"query":"test question"}`)
+			select {
+			case err := <-reported:
+				if err != nil {
+					t.Fatal(err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("key-use report did not finish")
+			}
 			f.assertCall(t, res, tc.status)
 			res.AssertExactJSON(map[string]string{"answer": "ok"})
 			tests.InOrg(t, f.client.Context(), f.orgID)
