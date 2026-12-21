@@ -160,7 +160,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Every call row stores the price lines it was charged with, not just a catalog version. Prices change with each deploy, and old invoices must stay explainable.
 - A response that can't be priced is not charged: release the reservation and record an `unpriced` entry.
 - When an org uses its own provider key, the call isn't charged to the balance, but it still counts against budgets.
-- **Undecided:** whether a call the guard blocks is charged. Don't pick one in code; ask.
+- A call the guard blocks counts against budgets at the catalog price, but is not charged to the balance.
 - State changes follow "State machines" above.
 
 ## Catalog rules
@@ -232,6 +232,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - One handler package per resource, with standard actions (`Index`, `Show`, `Store`, `Update`, `Destroy`). Dashboard pages go in `handlers/<resource>`, JSON for programs in `handlers/api/<resource>`, the MCP server in `handlers/api/mcp` *(planned)*. No `v1/` folder: `/v1` comes from `APIPrefix` in `bootstrap/app.go`.
 - There is no `middleware/` folder. Check first whether Laravel already has the middleware you need. Our own goes in the handler package of its feature, such as `api.Key` in `handlers/api/key.go` and `orgs.Member` in `handlers/orgs/member.go`, never in `internal/`: domains don't know about web requests. Keep it as thin as a handler: read the request, ask a domain, continue or refuse.
 - Add middleware to a group in `routes/*.go`, or in `bootstrap/app.go` when every web or API route needs it.
+- `TRUSTED_PROXIES` lists every proxy in front of the app (Cloudflare's ranges and the load balancer's network), so `r.IP()`, which throttles count by, is the visitor. Never set it to `*` behind a CDN.
 
 ## Frontend (resources/js/)
 

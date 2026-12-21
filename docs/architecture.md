@@ -37,8 +37,7 @@ Green is built, grey is planned, orange is an open decision. The source is an Er
 |---|---|
 | Where the public `/tools/*` pages live | `public/robots.txt` blocks this app from search engines. A separate marketing site can be crawled. |
 | Cloudflare and "EU-only" | Without Cloudflare's regional option, encryption may end outside the EU |
-| Encrypting stored provider keys | Laravel Go's app key is simpler. A KMS is stronger: a stolen database and app settings together aren't enough |
-| Email provider | Sign-up verification and password resets need one before launch |
-| Whether calls the guard blocks are charged | Listed as undecided in AGENTS.md |
+| Which KMS wraps `PROVIDER_KEYS` | Keys are sealed with AES-256-GCM today; in production a KMS should wrap the keyring, so a stolen database and app settings together aren't enough |
+| Resend or SES | Sign-up verification and password resets need one before launch |
 
 Later, not v1: sandbox and browser sessions, cross-provider failover, circuit breakers.
