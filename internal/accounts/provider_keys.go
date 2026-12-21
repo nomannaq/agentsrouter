@@ -272,12 +272,18 @@ func (s *Service) ProviderKeyForCall(ctx context.Context, orgID int64, providerI
 	case ProviderKeyInvalid, ProviderKeyDisabled:
 		return ProviderCredential{}, fmt.Errorf("accounts: provider key for call: %w", ErrProviderKeyUnusable)
 	}
-	if row.KeyVersion < 1 || row.KeyVersion > math.MaxUint8 {
-		return ProviderCredential{}, fmt.Errorf("accounts: provider key for call: %w", ErrSealedKey)
-	}
-	secret, err := s.providerKeys.open(uint8(row.KeyVersion), providerKeyAAD(orgID, providerID, row.Kid), row.Ciphertext)
+	secret, err := s.openProviderKey(orgID, providerID, row.Kid, row.KeyVersion, row.Ciphertext)
 	if err != nil {
 		return ProviderCredential{}, fmt.Errorf("accounts: provider key for call: %w", err)
 	}
 	return ProviderCredential{ID: row.ID, CredentialRevision: row.CredentialRevision, Secret: secret}, nil
+}
+
+// openProviderKey decrypts a stored key. It opens only with the org, provider
+// and kid it was sealed for.
+func (s *Service) openProviderKey(orgID int64, providerID string, kid []byte, keyVersion int16, ciphertext []byte) ([]byte, error) {
+	if keyVersion < 1 || keyVersion > math.MaxUint8 {
+		return nil, ErrSealedKey
+	}
+	return s.providerKeys.open(uint8(keyVersion), providerKeyAAD(orgID, providerID, kid), ciphertext)
 }

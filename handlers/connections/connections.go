@@ -4,12 +4,15 @@ package connections
 import (
 	"cmp"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
+	"go.laravel.com/queue"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -17,6 +20,7 @@ import (
 	"app/handlers/orgs"
 	"app/internal/accounts"
 	"app/internal/catalog"
+	"app/jobs"
 	"app/models"
 	"app/policies"
 	"app/services"
@@ -32,7 +36,12 @@ type listedConnection struct {
 	UpdatedAt    time.Time                 `json:"updated_at"`
 	LastUsedAt   *time.Time                `json:"last_used_at"`
 	VerifiedAt   *time.Time                `json:"verified_at"`
+	// Checking says the provider's key check is probably still running, so the page polls.
+	Checking bool `json:"checking"`
 }
+
+// checkWindow covers the job's first attempt and first retry.
+const checkWindow = 2 * time.Minute
 
 type listedProvider struct {
 	ID         string `json:"id"`
@@ -89,11 +98,15 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	now := date.Now(r)
 	connections := make([]listedConnection, 0, len(rows))
 	for _, row := range rows {
 		name := row.ProviderID
+		checking := false
 		if provider, ok := svc.Catalog.Provider(row.ProviderID); ok {
 			name = provider.Name
+			checking = provider.KeyCheck != nil && row.State == accounts.ProviderKeyUnverified &&
+				now.Sub(row.UpdatedAt) < checkWindow
 		}
 		connections = append(connections, listedConnection{
 			ID:           row.ID,
@@ -105,6 +118,7 @@ func Index(r *web.Request) *web.Response {
 			UpdatedAt:    row.UpdatedAt,
 			LastUsedAt:   row.LastUsedAt,
 			VerifiedAt:   row.VerifiedAt,
+			Checking:     checking,
 		})
 	}
 
@@ -144,7 +158,10 @@ func Store(r *web.Request) *web.Response {
 
 	orgID, role := orgs.Current(r)
 	actor := accounts.Actor{UserID: models.CurrentUser(r).ID, Role: role}
-	_, err = services.From(r).Accounts.PutProviderKey(r, orgID, actor, form.ProviderID, []byte(form.Key))
+	id, err := services.From(r).Accounts.PutProviderKey(r, orgID, actor, form.ProviderID, []byte(form.Key))
+	if err == nil {
+		verify(r, orgID, id)
+	}
 	switch {
 	case errors.Is(err, accounts.ErrProviderNotAllowed):
 		return web.Invalid("provider_id", "This provider doesn't accept your own key yet.")
@@ -173,7 +190,11 @@ func Update(r *web.Request) *web.Response {
 	actor := accounts.Actor{UserID: models.CurrentUser(r).ID, Role: role}
 	svc := services.From(r).Accounts
 	if *form.Enabled {
-		return finish(r, svc.EnableProviderKey(r, orgID, actor, id), "Connection enabled.")
+		err := svc.EnableProviderKey(r, orgID, actor, id)
+		if err == nil {
+			verify(r, orgID, id)
+		}
+		return finish(r, err, "Connection enabled.")
 	}
 	return finish(r, svc.DisableProviderKey(r, orgID, actor, id), "Connection disabled.")
 }
@@ -192,6 +213,14 @@ func Destroy(r *web.Request) *web.Response {
 	actor := accounts.Actor{UserID: models.CurrentUser(r).ID, Role: role}
 	err = services.From(r).Accounts.DeleteProviderKey(r, orgID, actor, id)
 	return finish(r, err, "Connection deleted.")
+}
+
+// verify queues the provider's check of the key. If queueing fails the key
+// stays unverified, which is still usable, so the save still succeeds.
+func verify(r *web.Request, orgID, id int64) {
+	if _, err := queue.Dispatch(r, jobs.VerifyProviderKey{OrgID: orgID, ProviderKeyID: id}); err != nil {
+		slog.WarnContext(r, "queue provider key check", "org_id", orgID, "provider_key_id", id, "error", err)
+	}
 }
 
 func finish(r *web.Request, err error, status string) *web.Response {

@@ -5,12 +5,16 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/queuetest"
 
 	"app/database/factories"
 	"app/internal/accounts"
 	"app/internal/catalog"
+	"app/internal/relay"
+	"app/jobs"
 	"app/services"
 	"app/tests"
 )
@@ -210,4 +214,79 @@ func TestConnectionsCannotChangeAnotherOrgsKey(t *testing.T) {
 
 	client.Patch(path, url.Values{"enabled": {"false"}}).AssertNotFound().AssertHeader("Cache-Control", "no-store")
 	client.Delete(path).AssertNotFound().AssertHeader("Cache-Control", "no-store")
+}
+
+func TestSavingOrEnablingAKeyQueuesItsCheck(t *testing.T) {
+	client := tests.New(t)
+	queued := queuetest.New(client)
+	owner, orgID := tests.VerifiedUser(t, client)
+	services.From(client.Context()).Accounts = tests.Accounts(t)
+	client = client.ActingAs(&owner).WithoutRedirects()
+
+	client.Post("/connections", url.Values{"provider_id": {"test-provider-a"}, "key": {connectionFixture}}).
+		AssertRedirectToRoute("connections")
+	keys, err := tests.Accounts(t).ProviderKeys(client.Context(), orgID)
+	if err != nil || len(keys) != 1 {
+		t.Fatalf("keys %v, %v", keys, err)
+	}
+	id := keys[0].ID
+	for _, job := range queued.Pushed[jobs.VerifyProviderKey]() {
+		if job.Job != (jobs.VerifyProviderKey{OrgID: orgID, ProviderKeyID: id}) {
+			t.Fatalf("queued %+v for key %d in org %d", job.Job, id, orgID)
+		}
+	}
+	queued.AssertPushedTimes[jobs.VerifyProviderKey](1)
+
+	path := fmt.Sprintf("/connections/%d", id)
+	client.Patch(path, url.Values{"enabled": {"false"}}).AssertRedirectToRoute("connections")
+	queued.AssertPushedTimes[jobs.VerifyProviderKey](1)
+	client.Patch(path, url.Values{"enabled": {"true"}}).AssertRedirectToRoute("connections")
+	queued.AssertPushedTimes[jobs.VerifyProviderKey](2)
+
+	// A refused save queues nothing.
+	client.Post("/connections", url.Values{"provider_id": {"theirstack"}, "key": {connectionFixture}})
+	queued.AssertPushedTimes[jobs.VerifyProviderKey](2)
+}
+
+func TestConnectionsShowAKeyBeingChecked(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
+	svc := services.From(client.Context()).Accounts
+	// Saved through the domain, so nothing is queued and no provider is called.
+	for _, provider := range []string{"hunter", "keenable"} {
+		if _, err := svc.PutProviderKey(client.Context(), orgID, actor, provider, []byte(connectionFixture)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keys, err := svc.ProviderKeys(client.Context(), orgID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DisableProviderKey(client.Context(), orgID, actor, keys[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	client = client.ActingAs(&owner)
+
+	// Hunter has a key check and its key is new; Keenable's key is disabled.
+	client.Get("/connections").AssertProp("connections.0.provider_id", "hunter").
+		AssertProp("connections.0.checking", true).AssertProp("connections.1.checking", false)
+	// Past the window, an unanswered check stops the page polling.
+	client.Travel(checkWindowForTest).Get("/connections").AssertProp("connections.0.checking", false)
+}
+
+const checkWindowForTest = 2*time.Minute + time.Second
+
+func TestVerifyProviderKeyJobRunsTheCheck(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	id := seedConnection(t, client, orgID, owner.ID, "test-provider-a")
+	svc := services.From(client.Context())
+	svc.Accounts = tests.Accounts(t)
+	// test-provider-a has no key check, so the real relay answers unknown without calling anyone.
+	svc.Relay = relay.New(nil)
+
+	client.Attempt(jobs.VerifyProviderKey{OrgID: orgID, ProviderKeyID: id}).AssertSucceeded()
+	client.Attempt(jobs.VerifyProviderKey{OrgID: orgID, ProviderKeyID: id + 1000}).AssertSucceeded()
+	client.ActingAs(&owner).Get("/connections").AssertProp("connections.0.state", "unverified")
 }
