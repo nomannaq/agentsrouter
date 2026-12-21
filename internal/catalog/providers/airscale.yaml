@@ -12,7 +12,11 @@ key_check:
   method: POST
   path: /credits
   content_type: application/json
-  source: https://docs.airscale.io/api-reference/credit-count
+  require: response.credits
+  # The endpoint reference shows the balance at the top level.
+  # https://docs.airscale.io/api-reference/credit-count
+  require_alternate: credits
+  source: https://airscale.io/blog/contact-enrichment-api-work-email-mobile
   checked_at: 2026-12-21
 # Prices use the Starter plan: $49 a month for 4,000 credits ($0.01225 each) (https://www.airscale.io/pricing).
 # Email finder: 2 credits on success, not_found is free; we charge every call for now.

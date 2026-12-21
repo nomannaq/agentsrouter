@@ -12,6 +12,7 @@ approval:
 key_check:
   method: GET
   path: /credits
+  require: remaining
   # https://docs.scrapegraphai.com/api-reference/errors
   forbidden: { field: error.type, code: auth_invalid_key }
   source: https://docs.scrapegraphai.com/api-reference/endpoint/credits

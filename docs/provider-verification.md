@@ -40,9 +40,10 @@ These keys stay "Saved · not yet verified" until their first real call.
 Eight checks have `key_check:` blocks in the providers' YAML, pinned by `TestKeyChecks`.
 The optional `base_url` can change the base path within the provider's origin. The optional
 `content_type` accepts `application/json`, which the relay must send for Airscale and AI Ark.
-Keenable requires a non-null `account` field on a successful response.
-
-`KeyCheck.Result` treats 401 as rejected and 2xx as valid when any required field is present and non-null.
+`KeyCheck.Result` treats 401 as rejected. A valid key must return HTTP 200 with a non-null
+account-specific JSON field named by `require`. `require_alternate` can name a second documented
+location for the same field, as with Airscale's credit balance. Keenable's anonymous 200 contains
+`account: null` and leaves the key unverified.
 A 403 is rejected only if its JSON matches the provider's documented `forbidden` field and code.
 Other results leave the key unverified.
 
@@ -50,8 +51,10 @@ Trestle is deferred because it needs enterprise enablement, a separate host and 
 Icypeas needs the account's email, and ScrapeCreators needs direct confirmation that its check rejects bad keys.
 
 Nothing calls them yet: the call goes out with the relay, through its HTTP client and credential
-injection. Before trusting a check, call it once with a real key and once with a made-up one, and
-record both answers here.
+injection. Before trusting a check, call it once with a real key and once with a made-up one.
+Record only the HTTP status and `KeyCheck.Result` for each call. Keep live response bodies,
+headers, and URLs out of this document, logs, and test fixtures. SerpApi's account response can
+include the API key itself. Use synthetic values in fixtures for response fields.
 
 ## Testing tools live (planned)
 

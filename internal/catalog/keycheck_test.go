@@ -17,8 +17,8 @@ func TestKeyCheckResult(t *testing.T) {
 		body   string
 		want   KeyStatus
 	}{
-		{plain, 200, `{}`, KeyValid},
-		{plain, 204, ``, KeyValid},
+		{plain, 200, `{}`, KeyUnknown},
+		{plain, 204, ``, KeyUnknown},
 		{plain, 401, `{}`, KeyRejected},
 		{plain, 403, `{}`, KeyUnknown},
 		{keenable, 403, `{"code":"credentials_forbidden"}`, KeyRejected},
@@ -49,7 +49,7 @@ func TestKeyCheckResult(t *testing.T) {
 }
 
 func TestKeyCheckValidation(t *testing.T) {
-	check := "key_check: {method: GET, path: /account, source: https://example.org/docs, checked_at: 2020-01-01}\ntools:"
+	check := "key_check: {method: GET, path: /account, require: account.id, source: https://example.org/docs, checked_at: 2020-01-01}\ntools:"
 	base := strings.Replace(valid, "tools:", check, 1)
 	c, err := load(fixture(base))
 	if err != nil {
@@ -76,7 +76,10 @@ func TestKeyCheckValidation(t *testing.T) {
 		{"path: /account", "path: /a/{id}"},
 		{"path: /account", "path: /a?x=1"},
 		{"path: /account", "path: /a/../b"},
-		{"{method", "{require: '1x', method"},
+		{"require: account.id, ", ""},
+		{"require: account.id", "require: '1x'"},
+		{"{method", "{require_alternate: '1x', method"},
+		{"{method", "{require_alternate: account.id, method"},
 		{"source: https://example.org/docs", "source: http://example.org/docs"},
 		{"checked_at: 2020-01-01", "checked_at: 9999-01-01"},
 		{"checked_at: 2020-01-01", "checked_at: ''"},
@@ -100,8 +103,9 @@ func TestKeyCheckValidation(t *testing.T) {
 // TestKeyChecks pins which providers have a free key check. Each comes from the
 // provider's own docs saying the call is free: see docs/provider-verification.md.
 func TestKeyChecks(t *testing.T) {
+	c := embedded(t)
 	var got []string
-	for id, p := range embedded(t).providers {
+	for id, p := range c.providers {
 		if p.KeyCheck != nil {
 			got = append(got, id+" "+string(p.KeyCheck.Method)+" "+p.KeyCheckURL())
 		}
@@ -130,7 +134,7 @@ func TestKeyChecks(t *testing.T) {
 		{id: "keenable", forbidden: KeyCheckError{Field: "code", Code: "credentials_forbidden"}},
 		{id: "scrapegraphai", forbidden: KeyCheckError{Field: "error.type", Code: "auth_invalid_key"}},
 	} {
-		p, ok := embedded(t).Provider(tc.id)
+		p, ok := c.Provider(tc.id)
 		if !ok || p.KeyCheck == nil {
 			t.Errorf("%s: missing key check", tc.id)
 			continue
@@ -139,9 +143,41 @@ func TestKeyChecks(t *testing.T) {
 			t.Errorf("%s: ContentType = %q, Forbidden = %+v, want %q and %+v", tc.id, p.KeyCheck.ContentType, p.KeyCheck.Forbidden, tc.contentType, tc.forbidden)
 		}
 	}
-	for id, p := range embedded(t).providers {
-		if p.KeyCheck != nil && !p.OwnKeyAllowed() {
-			t.Errorf("%s: key check on a provider customers can't connect", id)
+	// Synthetic values using the providers' documented response shapes.
+	successes := map[string][]string{
+		"aiark":         {`{"total":0}`},
+		"airscale":      {`{"response":{"credits":0}}`, `{"credits":"0"}`},
+		"hunter":        {`{"data":{"requests":{"searches":{"remaining":0}}}}`},
+		"keenable":      {`{"account":{"balance":{"amount":0}}}`},
+		"numlookupapi":  {`{"account_id":1}`},
+		"scrapegraphai": {`{"remaining":0}`},
+		"search1api":    {`{"usage":0}`},
+		"serpapi":       {`{"account_id":"test-account"}`},
+	}
+	for id, p := range c.providers {
+		if p.KeyCheck == nil {
+			continue
 		}
+		t.Run(id, func(t *testing.T) {
+			if !p.OwnKeyAllowed() {
+				t.Error("key check on a provider customers can't connect")
+			}
+			if len(successes[id]) == 0 {
+				t.Fatal("missing a documented success fixture")
+			}
+			for _, body := range successes[id] {
+				if got := p.KeyCheck.Result(200, []byte(body)); got != KeyValid {
+					t.Errorf("HTTP 200 %s: got %s, want %s", body, got, KeyValid)
+				}
+				if got := p.KeyCheck.Result(202, []byte(body)); got != KeyUnknown {
+					t.Errorf("HTTP 202 %s: got %s, want %s", body, got, KeyUnknown)
+				}
+			}
+			for _, body := range []string{``, `{}`, `{"account":null}`, `<html>Request error</html>`} {
+				if got := p.KeyCheck.Result(200, []byte(body)); got != KeyUnknown {
+					t.Errorf("HTTP 200 %q: got %s, want %s", body, got, KeyUnknown)
+				}
+			}
+		})
 	}
 }

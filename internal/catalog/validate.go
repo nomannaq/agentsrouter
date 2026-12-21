@@ -136,8 +136,11 @@ func (v *problems) keyCheck(k KeyCheck, providerBase string, now time.Time) {
 	if len(v.errs) != before {
 		v.add("key_check: invalid path")
 	}
-	if k.Require != "" && !responsePattern.MatchString(k.Require) {
-		v.add("key_check: invalid require")
+	if !responsePattern.MatchString(k.Require) {
+		v.add("key_check: require must be a dotted response field")
+	}
+	if k.RequireAlternate != "" && (!responsePattern.MatchString(k.RequireAlternate) || k.RequireAlternate == k.Require) {
+		v.add("key_check: require_alternate must be a different dotted response field")
 	}
 	if !httpsURL(k.Source) {
 		v.add("key_check: https source required")

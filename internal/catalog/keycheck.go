@@ -17,9 +17,10 @@ type KeyCheck struct {
 	ContentType string `yaml:"content_type"`
 	Forbidden   KeyCheckError
 
-	// Require is a dotted response field a good answer carries, not null, for
-	// providers that answer 200 to a missing or bad key.
+	// Require names a non-null field in the authenticated HTTP 200 response.
 	Require string
+	// RequireAlternate supports a second documented location for that field.
+	RequireAlternate string `yaml:"require_alternate"`
 	// Source is the provider's page saying the call is free; CheckedAt is when we read it.
 	Source    string
 	CheckedAt string `yaml:"checked_at"`
@@ -65,15 +66,15 @@ func (k KeyCheck) Result(status int, body []byte) KeyStatus {
 			return KeyRejected
 		}
 		return KeyUnknown
-	case status < 200 || status > 299:
+	case status != http.StatusOK || k.Require == "":
 		return KeyUnknown
-	case k.Require == "":
+	case keyCheckField(body, k.Require) != nil:
 		return KeyValid
-	}
-	if keyCheckField(body, k.Require) == nil {
+	case k.RequireAlternate != "" && keyCheckField(body, k.RequireAlternate) != nil:
+		return KeyValid
+	default:
 		return KeyUnknown
 	}
-	return KeyValid
 }
 
 func keyCheckField(body []byte, path string) any {

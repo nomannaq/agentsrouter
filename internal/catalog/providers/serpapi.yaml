@@ -11,6 +11,7 @@ approval:
 key_check:
   method: GET
   path: /account.json
+  require: account_id
   source: https://serpapi.com/account-api
   checked_at: 2026-12-21
 tools:

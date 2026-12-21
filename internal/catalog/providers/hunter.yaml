@@ -14,6 +14,7 @@ approval:
 key_check:
   method: GET
   path: /usage
+  require: data.requests.searches.remaining
   source: https://hunter.io/api-documentation/v2
   checked_at: 2026-12-21
 # Prices use the Starter plan: 49 EUR a month for 2,000 credits (0.0245 EUR each)
