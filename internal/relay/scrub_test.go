@@ -2,6 +2,13 @@ package relay
 
 import "testing"
 
+func TestKeyScrubberWithEmptySecret(t *testing.T) {
+	const body = "provider response"
+	if got := keyScrubber(nil).ReplaceAllString(body, redactedKey); got != body {
+		t.Fatalf("scrubbed body = %q, want %q", got, body)
+	}
+}
+
 func TestKeyScrubber(t *testing.T) {
 	scrub := keyScrubber([]byte("j+/"))
 	for _, tc := range []struct {

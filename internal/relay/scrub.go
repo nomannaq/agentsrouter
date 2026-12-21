@@ -11,6 +11,10 @@ import (
 const redactedKey = "[REDACTED]"
 
 func keyScrubber(secret []byte) *regexp.Regexp {
+	if len(secret) == 0 {
+		return regexp.MustCompile(`\b\B`)
+	}
+
 	var pattern strings.Builder
 	// Printable ASCII keys without spaces match byte for byte. The validators
 	// also accept UTF-8, so keep each non-ASCII rune together for raw and JSON
