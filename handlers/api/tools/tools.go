@@ -73,6 +73,9 @@ func callError(err error) *web.Response {
 		return api.ErrorResponse(http.StatusUnprocessableEntity, "invalid_arguments", message)
 	case errors.Is(err, relay.ErrUnpriced):
 		return api.ErrorResponse(http.StatusServiceUnavailable, "tool_unavailable", "This tool can't be called right now.")
+	case errors.Is(err, relay.ErrBusy):
+		return api.ErrorResponse(http.StatusServiceUnavailable, "busy", "Too many calls right now. Retry shortly.").
+			WithHeader("Retry-After", "1")
 	case errors.Is(err, relay.ErrCredentialRequired):
 		return api.ErrorResponse(http.StatusForbidden, "credential_required", "Add a key for this provider on the Connections page.")
 	case errors.Is(err, relay.ErrProviderTimeout):

@@ -46,7 +46,7 @@ func fakeProvider(t *testing.T, auth catalog.Auth, answer func(w http.ResponseWr
 			Forbidden:   catalog.KeyCheckError{Field: "code", Code: "bad_key"},
 		},
 	}
-	s := New([]catalog.Provider{p}, nil)
+	s := New([]catalog.Provider{p}, nil, 1)
 	s.TrustRoots("demo", ts.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs)
 	return s, p
 }
@@ -120,7 +120,7 @@ func TestCheckKeyErrorsHideTheKey(t *testing.T) {
 	t.Run("unreachable", func(t *testing.T) {
 		p := catalog.Provider{ID: "down", BaseURL: "https://127.0.0.1:1/v1", Auth: query,
 			KeyCheck: &catalog.KeyCheck{Method: catalog.MethodGET, Path: "/account", Require: "id"}}
-		_, err := New([]catalog.Provider{p}, nil).CheckKey(context.Background(), "down", []byte(goodKey))
+		_, err := New([]catalog.Provider{p}, nil, 1).CheckKey(context.Background(), "down", []byte(goodKey))
 		if err == nil || strings.Contains(err.Error(), goodKey) || strings.Contains(err.Error(), "api_key") {
 			t.Fatalf("got %v", err)
 		}
@@ -147,7 +147,7 @@ func TestClientsAreSafeForKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(c.Providers(), nil)
+	s := New(c.Providers(), nil, 1)
 	if len(s.clients) != len(c.Providers()) {
 		t.Fatalf("%d clients for %d providers", len(s.clients), len(c.Providers()))
 	}

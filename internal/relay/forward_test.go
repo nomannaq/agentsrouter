@@ -89,10 +89,15 @@ func provider() catalog.Provider {
 
 func server(t *testing.T, p catalog.Provider, cred fakeCredentials, handler http.HandlerFunc) (*relay.Service, *httptest.Server) {
 	t.Helper()
+	return serverWithLimit(t, p, cred, 32, handler)
+}
+
+func serverWithLimit(t *testing.T, p catalog.Provider, cred relay.Credentials, maxCalls int, handler http.HandlerFunc) (*relay.Service, *httptest.Server) {
+	t.Helper()
 	upstream := httptest.NewTLSServer(handler)
 	t.Cleanup(upstream.Close)
 	p.BaseURL = upstream.URL + "/v1"
-	svc := relay.New([]catalog.Provider{p}, cred)
+	svc := relay.New([]catalog.Provider{p}, cred, maxCalls)
 	svc.TrustRoots(p.ID, upstream.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs)
 	return svc, upstream
 }
@@ -412,7 +417,7 @@ func TestForwardRequestConstructionErrors(t *testing.T) {
 			if tc.args != "" {
 				req.Args = []byte(tc.args)
 			}
-			svc := relay.New([]catalog.Provider{p}, nil)
+			svc := relay.New([]catalog.Provider{p}, nil, 32)
 			_, err := svc.Forward(t.Context(), req)
 			if err == nil || errors.Is(err, relay.ErrInvalidArgs) || !strings.Contains(err.Error(), "build provider request: ") || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want internal request construction error containing %q", err, tc.want)
@@ -424,7 +429,7 @@ func TestForwardRequestConstructionErrors(t *testing.T) {
 func TestForwardReportsMissingCredentialWiring(t *testing.T) {
 	p := provider()
 	p.BaseURL = "https://example.test"
-	svc := relay.New([]catalog.Provider{p}, nil)
+	svc := relay.New([]catalog.Provider{p}, nil, 32)
 	req := relay.ForwardRequest{ProviderID: p.ID, ToolID: "search", Args: []byte(`{"name":"item"}`)}
 	_, err := svc.Forward(t.Context(), req)
 	if err == nil || errors.Is(err, relay.ErrCredentialRequired) || !strings.Contains(err.Error(), "relay: no credentials configured") {
@@ -435,7 +440,7 @@ func TestForwardReportsMissingCredentialWiring(t *testing.T) {
 func TestForwardPreservesMaxChargeError(t *testing.T) {
 	p := provider()
 	p.Tools[0].Pricing.Price[0].AmountMicro = math.MaxInt64
-	svc := relay.New([]catalog.Provider{p}, nil)
+	svc := relay.New([]catalog.Provider{p}, nil, 32)
 	req := relay.ForwardRequest{ProviderID: p.ID, ToolID: "search", Args: []byte(`{"name":"item"}`)}
 	_, err := svc.Forward(t.Context(), req)
 	if !errors.Is(err, relay.ErrUnpriced) || !errors.Is(err, catalog.ErrUnpriceable) {

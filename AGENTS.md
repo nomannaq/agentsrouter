@@ -203,7 +203,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Expand, then contract: add columns nullable or with a default; drop old columns in a later release.
 - Start migrations that change existing tables with `db.Exec(ctx, "set local lock_timeout = '2s'")`. Plain `set` would leak into later migrations on the same connection.
 - Build indexes on existing tables with `.Online()`, alone in a migration marked `NoTransaction`, and drop the index first if it exists so it can run twice.
-- The database pool needs a timeout on waiting for a connection (about 250 ms, then 503) *(planned)*. Neither Laravel Go nor `database/sql` has one; see the open question in [docs/decisions.md](docs/decisions.md).
+- The relay caps concurrent calls per process and waits up to 250 ms for a slot before returning 503 `busy`. Its database operations have a 2 s deadline. See [docs/decisions.md](docs/decisions.md).
 - Large backfills run as batched jobs, not inside a migration.
 
 ## Database access

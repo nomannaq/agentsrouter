@@ -40,6 +40,7 @@ type ForwardResponse struct {
 // Errors may wrap ErrToolNotFound, ErrInvalidArgs, ErrUnpriced,
 // ErrCredentialRequired, ErrProviderTimeout, ErrCanceled, ErrProviderUnreachable,
 // ErrResponseTooLarge, or ErrResponseUndecodable.
+// ErrBusy means slot acquisition or credential lookup timed out before contacting the provider.
 func (s *Service) Forward(ctx context.Context, req ForwardRequest) (ForwardResponse, error) {
 	provider := s.providers[req.ProviderID]
 	tool, ok := s.tools[toolKey{req.ProviderID, req.ToolID}]
@@ -70,14 +71,25 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if err != nil {
 		return ForwardResponse{}, err
 	}
+	if err := s.acquireSlot(ctx, req); err != nil {
+		return ForwardResponse{}, err
+	}
+	defer func() { <-s.slots }()
 	if s.credentials == nil {
 		return ForwardResponse{}, errors.New("relay: no credentials configured")
 	}
-	cred, err := s.credentials.ProviderKey(ctx, req.OrgID, req.ProviderID)
+	queryCtx, cancelQuery := context.WithTimeout(ctx, s.queryTimeout)
+	cred, err := s.credentials.ProviderKey(queryCtx, req.OrgID, req.ProviderID)
+	queryErr := queryCtx.Err()
+	cancelQuery()
 	if errors.Is(err, ErrNoCredential) {
 		return ForwardResponse{}, ErrCredentialRequired
 	}
 	if err != nil {
+		// Our own deadline, not the caller leaving: a slow or starved database.
+		if ctx.Err() == nil && queryErr != nil {
+			return ForwardResponse{}, busy(ctx, req, "credential_lookup")
+		}
 		return ForwardResponse{}, err
 	}
 	defer clear(cred.Secret)
@@ -98,19 +110,47 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 			pricingErr = err
 		}
 	}
-	meterCtx := context.WithoutCancel(ctx)
+	meterCtx, cancelMeter := context.WithTimeout(context.WithoutCancel(ctx), s.queryTimeout)
+	defer cancelMeter()
 	resp.CallID, err = insertCall(meterCtx, req, cred, call{
 		outcome: outcome, status: resp.Status, duration: duration,
 		pricing: tool.Pricing, maximum: maximum, actual: actual,
 	})
 	logCall(meterCtx, req, resp, outcome, duration, pricingErr, err)
 	if err != nil {
+		// The provider was already called, so a busy response could cause a duplicate call.
 		return ForwardResponse{}, fmt.Errorf("record call: %w", err)
 	}
 	if callErr != nil {
 		return ForwardResponse{}, callErr
 	}
 	return resp, nil
+}
+
+func (s *Service) acquireSlot(ctx context.Context, req ForwardRequest) error {
+	timer := time.NewTimer(s.slotWait)
+	defer timer.Stop()
+	select {
+	case s.slots <- struct{}{}:
+		if ctx.Err() != nil {
+			<-s.slots
+			return ErrCanceled
+		}
+		return nil
+	case <-ctx.Done():
+		return ErrCanceled
+	case <-timer.C:
+		if ctx.Err() != nil {
+			return ErrCanceled
+		}
+		return busy(ctx, req, "slot")
+	}
+}
+
+func busy(ctx context.Context, req ForwardRequest, limit string) error {
+	slog.WarnContext(ctx, "relay busy", "org_id", req.OrgID, "key_id", req.APIKeyID,
+		"provider_id", req.ProviderID, "tool_id", req.ToolID, "limit", limit)
+	return ErrBusy
 }
 
 func outboundRequest(ctx context.Context, provider catalog.Provider, tool catalog.Tool, args catalog.Args) (*http.Request, error) {

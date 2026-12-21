@@ -81,7 +81,7 @@ func (f toolFixture) credential(context.Context, int64, string) (relay.Credentia
 
 func (f toolFixture) useProvider(p catalog.Provider, upstream *httptest.Server, credentials relay.Credentials) {
 	p.BaseURL = upstream.URL
-	svc := relay.New([]catalog.Provider{p}, credentials)
+	svc := relay.New([]catalog.Provider{p}, credentials, 1)
 	svc.TrustRoots(p.ID, upstream.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs)
 	services.From(f.client.Context()).Relay = svc
 }
@@ -306,6 +306,7 @@ func TestToolCallRelayErrors(t *testing.T) {
 	for _, tc := range []struct {
 		status        int
 		code, message string
+		retryAfter    string
 		provider      func(http.ResponseWriter, *http.Request, context.CancelFunc)
 		setup         func(*relaySetup)
 	}{
@@ -315,6 +316,18 @@ func TestToolCallRelayErrors(t *testing.T) {
 			message: "This tool can't be called right now.",
 			setup: func(s *relaySetup) {
 				s.provider.Tools[0].Pricing.Price = nil
+			},
+		},
+		{
+			status:     http.StatusServiceUnavailable,
+			code:       "busy",
+			message:    "Too many calls right now. Retry shortly.",
+			retryAfter: "1",
+			setup: func(s *relaySetup) {
+				s.credentials = toolCredentials(func(ctx context.Context, _ int64, _ string) (relay.Credential, error) {
+					<-ctx.Done()
+					return relay.Credential{}, ctx.Err()
+				})
 			},
 		},
 		{
@@ -396,6 +409,9 @@ func TestToolCallRelayErrors(t *testing.T) {
 			req.Header.Set("Accept", "application/json")
 			res := f.client.WithToken(f.token).Do(req)
 			assertToolError(t, res, tc.status, tc.code, tc.message)
+			if tc.retryAfter != "" {
+				res.AssertHeader("Retry-After", tc.retryAfter)
+			}
 		})
 	}
 }

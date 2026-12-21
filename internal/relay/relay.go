@@ -14,23 +14,32 @@ import (
 // Service holds one HTTP client per provider, so a slow provider can't starve
 // the others' connections.
 type Service struct {
-	providers   map[string]catalog.Provider
-	clients     map[string]*http.Client
-	tools       map[toolKey]catalog.Tool
-	credentials Credentials
-	responseCap int64
+	providers    map[string]catalog.Provider
+	clients      map[string]*http.Client
+	tools        map[toolKey]catalog.Tool
+	credentials  Credentials
+	responseCap  int64
+	slots        chan struct{}
+	slotWait     time.Duration
+	queryTimeout time.Duration
 }
 
 type toolKey struct{ provider, tool string }
 
-// New builds a client for each provider in the catalog.
-func New(providers []catalog.Provider, credentials Credentials) *Service {
+// New builds a client for each provider and limits concurrent tool calls to maxCalls.
+func New(providers []catalog.Provider, credentials Credentials, maxCalls int) *Service {
+	if maxCalls < 1 {
+		panic("relay: maxCalls must be positive")
+	}
 	s := &Service{
-		providers:   make(map[string]catalog.Provider, len(providers)),
-		clients:     make(map[string]*http.Client, len(providers)),
-		tools:       make(map[toolKey]catalog.Tool),
-		credentials: credentials,
-		responseCap: maxResponseBody,
+		providers:    make(map[string]catalog.Provider, len(providers)),
+		clients:      make(map[string]*http.Client, len(providers)),
+		tools:        make(map[toolKey]catalog.Tool),
+		credentials:  credentials,
+		responseCap:  maxResponseBody,
+		slots:        make(chan struct{}, maxCalls),
+		slotWait:     250 * time.Millisecond,
+		queryTimeout: 2 * time.Second,
 	}
 	for _, p := range providers {
 		s.providers[p.ID] = p
