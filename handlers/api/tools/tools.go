@@ -46,7 +46,12 @@ func Call(r *web.Request) *web.Response {
 		OrgID: orgID, APIKeyID: keyID, ProviderID: r.PathValue("provider"), ToolID: r.PathValue("tool"), Args: args,
 	})
 	if err != nil {
-		return callError(err)
+		response := callError(err)
+		var recorded *relay.CallError
+		if errors.As(err, &recorded) {
+			response.WithHeader("X-AR-Call-ID", strconv.FormatInt(recorded.CallID, 10))
+		}
+		return response
 	}
 
 	result.Header.Set("X-AR-Call-ID", strconv.FormatInt(result.CallID, 10))

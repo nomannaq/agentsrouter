@@ -4,6 +4,7 @@ export type Connection = {
     provider_name: string;
     hint: string;
     state: 'unverified' | 'active' | 'invalid' | 'disabled';
+    last_used_at: string | null;
     /** The provider's key check is probably still running. */
     checking: boolean;
 };

@@ -115,11 +115,19 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "499":
           description: The request was canceled (canceled).
+          headers:
+            X-AR-Call-ID:
+              description: The ID of the recorded call.
+              schema: { type: integer, format: int64 }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "502":
           description: The provider could not be reached or its response could not be read.
+          headers:
+            X-AR-Call-ID:
+              description: The ID of the recorded call.
+              schema: { type: integer, format: int64 }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -134,6 +142,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "504":
           description: The provider did not answer in time (provider_timeout).
+          headers:
+            X-AR-Call-ID:
+              description: The ID of the recorded call.
+              schema: { type: integer, format: int64 }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

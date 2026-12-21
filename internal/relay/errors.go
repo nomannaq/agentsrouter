@@ -21,6 +21,16 @@ var (
 	ErrResponseUndecodable = errors.New("provider response encoding is unsupported")
 )
 
+// CallError carries the ID of a recorded call that failed.
+type CallError struct {
+	CallID int64
+	Err    error
+}
+
+func (e *CallError) Error() string { return e.Err.Error() }
+
+func (e *CallError) Unwrap() error { return e.Err }
+
 // InvalidArgsError holds the catalog's client-facing validation message.
 type InvalidArgsError struct{ Detail string }
 

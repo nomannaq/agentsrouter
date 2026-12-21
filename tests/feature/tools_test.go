@@ -217,12 +217,18 @@ func TestToolCallOmitsContentTypeAndStripsLargeQuery(t *testing.T) {
 func assertToolError(t *testing.T, res *webtest.Response, status int, code, message string) {
 	t.Helper()
 	res.AssertStatus(status).AssertExactJSON(map[string]any{"error": map[string]string{"code": code, "message": message}})
-	assertNoToolHeaders(t, res)
+	assertToolErrorHeaders(t, res, false)
 }
 
-func assertNoToolHeaders(t *testing.T, res *webtest.Response) {
+func assertToolErrorHeaders(t *testing.T, res *webtest.Response, wantCallID bool) {
 	t.Helper()
+	if hasCallID := res.Header.Get("X-AR-Call-ID") != ""; hasCallID != wantCallID {
+		t.Errorf("X-AR-Call-ID present = %t, want %t", hasCallID, wantCallID)
+	}
 	for name := range res.Header {
+		if wantCallID && strings.EqualFold(name, "X-AR-Call-ID") {
+			continue
+		}
 		if strings.HasPrefix(strings.ToLower(name), "x-ar-") {
 			t.Errorf("error response carried %s", name)
 		}
@@ -292,7 +298,7 @@ func TestToolCallRequiresValidAPIKey(t *testing.T) {
 
 func TestToolCallRejectsOversizedRequest(t *testing.T) {
 	f, _ := invalidToolRequestFixture(t, toolProvider())
-	assertNoToolHeaders(t, f.post(toolPath, strings.Repeat(" ", 2<<20+1)).AssertStatus(http.StatusRequestEntityTooLarge))
+	assertToolErrorHeaders(t, f.post(toolPath, strings.Repeat(" ", 2<<20+1)).AssertStatus(http.StatusRequestEntityTooLarge), false)
 }
 
 func TestToolCallRejectsGET(t *testing.T) {
@@ -311,6 +317,7 @@ func TestToolCallRelayErrors(t *testing.T) {
 		status        int
 		code, message string
 		retryAfter    string
+		wantCallID    bool
 		provider      func(http.ResponseWriter, *http.Request, context.CancelFunc)
 		setup         func(*relaySetup)
 	}{
@@ -345,9 +352,10 @@ func TestToolCallRelayErrors(t *testing.T) {
 			},
 		},
 		{
-			status:  http.StatusGatewayTimeout,
-			code:    "provider_timeout",
-			message: "The provider didn't answer in time.",
+			status:     http.StatusGatewayTimeout,
+			code:       "provider_timeout",
+			wantCallID: true,
+			message:    "The provider didn't answer in time.",
 			provider: func(_ http.ResponseWriter, r *http.Request, _ context.CancelFunc) {
 				select {
 				case <-r.Context().Done():
@@ -359,34 +367,38 @@ func TestToolCallRelayErrors(t *testing.T) {
 			},
 		},
 		{
-			status:  http.StatusBadGateway,
-			code:    "provider_unreachable",
-			message: "The provider couldn't be reached.",
+			status:     http.StatusBadGateway,
+			code:       "provider_unreachable",
+			wantCallID: true,
+			message:    "The provider couldn't be reached.",
 			setup: func(s *relaySetup) {
 				s.upstream.Close()
 			},
 		},
 		{
-			status:  http.StatusBadGateway,
-			code:    "provider_response_too_large",
-			message: "The provider's answer was too large.",
+			status:     http.StatusBadGateway,
+			code:       "provider_response_too_large",
+			wantCallID: true,
+			message:    "The provider's answer was too large.",
 			provider: func(w http.ResponseWriter, _ *http.Request, _ context.CancelFunc) {
 				_, _ = io.Copy(w, strings.NewReader(strings.Repeat("x", 10<<20+1)))
 			},
 		},
 		{
-			status:  http.StatusBadGateway,
-			code:    "provider_response_unreadable",
-			message: "The provider's answer was in an encoding we can't read.",
+			status:     http.StatusBadGateway,
+			code:       "provider_response_unreadable",
+			wantCallID: true,
+			message:    "The provider's answer was in an encoding we can't read.",
 			provider: func(w http.ResponseWriter, _ *http.Request, _ context.CancelFunc) {
 				w.Header().Set("Content-Encoding", "unsupported")
 				_, _ = io.WriteString(w, "unreadable")
 			},
 		},
 		{
-			status:  499,
-			code:    "canceled",
-			message: "The request was canceled.",
+			status:     499,
+			code:       "canceled",
+			wantCallID: true,
+			message:    "The request was canceled.",
 			provider: func(_ http.ResponseWriter, _ *http.Request, cancel context.CancelFunc) {
 				cancel()
 			},
@@ -412,7 +424,8 @@ func TestToolCallRelayErrors(t *testing.T) {
 			req := httptest.NewRequestWithContext(ctx, http.MethodPost, toolPath, nil)
 			req.Header.Set("Accept", "application/json")
 			res := f.client.WithToken(f.token).Do(req)
-			assertToolError(t, res, tc.status, tc.code, tc.message)
+			res.AssertStatus(tc.status).AssertExactJSON(map[string]any{"error": map[string]string{"code": tc.code, "message": tc.message}})
+			assertToolErrorHeaders(t, res, tc.wantCallID)
 			if tc.retryAfter != "" {
 				res.AssertHeader("Retry-After", tc.retryAfter)
 			}
@@ -438,7 +451,7 @@ func TestToolCallEmptyBodyAndUnexpectedFailure(t *testing.T) {
 		return relay.Credential{}, failure
 	}))
 	res := f.post(toolPath, "{}").AssertStatus(http.StatusInternalServerError)
-	assertNoToolHeaders(t, res)
+	assertToolErrorHeaders(t, res, false)
 	if !errors.Is(res.Cause, failure) || len(res.Reported) == 0 {
 		t.Error("unexpected relay failure was not reported")
 	}

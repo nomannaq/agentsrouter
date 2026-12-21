@@ -384,6 +384,9 @@ func TestForwardRefusesBeforeCalling(t *testing.T) {
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("error = %v, want %v", err, tc.want)
 			}
+			if _, ok := errors.AsType[*relay.CallError](err); ok {
+				t.Fatal("preflight error carried a recorded call ID")
+			}
 			if errors.Is(tc.want, relay.ErrInvalidArgs) {
 				detail, ok := errors.AsType[*relay.InvalidArgsError](err)
 				if !ok || detail.Detail == "" || strings.HasPrefix(detail.Detail, "catalog:") {
@@ -542,6 +545,10 @@ func TestForwardFailedAttemptsAreMetered(t *testing.T) {
 			if !errors.Is(err, tc.want) || got.Body != nil || got.CallID != 0 {
 				t.Fatalf("failed attempt returned a result or wrong error: %v", err)
 			}
+			callErr, ok := errors.AsType[*relay.CallError](err)
+			if !ok || callErr.CallID <= 0 {
+				t.Fatalf("failed attempt had no recorded call ID: %v", err)
+			}
 			for _, formatted := range []string{fmt.Sprintf("%v", err), fmt.Sprintf("%+v", err)} {
 				for _, forbidden := range []string{upstream.URL, fakeSecret, url.QueryEscape(fakeSecret), "api_key", "limit=5"} {
 					if strings.Contains(formatted, forbidden) {
@@ -552,7 +559,7 @@ func TestForwardFailedAttemptsAreMetered(t *testing.T) {
 			auditCtx := client.Context()
 			tests.InOrg(t, auditCtx, req.OrgID)
 			assertCount(t, auditCtx, 1)
-			outcome, err := db.SelectOne[string](auditCtx, "select outcome from calls where actual_charge_micro is null")
+			outcome, err := db.SelectOne[string](auditCtx, "select outcome from calls where id = ? and actual_charge_micro is null", callErr.CallID)
 			if err != nil || outcome != tc.wantOutcome {
 				t.Fatalf("outcome = %q, want %q, err = %v", outcome, tc.wantOutcome, err)
 			}

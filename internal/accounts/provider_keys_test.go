@@ -218,12 +218,15 @@ func TestProviderKeyApprovalAndValidation(t *testing.T) {
 		t.Fatalf("lookup unapproved provider = %v, want ErrProviderNotAllowed", err)
 	}
 	for name, key := range map[string][]byte{
-		"empty":   nil,
-		"long":    bytes.Repeat([]byte{'a'}, 4097),
-		"newline": []byte("synthetic\nvalue"),
-		"space":   []byte("synthetic value"),
-		"DEL":     {0x7f},
-		"UTF-8":   {0xff},
+		"empty":                 nil,
+		"long":                  bytes.Repeat([]byte{'a'}, 4097),
+		"newline":               []byte("synthetic\nvalue"),
+		"space":                 []byte("synthetic value"),
+		"DEL":                   {0x7f},
+		"UTF-8":                 {0xff},
+		"percent":               []byte("synthetic%value"),
+		"backslash":             []byte(`synthetic\value`),
+		"replacement character": []byte("synthetic\uFFFDvalue"),
 	} {
 		_, err := svc.PutProviderKey(ctx, orgID, actor, providerA, key)
 		if !errors.Is(err, accounts.ErrInvalidProviderKey) {
