@@ -32,8 +32,9 @@ import (
 )
 
 const (
-	providerID = "test-provider-a"
-	fakeSecret = "synthetic+/=&<"
+	providerID             = "test-provider-a"
+	fakeCredentialRevision = 7
+	fakeSecret             = "synthetic+/=&<"
 )
 
 type fakeCredentials struct {
@@ -42,7 +43,7 @@ type fakeCredentials struct {
 }
 
 func (f fakeCredentials) ProviderKey(context.Context, int64, string) (relay.Credential, error) {
-	return relay.Credential{ID: f.id, Revision: 7, Secret: []byte(fakeSecret)}, f.err
+	return relay.Credential{ID: f.id, Revision: fakeCredentialRevision, Secret: []byte(fakeSecret)}, f.err
 }
 
 func fixture(t *testing.T) (*laraveltest.Client, relay.ForwardRequest, fakeCredentials) {
@@ -132,8 +133,17 @@ func TestForwardAuthAndEchoes(t *testing.T) {
 					t.Error("credential sent in the wrong place or more than once")
 				}
 				delete(query, "api_key")
-				if r.Method != "GET" || r.URL.EscapedPath() != "/v1/items/test%20item" || query.Encode() != "enabled=false&limit=5" || r.Header.Get("Accept") != "" {
-					t.Error("unexpected GET request")
+				if r.Method != http.MethodGet {
+					t.Errorf("method: got %q, want %q", r.Method, http.MethodGet)
+				}
+				if got, want := r.URL.EscapedPath(), "/v1/items/test%20item"; got != want {
+					t.Errorf("escaped path: got %q, want %q", got, want)
+				}
+				if got, want := query.Encode(), "enabled=false&limit=5"; got != want {
+					t.Errorf("query: got %q, want %q", got, want)
+				}
+				if got := r.Header.Get("Accept"); got != "" {
+					t.Errorf("Accept: got %q, want empty", got)
 				}
 				w.Header().Set("Connection", "Keep-Alive, X-Remove")
 				w.Header().Set("Keep-Alive", "timeout=10")
@@ -187,8 +197,17 @@ func TestForwardPOSTAndMetering(t *testing.T) {
 	} {
 		svc, _ := server(t, p, cred, func(w http.ResponseWriter, r *http.Request) {
 			body, err := io.ReadAll(r.Body)
-			if err != nil || string(body) != `{"enabled":false,"limit":8}` || r.Header.Get("Content-Type") != "application/json" || r.Method != "POST" {
-				t.Error("unexpected POST request")
+			if err != nil {
+				t.Errorf("read request body: got error %v, want nil", err)
+			}
+			if got, want := string(body), `{"enabled":false,"limit":8}`; got != want {
+				t.Errorf("request body: got %q, want %q", got, want)
+			}
+			if got, want := r.Header.Get("Content-Type"), "application/json"; got != want {
+				t.Errorf("Content-Type: got %q, want %q", got, want)
+			}
+			if r.Method != http.MethodPost {
+				t.Errorf("method: got %q, want %q", r.Method, http.MethodPost)
 			}
 			w.WriteHeader(tc.status)
 			_, _ = io.WriteString(w, tc.body)
@@ -235,13 +254,45 @@ func assertMetering(t *testing.T, ctx context.Context, callID int64, req relay.F
 	if err := json.Unmarshal([]byte(row.PriceLines), &lines); err != nil {
 		t.Fatal(err)
 	}
-	if row.OrgID != req.OrgID || row.APIKeyID != req.APIKeyID || row.ProviderID != req.ProviderID || row.ToolID != req.ToolID ||
-		row.CredentialSource != "own" || row.ProviderKeyID != providerKey || row.CredentialRevision != 7 ||
-		row.Outcome != "completed" || row.ProviderStatus != status || row.DurationMS < 0 ||
-		row.Currency != string(tool.Pricing.Currency) || row.PricingVerifiedAt != tool.Pricing.VerifiedAt ||
-		!reflect.DeepEqual(lines, tool.Pricing.Price) || row.MaxChargeMicro != 80 || !reflect.DeepEqual(row.ActualChargeMicro, actual) ||
-		row.GuardScanned || row.GuardAction != "pass" || row.GuardScore != nil {
-		t.Errorf("wrong call row: %+v", row)
+	// The POST fixture requests up to 8 results at 10 micro-EUR each.
+	const maxChargeMicro int64 = 10 * 8
+	for _, field := range []struct {
+		name      string
+		got, want any
+	}{
+		{"org_id", row.OrgID, req.OrgID},
+		{"api_key_id", row.APIKeyID, req.APIKeyID},
+		{"provider_id", row.ProviderID, req.ProviderID},
+		{"tool_id", row.ToolID, req.ToolID},
+		{"credential_source", row.CredentialSource, "own"},
+		{"provider_key_id", row.ProviderKeyID, providerKey},
+		{"credential_revision", row.CredentialRevision, int64(fakeCredentialRevision)},
+		{"outcome", row.Outcome, "completed"},
+		{"provider_status", row.ProviderStatus, status},
+		{"currency", row.Currency, string(tool.Pricing.Currency)},
+		{"pricing_verified_at", row.PricingVerifiedAt, tool.Pricing.VerifiedAt},
+		{"price_lines", lines, tool.Pricing.Price},
+		{"max_charge_micro", row.MaxChargeMicro, maxChargeMicro},
+		{"guard_scanned", row.GuardScanned, false},
+		{"guard_action", row.GuardAction, "pass"},
+	} {
+		if !reflect.DeepEqual(field.got, field.want) {
+			t.Errorf("%s: got %+v, want %+v", field.name, field.got, field.want)
+		}
+	}
+	if row.DurationMS < 0 {
+		t.Errorf("duration_ms: got %d, want nonnegative", row.DurationMS)
+	}
+	if row.GuardScore != nil {
+		t.Errorf("guard_score: got %v, want nil", *row.GuardScore)
+	}
+	switch {
+	case actual == nil && row.ActualChargeMicro != nil:
+		t.Errorf("actual_charge_micro: got %d, want nil", *row.ActualChargeMicro)
+	case actual != nil && row.ActualChargeMicro == nil:
+		t.Errorf("actual_charge_micro: got nil, want %d", *actual)
+	case actual != nil && *row.ActualChargeMicro != *actual:
+		t.Errorf("actual_charge_micro: got %d, want %d", *row.ActualChargeMicro, *actual)
 	}
 }
 
@@ -258,30 +309,48 @@ func TestForwardRefusesBeforeCalling(t *testing.T) {
 	ctx := client.Context()
 	tests.InOrg(t, ctx, req.OrgID)
 	for _, tc := range []struct {
-		name string
-		args string
-		want error
+		name  string
+		args  string
+		want  error
+		setup func(*catalog.Provider, *relay.ForwardRequest, *fakeCredentials)
 	}{
-		{"unknown parameter", `{"name":"test","extra":true}`, relay.ErrInvalidArgs},
-		{"duplicate parameter", `{"name":"a","name":"b"}`, relay.ErrInvalidArgs},
-		{"invalid parameter", `{"name":"a","limit":11}`, relay.ErrInvalidArgs},
-		{"invalid path", `{"name":"a/b"}`, relay.ErrInvalidArgs},
-		{"missing tool", "", relay.ErrToolNotFound},
-		{"unapproved provider", "", relay.ErrToolNotFound},
-		{"unpriced", "", relay.ErrUnpriced},
-		{"no credential", "", relay.ErrCredentialRequired},
+		{name: "unknown parameter", args: `{"name":"test","extra":true}`, want: relay.ErrInvalidArgs},
+		{name: "duplicate parameter", args: `{"name":"a","name":"b"}`, want: relay.ErrInvalidArgs},
+		{name: "invalid parameter", args: `{"name":"a","limit":11}`, want: relay.ErrInvalidArgs},
+		{name: "invalid path", args: `{"name":"a/b"}`, want: relay.ErrInvalidArgs},
+		{
+			name: "missing tool",
+			want: relay.ErrToolNotFound,
+			setup: func(_ *catalog.Provider, req *relay.ForwardRequest, _ *fakeCredentials) {
+				req.ToolID = "unknown"
+			},
+		},
+		{
+			name: "unapproved provider",
+			want: relay.ErrToolNotFound,
+			setup: func(p *catalog.Provider, _ *relay.ForwardRequest, _ *fakeCredentials) {
+				p.Approval.BYOK = catalog.BYOKDenied
+			},
+		},
+		{
+			name: "unpriced",
+			want: relay.ErrUnpriced,
+			setup: func(p *catalog.Provider, _ *relay.ForwardRequest, _ *fakeCredentials) {
+				p.Tools[0].Pricing.Price = nil
+			},
+		},
+		{
+			name: "no credential",
+			want: relay.ErrCredentialRequired,
+			setup: func(_ *catalog.Provider, _ *relay.ForwardRequest, cred *fakeCredentials) {
+				cred.err = relay.ErrNoCredential
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, req, cred := provider(), req, cred
-			switch tc.name {
-			case "missing tool":
-				req.ToolID = "unknown"
-			case "unapproved provider":
-				p.Approval.BYOK = catalog.BYOKDenied
-			case "unpriced":
-				p.Tools[0].Pricing.Price = nil
-			case "no credential":
-				cred.err = relay.ErrNoCredential
+			if tc.setup != nil {
+				tc.setup(&p, &req, &cred)
 			}
 			if tc.args != "" {
 				req.Args = []byte(tc.args)
@@ -305,44 +374,76 @@ func TestForwardRefusesBeforeCalling(t *testing.T) {
 }
 
 func TestForwardFailedAttemptsAreMetered(t *testing.T) {
+	const shortTimeout = 150 * time.Millisecond
 	for _, tc := range []struct {
-		outcome string
-		want    error
+		name        string
+		want        error
+		wantOutcome string
+		timeout     time.Duration
+		setup       func(*httptest.Server)
+		provider    func(*testing.T, context.CancelFunc, http.ResponseWriter, *http.Request)
 	}{
-		{"timeout", relay.ErrProviderTimeout},
-		{"unreachable", relay.ErrProviderUnreachable},
-		{"canceled", relay.ErrCanceled},
-		{"too_large", relay.ErrResponseTooLarge},
-		{"body_timeout", relay.ErrProviderTimeout},
+		{
+			name:        "timeout",
+			want:        relay.ErrProviderTimeout,
+			wantOutcome: "timeout",
+			timeout:     shortTimeout,
+			provider: func(_ *testing.T, _ context.CancelFunc, _ http.ResponseWriter, r *http.Request) {
+				<-r.Context().Done()
+			},
+		},
+		{
+			name:        "unreachable",
+			want:        relay.ErrProviderUnreachable,
+			wantOutcome: "unreachable",
+			setup:       (*httptest.Server).Close,
+			provider: func(t *testing.T, _ context.CancelFunc, _ http.ResponseWriter, _ *http.Request) {
+				t.Error("unexpected provider request")
+			},
+		},
+		{
+			name:        "canceled",
+			want:        relay.ErrCanceled,
+			wantOutcome: "canceled",
+			provider: func(_ *testing.T, cancel context.CancelFunc, _ http.ResponseWriter, _ *http.Request) {
+				cancel()
+			},
+		},
+		{
+			name:        "too_large",
+			want:        relay.ErrResponseTooLarge,
+			wantOutcome: "too_large",
+			provider: func(_ *testing.T, _ context.CancelFunc, w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, "one byte over")
+			},
+		},
+		{
+			name:        "body_timeout",
+			want:        relay.ErrProviderTimeout,
+			wantOutcome: "timeout",
+			timeout:     shortTimeout,
+			provider: func(t *testing.T, _ context.CancelFunc, w http.ResponseWriter, r *http.Request) {
+				_, _ = io.WriteString(w, "partial")
+				if err := http.NewResponseController(w).Flush(); err != nil {
+					t.Error(err)
+				}
+				<-r.Context().Done()
+			},
+		},
 	} {
-		t.Run(tc.outcome, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			client, req, cred := fixture(t)
 			ctx, cancel := context.WithCancel(client.Context())
 			defer cancel()
 			p := provider()
-			if tc.outcome == "timeout" || tc.outcome == "body_timeout" {
-				p.Tools[0].Timeout = 150 * time.Millisecond
+			if tc.timeout != 0 {
+				p.Tools[0].Timeout = tc.timeout
 			}
 			svc, upstream := server(t, p, cred, func(w http.ResponseWriter, r *http.Request) {
-				switch tc.outcome {
-				case "timeout":
-					<-r.Context().Done()
-				case "body_timeout":
-					_, _ = io.WriteString(w, "partial")
-					if err := http.NewResponseController(w).Flush(); err != nil {
-						t.Error(err)
-					}
-					<-r.Context().Done()
-				case "canceled":
-					cancel()
-				case "too_large":
-					_, _ = io.WriteString(w, "one byte over")
-				default:
-					t.Error("unexpected provider request")
-				}
+				tc.provider(t, cancel, w, r)
 			})
-			if tc.outcome == "unreachable" {
-				upstream.Close()
+			if tc.setup != nil {
+				tc.setup(upstream)
 			}
 			relay.SetResponseCap(svc, 12)
 			got, err := svc.Forward(ctx, req)
@@ -359,10 +460,9 @@ func TestForwardFailedAttemptsAreMetered(t *testing.T) {
 			auditCtx := client.Context()
 			tests.InOrg(t, auditCtx, req.OrgID)
 			assertCount(t, auditCtx, 1)
-			wantOutcome := strings.TrimPrefix(tc.outcome, "body_")
 			outcome, err := db.SelectOne[string](auditCtx, "select outcome from calls where actual_charge_micro is null")
-			if err != nil || outcome != wantOutcome {
-				t.Fatalf("outcome = %q, want %q, err = %v", outcome, wantOutcome, err)
+			if err != nil || outcome != tc.wantOutcome {
+				t.Fatalf("outcome = %q, want %q, err = %v", outcome, tc.wantOutcome, err)
 			}
 		})
 	}

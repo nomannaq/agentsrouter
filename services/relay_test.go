@@ -28,8 +28,17 @@ func TestRelayCredentials(t *testing.T) {
 	tests.InOrg(t, ctx, org)
 	got, err := adapter.ProviderKey(ctx, org, provider)
 	defer clear(got.Secret)
-	if err != nil || got.ID != id || got.Revision != 1 || string(got.Secret) != "synthetic-key" {
-		t.Fatalf("unexpected credential: %v, %v", got, err)
+	if err != nil {
+		t.Fatalf("ProviderKey: got error %v, want nil", err)
+	}
+	if got.ID != id {
+		t.Errorf("credential ID: got %d, want %d", got.ID, id)
+	}
+	if got.Revision != 1 {
+		t.Errorf("credential revision: got %d, want 1", got.Revision)
+	}
+	if string(got.Secret) != "synthetic-key" {
+		t.Error("credential secret differs from the stored test key")
 	}
 
 	for _, tc := range []struct {
@@ -41,21 +50,34 @@ func TestRelayCredentials(t *testing.T) {
 		{org, "unapproved"},
 	} {
 		key, err := adapter.ProviderKey(ctx, tc.org, tc.provider)
-		if !errors.Is(err, relay.ErrNoCredential) || len(key.Secret) != 0 {
-			t.Fatalf("expected no credential: %v, %v", key, err)
+		if !errors.Is(err, relay.ErrNoCredential) {
+			t.Errorf("org %d, provider %q: got error %v, want %v", tc.org, tc.provider, err, relay.ErrNoCredential)
+		}
+		if len(key.Secret) != 0 {
+			t.Errorf("org %d, provider %q: got secret length %d, want 0", tc.org, tc.provider, len(key.Secret))
 		}
 	}
-	for _, state := range []accounts.ProviderKeyState{accounts.ProviderKeyDisabled, accounts.ProviderKeyInvalid} {
-		if state == accounts.ProviderKeyDisabled {
-			if err := svc.DisableProviderKey(ctx, org, actor, id); err != nil {
-				t.Fatal(err)
-			}
-		} else if _, err := db.Exec(ctx, "update provider_keys set state = ? where id = ?", state, id); err != nil {
-			t.Fatal(err)
+	for _, tc := range []struct {
+		state accounts.ProviderKeyState
+		setup func() error
+	}{
+		{accounts.ProviderKeyDisabled, func() error {
+			return svc.DisableProviderKey(ctx, org, actor, id)
+		}},
+		{accounts.ProviderKeyInvalid, func() error {
+			_, err := db.Exec(ctx, "update provider_keys set state = ? where id = ?", accounts.ProviderKeyInvalid, id)
+			return err
+		}},
+	} {
+		if err := tc.setup(); err != nil {
+			t.Fatalf("set key state to %s: %v", tc.state, err)
 		}
 		key, err := adapter.ProviderKey(ctx, org, provider)
-		if !errors.Is(err, relay.ErrNoCredential) || len(key.Secret) != 0 {
-			t.Fatalf("%s key was not refused: %v, %v", state, key, err)
+		if !errors.Is(err, relay.ErrNoCredential) {
+			t.Errorf("%s key: got error %v, want %v", tc.state, err, relay.ErrNoCredential)
+		}
+		if len(key.Secret) != 0 {
+			t.Errorf("%s key: got secret length %d, want 0", tc.state, len(key.Secret))
 		}
 	}
 
@@ -64,7 +86,13 @@ func TestRelayCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	key, err := adapter.ProviderKey(ctx, org, provider)
-	if !errors.Is(err, accounts.ErrSealedKey) || errors.Is(err, relay.ErrNoCredential) || len(key.Secret) != 0 {
-		t.Fatalf("expected the original accounts error: %v, %v", key, err)
+	if !errors.Is(err, accounts.ErrSealedKey) {
+		t.Errorf("unopenable key: got error %v, want %v", err, accounts.ErrSealedKey)
+	}
+	if errors.Is(err, relay.ErrNoCredential) {
+		t.Errorf("unopenable key: got error matching %v, want the original accounts error", relay.ErrNoCredential)
+	}
+	if len(key.Secret) != 0 {
+		t.Errorf("unopenable key: got secret length %d, want 0", len(key.Secret))
 	}
 }
