@@ -163,8 +163,15 @@ func (s *Service) reportUse(ctx context.Context, req ForwardRequest, cred Creden
 	}
 	s.reportMu.Unlock()
 
-	// Serialize reports for this key so concurrent calls share the last success.
-	use.mu.Lock()
+	// One report per key at a time. While one is in flight, skip the others:
+	// waiting would pile up goroutines when the database is slow. A rejection
+	// waits its turn, because it must reach the database.
+	if !use.mu.TryLock() {
+		if status != catalog.KeyRejected {
+			return
+		}
+		use.mu.Lock()
+	}
 	defer use.mu.Unlock()
 	if status != catalog.KeyRejected && use.revision == cred.Revision && use.status == status && time.Since(use.at) < time.Minute {
 		return

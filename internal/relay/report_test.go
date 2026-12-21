@@ -71,3 +71,36 @@ func TestConcurrentReportsShareLastSuccess(t *testing.T) {
 		t.Errorf("total report attempts = %d, want 1", reporter.calls)
 	}
 }
+
+func TestReportUseSkipsWhileAReportIsInFlight(t *testing.T) {
+	reporter := &useReporter{}
+	s := New(nil, reporter, 1)
+	cred := Credential{ID: 1, Revision: 1}
+	s.keyUses[cred.ID] = &keyUse{}
+	s.keyUses[cred.ID].mu.Lock() // a report is in flight
+	done := make(chan struct{})
+	go func() {
+		s.reportUse(t.Context(), ForwardRequest{OrgID: 1}, cred, catalog.KeyValid)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a valid report waited for the one in flight")
+	}
+	rejected := make(chan struct{})
+	go func() {
+		s.reportUse(t.Context(), ForwardRequest{OrgID: 1}, cred, catalog.KeyRejected)
+		close(rejected)
+	}()
+	select {
+	case <-rejected:
+		t.Fatal("a rejection skipped the report in flight instead of waiting")
+	case <-time.After(50 * time.Millisecond):
+	}
+	s.keyUses[cred.ID].mu.Unlock()
+	<-rejected
+	if reporter.calls != 1 {
+		t.Errorf("report attempts = %d, want 1 (the rejection)", reporter.calls)
+	}
+}
