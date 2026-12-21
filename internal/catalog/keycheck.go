@@ -7,8 +7,7 @@ import (
 )
 
 // KeyCheck is a documented free call that tells a working key from a bad
-// one. A provider without one has no free check: its keys stay unverified
-// until their first real call.
+// one. Providers without a free check rely on the answers to tool calls.
 type KeyCheck struct {
 	// BaseURL can change the base path, while retaining the provider's origin.
 	BaseURL     string `yaml:"base_url"`

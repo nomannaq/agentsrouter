@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
+
+	"go.laravel.com/db"
 
 	"app/internal/accounts"
 	"app/internal/catalog"
@@ -153,5 +156,105 @@ func TestVerifyProviderKeyReturnsCallErrors(t *testing.T) {
 	}
 	if got := onlyProviderKey(t, ctx, svc, orgID).State; got != accounts.ProviderKeyUnverified {
 		t.Fatalf("state %s after a failed call", got)
+	}
+}
+
+func TestRecordProviderKeyUseStates(t *testing.T) {
+	const (
+		unverified = accounts.ProviderKeyUnverified
+		active     = accounts.ProviderKeyActive
+		invalid    = accounts.ProviderKeyInvalid
+		disabled   = accounts.ProviderKeyDisabled
+	)
+	for _, row := range []struct {
+		from, valid, rejected, unknown accounts.ProviderKeyState
+	}{
+		{unverified, active, invalid, unverified},
+		{active, active, invalid, active},
+		{invalid, invalid, invalid, invalid},
+		{disabled, disabled, disabled, disabled},
+	} {
+		for _, tc := range []struct {
+			status catalog.KeyStatus
+			want   accounts.ProviderKeyState
+		}{{catalog.KeyValid, row.valid}, {catalog.KeyRejected, row.rejected}, {catalog.KeyUnknown, row.unknown}} {
+			t.Run(string(row.from)+"/"+string(tc.status), func(t *testing.T) {
+				client := tests.New(t)
+				ctx := client.Context()
+				owner, org := tests.VerifiedUser(t, client)
+				svc := tests.Accounts(t)
+				id := putProviderKey(t, ctx, svc, org, accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, providerA, []byte(checkedKey))
+				tests.InOrg(t, ctx, org)
+				var verified *time.Time
+				if row.from == active {
+					verified = new(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+				}
+				if _, err := db.Exec(ctx, "update provider_keys set state = ?, verified_at = ? where id = ?", row.from, verified, id); err != nil {
+					t.Fatal(err)
+				}
+				revision := onlyProviderKey(t, ctx, svc, org).CredentialRevision
+				if err := svc.RecordProviderKeyUse(ctx, org, id, revision, tc.status); err != nil {
+					t.Fatal(err)
+				}
+				got := onlyProviderKey(t, ctx, svc, org)
+				if got.State != tc.want || got.LastUsedAt == nil {
+					t.Fatalf("state = %s, want %s, last_used_at = %v", got.State, tc.want, got.LastUsedAt)
+				}
+				if row.from == unverified && tc.want == active {
+					verified = got.LastUsedAt
+				}
+				if (got.VerifiedAt == nil) != (verified == nil) || verified != nil && !verified.Equal(*got.VerifiedAt) {
+					t.Errorf("verified_at = %v, want %v", got.VerifiedAt, verified)
+				}
+			})
+		}
+	}
+}
+
+func TestRecordProviderKeyUseScopeAndThrottle(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	owner, org := tests.VerifiedUser(t, client)
+	_, other := tests.VerifiedUser(t, client)
+	svc := tests.Accounts(t)
+	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
+	id := putProviderKey(t, ctx, svc, org, actor, providerA, []byte(checkedKey))
+	stale := onlyProviderKey(t, ctx, svc, org).CredentialRevision
+	putProviderKey(t, ctx, svc, org, actor, providerA, []byte("replacement-test-key"))
+	current := onlyProviderKey(t, ctx, svc, org).CredentialRevision
+	for _, call := range []struct{ org, revision int64 }{{org, stale}, {other, current}} {
+		if err := svc.RecordProviderKeyUse(ctx, call.org, id, call.revision, catalog.KeyValid); err != nil {
+			t.Fatal(err)
+		}
+		got := onlyProviderKey(t, ctx, svc, org)
+		if got.State != accounts.ProviderKeyUnverified || got.VerifiedAt != nil || got.LastUsedAt != nil {
+			t.Fatalf("stale revision or other org changed key: %+v", got)
+		}
+	}
+	if err := svc.RecordProviderKeyUse(ctx, org, id, current, catalog.KeyValid); err != nil {
+		t.Fatal(err)
+	}
+	first := onlyProviderKey(t, ctx, svc, org)
+	if first.LastUsedAt == nil || first.VerifiedAt == nil {
+		t.Fatal("first use did not set timestamps")
+	}
+	client.Travel(30 * time.Second)
+	if err := svc.RecordProviderKeyUse(ctx, org, id, current, catalog.KeyUnknown); err != nil {
+		t.Fatal(err)
+	}
+	got := onlyProviderKey(t, ctx, svc, org)
+	if got.LastUsedAt == nil || !first.LastUsedAt.Equal(*got.LastUsedAt) {
+		t.Errorf("recent last_used_at changed from %v to %v", first.LastUsedAt, got.LastUsedAt)
+	}
+	client.Travel(2 * time.Minute)
+	if err := svc.RecordProviderKeyUse(ctx, org, id, current, catalog.KeyValid); err != nil {
+		t.Fatal(err)
+	}
+	got = onlyProviderKey(t, ctx, svc, org)
+	if got.LastUsedAt == nil || !got.LastUsedAt.After(*first.LastUsedAt) {
+		t.Errorf("old last_used_at did not advance: %v", got.LastUsedAt)
+	}
+	if got.VerifiedAt == nil || !first.VerifiedAt.Equal(*got.VerifiedAt) {
+		t.Errorf("verified_at changed from %v to %v", first.VerifiedAt, got.VerifiedAt)
 	}
 }

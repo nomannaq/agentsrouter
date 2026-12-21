@@ -26,7 +26,7 @@ sheets; Google and AWS envelope-encryption docs; Nango's credential encryption; 
 | Choosing a credential | `relay` checks approval for the resolved tool and chooses an eligible org connection first. A platform credential requires resale approval, configuration, and a priced tool. Once a call selects BYOK, it stays on that connection. |
 | Falling back to our key | **Opt-in per org, off by default** (owner, 2026-12-20). If the org's key fails and the org has not opted in, the call fails with the provider's error. With the opt-in, the call retries on our key only when the tool is approved for resale and priced, is charged to the balance, and says `X-AR-Credential: ours`. No provider is approved for resale yet, so the opt-in does nothing until one is. |
 | Bad keys | Only a documented credential rejection marks the credential `invalid`. Update conditionally on the revision used by the call. Scope and plan errors, timeouts, rate limits and provider outages preserve its state. |
-| Checking a key when it's saved | Use a documented, confirmed-free `verify` endpoint where available. Otherwise save it as `unverified` and use the first intentional tool call as evidence. |
+| Checking a key when it's saved | Use a documented, confirmed-free `verify` endpoint where available. Completed tool calls also verify an unverified key on 2xx or reject a usable key on 401, whether or not a free check exists. |
 | Billing | A BYOK call is never charged to the balance (AGENTS.md) but counts against budgets at our catalog price, so a budget still caps a runaway agent. OpenRouter and Vercel exclude BYOK from budgets by default; we include it, because capping spend is half the reason to route through us. |
 | Platform fee | **None.** BYOK calls are free (owner, 2026-12-20). They still count against budgets at our catalog price. |
 | Provider approvals | Track BYOK and resale independently. Both modes are disabled until approved. Public discovery requires resale approval for the tool and a ready platform integration. |
@@ -168,7 +168,7 @@ Each step is one PR with its tests.
 - Approval: zero approvals give zero public listings and no real credential submissions or probes. BYOK-only approvals stay private. Direct invocation and queued retries honor mode and tool scope.
 - Binding: a key is sent only to its selected provider's approved endpoint. Test wrong account, region and environment, redirect refusal, and same-tenant connections for different providers.
 - Choice: an eligible own key wins. A disabled or invalid credential is never used. A failed BYOK call never retries on the platform key.
-- Verification: the first intentional call can confirm an unverified key. Scope errors and transient failures preserve state. A stale verification result cannot invalidate a replacement.
+- Verification: a recorded tool response verifies an unverified key on 2xx and rejects a usable key on 401. Other statuses, including 403, preserve state and still count as use. A stale result cannot change a replacement key.
 - The key never appears in logs, errors, audit rows, JSON responses or Inertia props (`crypt.Encrypted`-style redacting type for the in-memory value).
 - Echo scrubbing: a fake provider (`httptest`) that echoes the key gets it replaced in body and headers.
 - Budgets: BYOK calls count against budgets and never touch the balance (with billing).

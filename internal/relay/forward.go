@@ -111,20 +111,46 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 		}
 	}
 	meterCtx, cancelMeter := context.WithTimeout(context.WithoutCancel(ctx), s.queryTimeout)
-	defer cancelMeter()
 	resp.CallID, err = insertCall(meterCtx, req, cred, call{
 		outcome: outcome, status: resp.Status, duration: duration,
 		pricing: tool.Pricing, maximum: maximum, actual: actual,
 	})
 	logCall(meterCtx, req, resp, outcome, duration, pricingErr, err)
+	cancelMeter()
 	if err != nil {
 		// The provider was already called, so a busy response could cause a duplicate call.
 		return ForwardResponse{}, fmt.Errorf("record call: %w", err)
+	}
+	if outcome == outcomeCompleted {
+		s.reportUse(ctx, req, cred, callKeyStatus(resp.Status))
 	}
 	if callErr != nil {
 		return ForwardResponse{}, callErr
 	}
 	return resp, nil
+}
+
+func callKeyStatus(status int) catalog.KeyStatus {
+	switch {
+	case status >= 200 && status < 300:
+		return catalog.KeyValid
+	case status == http.StatusUnauthorized:
+		return catalog.KeyRejected
+	default:
+		// A 403 can reflect plan or permission limits even with a valid key.
+		return catalog.KeyUnknown
+	}
+}
+
+func (s *Service) reportUse(ctx context.Context, req ForwardRequest, cred Credential, status catalog.KeyStatus) {
+	queryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.queryTimeout)
+	defer cancel()
+
+	// The call is already recorded and its result is valid even if reporting fails.
+	if err := s.credentials.ReportUse(queryCtx, req.OrgID, Credential{ID: cred.ID, Revision: cred.Revision}, status); err != nil {
+		slog.WarnContext(queryCtx, "record provider key use", "org_id", req.OrgID, "key_id", req.APIKeyID,
+			"provider_id", req.ProviderID, "tool_id", req.ToolID, "error", err)
+	}
 }
 
 func (s *Service) acquireSlot(ctx context.Context, req ForwardRequest) error {

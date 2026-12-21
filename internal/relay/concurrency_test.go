@@ -13,10 +13,15 @@ import (
 
 	"go.laravel.com/db"
 
+	"app/internal/catalog"
 	"app/internal/relay"
 )
 
 type lookupFunc func(context.Context, int64, string) (relay.Credential, error)
+
+func (lookupFunc) ReportUse(context.Context, int64, relay.Credential, catalog.KeyStatus) error {
+	return nil
+}
 
 func (f lookupFunc) ProviderKey(ctx context.Context, orgID int64, providerID string) (relay.Credential, error) {
 	return f(ctx, orgID, providerID)

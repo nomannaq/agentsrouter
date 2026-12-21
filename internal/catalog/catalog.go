@@ -211,20 +211,20 @@ type Pricing struct {
 }
 
 type PriceLine struct {
-	Name        string
-	AmountMicro Micro `yaml:"amount_micro"`
-	When        *When
-	Units       *Units
+	Name        string `json:"name"`
+	AmountMicro Micro  `yaml:"amount_micro" json:"amount_micro"`
+	When        *When  `json:"when,omitempty"`
+	Units       *Units `json:"units,omitempty"`
 }
 
 type When struct {
-	Param string
-	In    []string
+	Param string   `json:"param"`
+	In    []string `json:"in"`
 }
 
 type Units struct {
-	Param    string
-	Response string
-	Free     int64
-	Per      int64
+	Param    string `json:"param"`
+	Response string `json:"response"`
+	Free     int64  `json:"free"`
+	Per      int64  `json:"per"`
 }
