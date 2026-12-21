@@ -2,6 +2,8 @@
 package relay
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"net"
 	"net/http"
 	"time"
@@ -38,6 +40,18 @@ func New(providers []catalog.Provider, credentials Credentials) *Service {
 		}
 	}
 	return s
+}
+
+// TrustRoots sets a provider's root certificates before its first request.
+// It is for tests only. Production never calls it.
+func (s *Service) TrustRoots(providerID string, roots *x509.CertPool) {
+	transport := s.clients[providerID].Transport.(*http.Transport)
+	config := transport.TLSClientConfig.Clone()
+	if config == nil {
+		config = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
+	config.RootCAs = roots
+	transport.TLSClientConfig = config
 }
 
 func newClient() *http.Client {

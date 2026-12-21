@@ -35,6 +35,104 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /v1/tools/{provider}/{tool}:
+    post:
+      operationId: callTool
+      description: |
+        Call a tool with the workspace's stored provider key. A response carrying
+        X-AR-Credential is the provider's answer, regardless of its status.
+        The relay forwards the provider's media type and body, with credential
+        echoes scrubbed. The query string is ignored.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string } }
+        - { name: tool, in: path, required: true, schema: { type: string } }
+      requestBody:
+        description: The tool's parameters. See the catalog. An empty body means an empty object.
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        default:
+          description: The provider's answer can have any HTTP status, including the statuses listed below.
+          headers:
+            X-AR-Credential:
+              description: The call used the workspace's own provider key.
+              schema: { type: string, enum: [own] }
+            X-AR-Guard:
+              description: Whether the relay screened the answer.
+              schema: { type: string, enum: [unscanned] }
+            X-AR-Call-ID:
+              description: The ID of the recorded call.
+              schema: { type: integer, format: int64 }
+            Content-Security-Policy:
+              description: Always `sandbox`, replacing the provider's, so a page a tool fetched can't run scripts on our origin.
+              schema: { type: string, enum: [sandbox] }
+            X-Content-Type-Options:
+              description: Always `nosniff`.
+              schema: { type: string, enum: [nosniff] }
+          content:
+            '*/*':
+              schema: { type: string, format: binary }
+        "401":
+          description: The API key is missing or invalid.
+          headers:
+            WWW-Authenticate: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: The workspace needs a usable provider key (credential_required).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: The provider or tool could not be resolved or is unapproved (tool_not_found).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "408":
+          description: Laravel timed out reading the request body.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RequestBodyError" }
+        "413":
+          description: The request body exceeds Laravel's 2 MiB limit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RequestBodyError" }
+        "422":
+          description: Invalid tool parameters (invalid_arguments).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: Too many failed API key attempts from this IP.
+          headers:
+            Retry-After: { schema: { type: integer, minimum: 1 } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "499":
+          description: The request was canceled (canceled).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          description: The provider could not be reached or its response could not be read.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: The tool has no usable price (tool_unavailable).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "504":
+          description: The provider did not answer in time (provider_timeout).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 components:
   securitySchemes:
     bearerAuth:
@@ -52,6 +150,11 @@ components:
       properties:
         key_id: { type: integer, format: int64 }
         org_id: { type: integer, format: int64 }
+    RequestBodyError:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
     Error:
       type: object
       required: [error]
@@ -62,5 +165,17 @@ components:
           properties:
             code:
               type: string
-              enum: [missing_api_key, invalid_api_key, rate_limited]
+              enum:
+                - missing_api_key
+                - invalid_api_key
+                - rate_limited
+                - tool_not_found
+                - invalid_arguments
+                - tool_unavailable
+                - credential_required
+                - provider_timeout
+                - provider_unreachable
+                - provider_response_too_large
+                - provider_response_unreadable
+                - canceled
             message: { type: string }

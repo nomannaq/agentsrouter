@@ -93,7 +93,7 @@ func server(t *testing.T, p catalog.Provider, cred fakeCredentials, handler http
 	t.Cleanup(upstream.Close)
 	p.BaseURL = upstream.URL + "/v1"
 	svc := relay.New([]catalog.Provider{p}, cred)
-	relay.Trust(svc, p.ID, upstream)
+	svc.TrustRoots(p.ID, upstream.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs)
 	return svc, upstream
 }
 
@@ -360,8 +360,14 @@ func TestForwardRefusesBeforeCalling(t *testing.T) {
 				t.Error("provider called after failed preflight")
 			})
 			_, err := svc.Forward(ctx, req)
-			if !errors.Is(err, tc.want) || (errors.Is(tc.want, relay.ErrInvalidArgs) && !errors.Is(err, catalog.ErrInvalidArgs)) {
+			if !errors.Is(err, tc.want) {
 				t.Fatalf("error = %v, want %v", err, tc.want)
+			}
+			if errors.Is(tc.want, relay.ErrInvalidArgs) {
+				detail, ok := errors.AsType[*relay.InvalidArgsError](err)
+				if !ok || detail.Detail == "" || strings.HasPrefix(detail.Detail, "catalog:") {
+					t.Fatalf("expected validation detail, got %v", err)
+				}
 			}
 			assertCount(t, ctx, 0)
 		})

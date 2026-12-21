@@ -17,7 +17,7 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. The HTTP endpoint comes next. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents can call tools through `POST /v1/tools/{provider}/{tool}`. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -203,7 +203,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Expand, then contract: add columns nullable or with a default; drop old columns in a later release.
 - Start migrations that change existing tables with `db.Exec(ctx, "set local lock_timeout = '2s'")`. Plain `set` would leak into later migrations on the same connection.
 - Build indexes on existing tables with `.Online()`, alone in a migration marked `NoTransaction`, and drop the index first if it exists so it can run twice.
-- The database pool needs a timeout on waiting for a connection (about 250 ms, then 503) *(planned)*: add it with the relay's first query.
+- The database pool needs a timeout on waiting for a connection (about 250 ms, then 503) *(planned)*. Neither Laravel Go nor `database/sql` has one; see the open question in [docs/decisions.md](docs/decisions.md).
 - Large backfills run as batched jobs, not inside a migration.
 
 ## Database access

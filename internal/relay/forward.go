@@ -57,7 +57,7 @@ func (s *Service) Forward(ctx context.Context, req ForwardRequest) (ForwardRespo
 func (s *Service) forward(ctx context.Context, req ForwardRequest, provider catalog.Provider, tool catalog.Tool) (ForwardResponse, error) {
 	args, err := tool.ParseArgs(req.Args)
 	if err != nil {
-		return ForwardResponse{}, fmt.Errorf("%w: %w", ErrInvalidArgs, err)
+		return ForwardResponse{}, invalidArgs(err)
 	}
 	if len(tool.Pricing.Price) == 0 {
 		return ForwardResponse{}, ErrUnpriced
@@ -68,7 +68,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	}
 	outbound, err := outboundRequest(ctx, provider, tool, args)
 	if err != nil {
-		return ForwardResponse{}, fmt.Errorf("build provider request: %w", err)
+		return ForwardResponse{}, err
 	}
 	if s.credentials == nil {
 		return ForwardResponse{}, errors.New("relay: no credentials configured")
@@ -114,10 +114,20 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 }
 
 func outboundRequest(ctx context.Context, provider catalog.Provider, tool catalog.Tool, args catalog.Args) (*http.Request, error) {
+	// A bad placeholder value is the caller's mistake; every other error here is
+	// ours (catalog or programming) and is not reported as invalid arguments.
 	path, err := tool.RequestPath(args)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidArgs, err)
+		return nil, invalidArgs(err)
 	}
+	req, err := buildRequest(ctx, provider, tool, args, path)
+	if err != nil {
+		return nil, fmt.Errorf("build provider request: %w", err)
+	}
+	return req, nil
+}
+
+func buildRequest(ctx context.Context, provider catalog.Provider, tool catalog.Tool, args catalog.Args, path string) (*http.Request, error) {
 	u, err := url.Parse(strings.TrimRight(provider.BaseURL, "/") + path)
 	if err != nil {
 		return nil, errors.New("invalid provider URL")

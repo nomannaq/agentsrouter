@@ -8,6 +8,11 @@ import (
 	"app/internal/relay"
 )
 
+// RelayCredentials adapts stored workspace keys to the relay's credential port.
+func RelayCredentials(a *accounts.Service) relay.Credentials {
+	return relayCredentials{accounts: a}
+}
+
 type relayCredentials struct {
 	accounts *accounts.Service
 }
