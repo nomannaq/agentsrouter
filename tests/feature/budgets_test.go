@@ -4,14 +4,19 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strconv"
 	"testing"
 	"time"
 
 	"go.laravel.com/config"
 
+	"app/database/factories"
+	"app/internal/accounts"
 	"app/internal/money"
 	"app/routes"
 	"app/services"
+	"app/tests"
 )
 
 func (f toolFixture) setLimit(t *testing.T, keyID int64, limit money.Micro) {
@@ -86,4 +91,90 @@ func TestShutdownWaitsForToolCalls(t *testing.T) {
 			}
 		}
 	}
+}
+
+func budgetForm(keyID int64, currency, limit string) url.Values {
+	return url.Values{"api_key_id": {strconv.FormatInt(keyID, 10)}, "currency": {currency}, "limit": {limit}}
+}
+
+func TestAnAdminManagesBudgets(t *testing.T) {
+	client := tests.New(t)
+	_, orgID := tests.VerifiedUser(t, client)
+	admin := client.Create(factories.User)
+	joinOrg(t, client.Context(), orgID, admin.ID, accounts.RoleAdmin)
+	_, keyID, err := tests.Accounts(t).CreateKey(client.Context(), orgID, admin.ID, "ci", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := client.ActingAs(&admin)
+
+	as.Get("/billing").AssertOK().AssertInertia("Billing").
+		AssertProp("can_manage", true).AssertPropCount("budgets", 0).AssertProp("keys.0.name", "ci")
+
+	as.Post("/billing/budgets", budgetForm(0, "USD", "25.50")).AssertRedirect("/billing").AssertFlash("status", "Budget saved.")
+	as.Post("/billing/budgets", budgetForm(keyID, "EUR", "10")).AssertRedirect("/billing")
+	page := as.Get("/billing").AssertPropCount("budgets", 2).
+		AssertProp("budgets.0.api_key_id", 0).AssertProp("budgets.0.currency", "USD").
+		AssertProp("budgets.0.limit_micro", 25_500_000).AssertProp("budgets.0.remaining_micro", 25_500_000).
+		AssertProp("budgets.0.spent_micro", 0).
+		AssertProp("budgets.1.key_name", "ci").AssertProp("budgets.1.currency", "EUR").
+		AssertProp("budgets.1.limit_micro", 10_000_000)
+
+	id := strconv.FormatInt(page.Prop[int64]("budgets.1.id"), 10)
+	as.Delete("/billing/budgets/"+id).AssertRedirect("/billing").AssertFlash("status", "Budget removed.")
+	as.Delete("/billing/budgets/" + id).AssertNotFound()
+	as.Get("/billing").AssertPropCount("budgets", 1)
+
+	as.Get("/audit").AssertOK().
+		AssertProp("events.0.action", "budget.removed").AssertProp("events.0.target_label", "ci").
+		AssertProp("events.0.budget.old_limit_micro", 10_000_000).AssertProp("events.0.budget.new_limit_micro", nil).
+		AssertProp("events.2.action", "budget.set").AssertProp("events.2.budget.api_key_id", 0).
+		AssertProp("events.2.budget.currency", "USD").AssertProp("events.2.budget.new_limit_micro", 25_500_000)
+}
+
+func TestAMemberSeesBudgetsButCannotChangeThem(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	member := client.Create(factories.User)
+	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
+	client.ActingAs(&owner).Post("/billing/budgets", budgetForm(0, "USD", "5")).AssertRedirect("/billing")
+
+	as := client.ActingAs(&member)
+	id := as.Get("/billing").AssertOK().AssertProp("can_manage", false).
+		AssertProp("budgets.0.limit_micro", 5_000_000).Prop[int64]("budgets.0.id")
+	as.Post("/billing/budgets", budgetForm(0, "USD", "500")).AssertForbidden()
+	as.Delete("/billing/budgets/" + strconv.FormatInt(id, 10)).AssertForbidden()
+	as.Get("/billing").AssertProp("budgets.0.limit_micro", 5_000_000)
+}
+
+func TestInvalidBudgetsAreRejected(t *testing.T) {
+	client := tests.New(t)
+	owner, _ := tests.VerifiedUser(t, client)
+	other, otherOrg := tests.VerifiedUser(t, client)
+	_, foreignKey, err := tests.Accounts(t).CreateKey(client.Context(), otherOrg, other.ID, "foreign", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&other).Post("/billing/budgets", budgetForm(0, "USD", "7")).AssertRedirect("/billing")
+	foreignBudget := client.ActingAs(&other).Get("/billing").Prop[int64]("budgets.0.id")
+
+	as := client.ActingAs(&owner)
+	for _, tc := range []struct {
+		form  url.Values
+		field string
+	}{
+		{budgetForm(0, "USD", ""), "limit"},
+		{budgetForm(0, "USD", "0.001"), "limit"},
+		{budgetForm(0, "USD", "-1"), "limit"},
+		{budgetForm(0, "USD", "1e3"), "limit"},
+		{budgetForm(0, "USD", "25,50"), "limit"},
+		{budgetForm(0, "USD", "1000000.01"), "limit"},
+		{budgetForm(0, "GBP", "1"), "currency"},
+		{budgetForm(-1, "USD", "1"), "api_key_id"},
+		{budgetForm(foreignKey, "USD", "1"), "api_key_id"},
+	} {
+		as.From("/billing").Post("/billing/budgets", tc.form).AssertRedirectBackWithErrors(tc.field)
+	}
+	as.Delete("/billing/budgets/" + strconv.FormatInt(foreignBudget, 10)).AssertNotFound()
+	as.Get("/billing").AssertPropCount("budgets", 0)
 }

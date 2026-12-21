@@ -246,7 +246,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Use Inertia's `Link`, not `<a>`, between pages.
 - The menu is `lib/nav.ts`. The top bar shows the page title from it as the `h1`, so pages don't repeat it. The browser title is set in `routes/web.go` with `WithHead`.
 - Every empty state uses `components/empty-state.tsx` (box with a dotted border, no fill): an empty page, list or table, or a placeholder for something not built yet. Don't make another one. Don't use it for loading (`Skeleton`) or errors.
-- Money is formatted from micro-unit integers and their currency in `lib/money.ts` *(planned)*; never do arithmetic on floats.
+- Money is formatted from micro-unit integers and their currency in `lib/money.ts`; never do arithmetic on floats.
 - Live data uses Inertia polling every few seconds. No Reverb in v1.
 - Follow [Design.MD](Design.MD) for theme tokens, corners, frames, navigation, form dialogs, and motion. Apply shared visual changes in `resources/css/design.css` through `data-slot` selectors and keep the design reference in step with the implementation.
 

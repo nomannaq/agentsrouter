@@ -2,7 +2,16 @@ import type { ReactNode } from 'react';
 
 import { EmptyState } from '@/components/empty-state';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { type Currency, formatMoney } from '@/lib/money';
 import { roleLabel } from '@/lib/roles';
+
+type BudgetChange = {
+    /** 0 for the workspace. */
+    api_key_id: number;
+    currency: Currency;
+    old_limit_micro: number | null;
+    new_limit_micro: number | null;
+};
 
 type AuditEvent = {
     id: number;
@@ -10,6 +19,7 @@ type AuditEvent = {
     actor_name: string | null;
     target_label: string | null;
     role: string | null;
+    budget: BudgetChange | null;
     created_at: string;
 };
 
@@ -29,6 +39,26 @@ function named(label: string | null, missing: string) {
     }
 
     return <span className="font-medium">{label}</span>;
+}
+
+function describeBudget(budget: BudgetChange, keyName: string | null): ReactNode {
+    const { currency, old_limit_micro: before, new_limit_micro: after } = budget;
+    const owner = budget.api_key_id === 0 ? 'the workspace' : <>API key {named(keyName, 'a deleted key')}</>;
+    if (after == null) {
+        return (
+            <>
+                removed the monthly budget of {owner}
+                {before != null && ` (${formatMoney(before, currency)})`}
+            </>
+        );
+    }
+
+    return (
+        <>
+            set the monthly budget of {owner} to {formatMoney(after, currency)}
+            {before != null && ` (was ${formatMoney(before, currency)})`}
+        </>
+    );
 }
 
 function describe(event: AuditEvent): ReactNode {
@@ -78,6 +108,9 @@ function describe(event: AuditEvent): ReactNode {
             return <>enabled the {named(event.target_label, 'provider')} connection</>;
         case 'provider_key.deleted':
             return <>deleted the {named(event.target_label, 'provider')} connection</>;
+        case 'budget.set':
+        case 'budget.removed':
+            return event.budget ? describeBudget(event.budget, event.target_label) : event.action;
         default:
             return event.action;
     }

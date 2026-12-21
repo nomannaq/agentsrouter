@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/audit"
+	"app/handlers/budgets"
 	"app/handlers/connections"
 	"app/handlers/invitations"
 	"app/handlers/keys"
@@ -129,7 +130,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(5).WithBucket("create-org"))
 		route.Patch("/org", orgs.Update)
 		route.Post("/orgs/{id}/switch", orgs.Switch).Where("id", routing.Number)
-		route.Get("/billing", page("Billing")).Name("billing").WithHead(head.Head{Title: "Billing"})
+		route.Get("/billing", budgets.Index).Name("billing").WithHead(head.Head{Title: "Billing"})
+		route.Post("/billing/budgets", budgets.Store).
+			Middleware(middleware.ThrottlePerMinute(20).WithBucket("set-budget"))
+		route.Delete("/billing/budgets/{id}", budgets.Destroy).Where("id", routing.Number)
 		route.Get("/settings", settings.Index).Name("settings").WithHead(head.Head{Title: "Settings"})
 	})
 

@@ -2,6 +2,14 @@
 
 Approved on 2026-12-22, with the recommended answer to every question at the end.
 
+**Status:** pull requests 1 to 4 are built (2026-12-22). Emails (5) are not.
+
+What changed while building:
+- **No code to stop Go resending a GET.** It only happens on reused HTTP/1 connections, and all approved providers with GET tools speak HTTP/2. A test covers it.
+- **The `api_keys` index is built normally, not `.Online()`,** because `.Online()` makes `laravel migrate` wait forever in Laravel Go v0.4.0.
+- **A lost call ends as `expired` and counts its maximum** (question 4), so the sweep does not release it.
+- **Added latency** measured about 3 ms a call, so reserving stays in Go instead of a database function.
+
 ## Assumed choices (change any of them)
 - **Period:** monthly, resetting at 00:00 UTC on the 1st. A daily cap can be added later without rebuilding anything.
 - **Currency:** a separate cap for each currency, never converted. Of the BYOK-approved tools, 45 are priced in USD and 3 in EUR.
