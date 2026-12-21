@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"app/internal/accounts"
+	"app/internal/catalog"
 	"app/internal/relay"
 )
 
@@ -28,4 +29,8 @@ func (c relayCredentials) ProviderKey(ctx context.Context, orgID int64, provider
 		return relay.Credential{}, err
 	}
 	return relay.Credential{ID: key.ID, Revision: key.CredentialRevision, Secret: key.Secret}, nil
+}
+
+func (c relayCredentials) ReportUse(ctx context.Context, orgID int64, cred relay.Credential, status catalog.KeyStatus) error {
+	return c.accounts.RecordProviderKeyUse(ctx, orgID, cred.ID, cred.Revision, status)
 }

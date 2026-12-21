@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/internal/accounts"
+	"app/internal/catalog"
 	"app/internal/relay"
 	"app/services"
 	"app/tests"
@@ -40,6 +41,20 @@ func TestRelayCredentials(t *testing.T) {
 	if string(got.Secret) != "synthetic-key" {
 		t.Error("credential secret differs from the stored test key")
 	}
+
+	// A replacement keeps the ID and advances the revision.
+	if _, err := svc.PutProviderKey(ctx, org, actor, provider, []byte("replacement-test-key")); err != nil {
+		t.Fatal(err)
+	}
+	if err := adapter.ReportUse(ctx, org, got, catalog.KeyRejected); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("provider_keys", db.Values{"id": id, "state": "unverified"})
+	got.Revision++
+	if err := adapter.ReportUse(ctx, org, got, catalog.KeyValid); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("provider_keys", db.Values{"id": id, "state": "active"})
 
 	for _, tc := range []struct {
 		org      int64

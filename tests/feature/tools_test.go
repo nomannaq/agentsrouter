@@ -31,6 +31,10 @@ const testToolSecret = "synthetic-tool-provider-key"
 
 type toolCredentials func(context.Context, int64, string) (relay.Credential, error)
 
+func (toolCredentials) ReportUse(context.Context, int64, relay.Credential, catalog.KeyStatus) error {
+	return nil
+}
+
 func (f toolCredentials) ProviderKey(ctx context.Context, orgID int64, provider string) (relay.Credential, error) {
 	return f(ctx, orgID, provider)
 }
@@ -441,22 +445,32 @@ func TestToolCallEmptyBodyAndUnexpectedFailure(t *testing.T) {
 }
 
 func TestToolCallWithStoredProviderKey(t *testing.T) {
-	f := newToolFixture(t)
-	svc := services.From(f.client.Context())
-	provider, ok := svc.Catalog.Provider("exa")
-	if !ok || !provider.OwnKeyAllowed() {
-		t.Fatal("expected an approved Exa provider")
+	for _, tc := range []struct {
+		status int
+		state  string
+	}{{http.StatusOK, "active"}, {http.StatusUnauthorized, "invalid"}} {
+		t.Run(tc.state, func(t *testing.T) {
+			f := newToolFixture(t)
+			svc := services.From(f.client.Context())
+			provider, ok := svc.Catalog.Provider("exa")
+			if !ok || !provider.OwnKeyAllowed() {
+				t.Fatal("expected an approved Exa provider")
+			}
+			upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Authorization") != "Bearer "+testToolSecret || r.URL.Path != "/answer" {
+					t.Error("request did not use the stored Exa credential")
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, `{"answer":"ok"}`)
+			}))
+			defer upstream.Close()
+			f.useProvider(provider, upstream, services.RelayCredentials(svc.Accounts))
+			res := f.post("/v1/tools/exa/answer", `{"query":"test question"}`)
+			f.assertCall(t, res, tc.status)
+			res.AssertExactJSON(map[string]string{"answer": "ok"})
+			tests.InOrg(t, f.client.Context(), f.orgID)
+			f.client.AssertDatabaseHas("provider_keys", db.Values{"org_id": f.orgID, "provider_id": provider.ID, "state": tc.state})
+		})
 	}
-	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer "+testToolSecret || r.URL.Path != "/answer" {
-			t.Error("request did not use the stored Exa credential")
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"answer":"ok"}`)
-	}))
-	defer upstream.Close()
-	f.useProvider(provider, upstream, services.RelayCredentials(svc.Accounts))
-	res := f.post("/v1/tools/exa/answer", `{"query":"test question"}`)
-	f.assertCall(t, res, http.StatusOK)
-	res.AssertExactJSON(map[string]string{"answer": "ok"})
 }

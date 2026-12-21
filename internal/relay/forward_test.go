@@ -39,8 +39,23 @@ const (
 )
 
 type fakeCredentials struct {
-	id  int64
-	err error
+	report func(context.Context, int64, relay.Credential, catalog.KeyStatus) error
+	id     int64
+	err    error
+}
+
+func (f fakeCredentials) ReportUse(ctx context.Context, orgID int64, cred relay.Credential, status catalog.KeyStatus) error {
+	if f.report == nil {
+		return nil
+	}
+	return f.report(ctx, orgID, cred, status)
+}
+
+func rejectReport(t *testing.T) func(context.Context, int64, relay.Credential, catalog.KeyStatus) error {
+	return func(context.Context, int64, relay.Credential, catalog.KeyStatus) error {
+		t.Error("reported use without a recorded completed call")
+		return nil
+	}
 }
 
 func (f fakeCredentials) ProviderKey(context.Context, int64, string) (relay.Credential, error) {
@@ -508,6 +523,7 @@ func TestForwardFailedAttemptsAreMetered(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client, req, cred := fixture(t)
+			cred.report = rejectReport(t)
 			ctx, cancel := context.WithCancel(client.Context())
 			defer cancel()
 			p := provider()
@@ -545,6 +561,7 @@ func TestForwardFailedAttemptsAreMetered(t *testing.T) {
 
 func TestForwardHidesResultIfInsertFails(t *testing.T) {
 	client, req, cred := fixture(t)
+	cred.report = rejectReport(t)
 	ctx := client.Context()
 	req.APIKeyID = -1
 	svc, _ := server(t, provider(), cred, func(w http.ResponseWriter, _ *http.Request) {
@@ -721,5 +738,48 @@ func TestForwardCallRowsHiddenFromOtherOrg(t *testing.T) {
 	n, err = db.SelectOne[int64](ctx, "select count(*) from calls where id = ?", resp.CallID)
 	if err != nil || n != 1 {
 		t.Errorf("own org can't see its row: n=%d err=%v", n, err)
+	}
+}
+
+func TestForwardReportsCompletedUse(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		want   catalog.KeyStatus
+		err    error
+	}{
+		{http.StatusOK, catalog.KeyValid, nil},
+		{http.StatusUnauthorized, catalog.KeyRejected, nil},
+		{http.StatusForbidden, catalog.KeyUnknown, errors.New("report unavailable")},
+	} {
+		t.Run(http.StatusText(tc.status), func(t *testing.T) {
+			client, req, cred := fixture(t)
+			ctx := client.Context()
+			tests.InOrg(t, ctx, req.OrgID)
+			reports := 0
+			cred.report = func(reportCtx context.Context, org int64, key relay.Credential, status catalog.KeyStatus) error {
+				reports++
+				if org != req.OrgID || key.ID != cred.id || key.Revision != fakeCredentialRevision || len(key.Secret) != 0 || status != tc.want {
+					t.Errorf("reported org %d, credential %v, status %s", org, key, status)
+				}
+				if _, ok := reportCtx.Deadline(); !ok {
+					t.Error("report context has no deadline")
+				}
+				assertCount(t, reportCtx, 1)
+				return tc.err
+			}
+			const body = `{"results":[]}`
+			svc, _ := server(t, provider(), cred, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, body)
+			})
+			got, err := svc.Forward(ctx, req)
+			if err != nil || got.Status != tc.status || string(got.Body) != body || got.Header.Get("Content-Type") != "application/json" || got.CallID == 0 {
+				t.Fatalf("response = %+v, error = %v", got, err)
+			}
+			if reports != 1 {
+				t.Errorf("reported %d times, want 1", reports)
+			}
+		})
 	}
 }
