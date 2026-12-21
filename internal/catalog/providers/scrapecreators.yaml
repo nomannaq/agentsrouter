@@ -11,6 +11,8 @@ approval:
 # Prices use the Freelance pay-as-you-go pack: $47 for 25,000 credits ($0.00188 each). "1 credit === 1 request
 # (for most endpoints)"; the endpoints here cost 1 credit (https://scrapecreators.com/). Cache hits cost
 # ScrapeCreators 0 credits; we charge every call for now. cache_max_age is left out (it changes their cost).
+# No key_check: its credit-balance call is documented as free, but it is reported to
+# accept any key, so a pass would prove nothing. Add one once a bad key is seen rejected.
 tools:
   - id: tiktok-profile
     name: TikTok profile

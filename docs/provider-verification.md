@@ -3,17 +3,17 @@
 For each provider approved for customers' own keys: an endpoint that takes the same key, is
 documented as free, and tells a valid key from a bad one. Read from each provider's own docs by
 research agents; no API key was used. "Not mentioned in pricing" does not count as free. Feeds the
-`verify:` block planned in [the BYOK plan](plans/byok.md). Re-check a provider's page before relying
+`key_check:` blocks (see "In the catalog" below; plan in [the BYOK plan](plans/byok.md)). Re-check a provider's page before relying
 on a row: docs change.
 
-## Free checks found (11)
+## Candidate checks (11)
 
 | Provider | Request | Key sent as | Proof it's free | Bad key |
 |---|---|---|---|---|
 | hunter | `GET /v2/usage` (or `/v2/account`) | header `X-API-KEY` | "This call is free and does not consume any credits." [docs](https://hunter.io/api-documentation/v2) | 401 |
 | serpapi | `GET https://serpapi.com/account.json` | query `api_key` | "Account API is free of charge, and using it will not be counted toward your monthly quota." [docs](https://serpapi.com/account-api) | not documented |
 | search1api | `GET /usage` | bearer | "`GET /usage` \| free" [docs](https://s1.dev/docs/essentials/credits-and-limits) | 401 |
-| trestle | `GET https://platform.trestleiq.com/1.0/get_key_details` (another host) | header `x-api-key` | "Calls to the Usage API are free." [docs](https://docs.trestleiq.com/api-reference/usage-api) | 403 `AUTHENTICATION_FAILED` |
+| trestle | `GET https://platform.trestleiq.com/1.0/get_key_details` (separate host) | header `client-api-key` | Requires enterprise enablement and counts towards key quota and rate limits. [Usage API guide](https://trestleiq.com/knowledge-base/everything-to-know-about-usage-api/) | Deferred |
 | scrapegraphai | `GET https://v2-api.scrapegraphai.com/api/credits` | header `SGAI-APIKEY` | "the call costs no credits" [docs](https://docs.scrapegraphai.com/api-reference/endpoint/credits) | 403 `auth_invalid_key` (401 = missing) |
 | numlookupapi | `GET /v1/status` | header `apikey` | "Requests to this endpoint do not count against your quota or rate limit." [docs](https://numlookupapi.com/docs/status/) | 401 `invalid_api_key` |
 | keenable | `GET /v1/billing` | header `X-API-Key` | "The call is read-only and free, and it takes no parameters." [docs](https://docs.keenable.ai/api-reference/billing.md) | 401 `invalid_api_key`; 403 revoked. **No key = 200 with `account: null`**: check the field, not the status |
@@ -35,12 +35,31 @@ its credits endpoint; re-check), scrapingdog (Account API page not found; re-che
 
 These keys stay "Saved · not yet verified" until their first real call.
 
-## What the `verify:` block needs to express
+## In the catalog
 
-- A path on `base_url`, or a full https URL on the provider's own domain (trestle, serpapi,
-  scrapegraphai use another host).
-- GET or POST, with an optional fixed JSON body (airscale: none; icypeas: the email, which comes
-  from the customer, so icypeas waits until we support a second credential field).
-- Which statuses mean a bad key (401, 403), and optionally a field that must be present for a good
-  one (keenable answers 200 without a key, so require `account`).
-- Anything else (429, 5xx, timeout, unexpected status) leaves the key unverified.
+Eight checks have `key_check:` blocks in the providers' YAML, pinned by `TestKeyChecks`.
+The optional `base_url` can change the base path within the provider's origin. The optional
+`content_type` accepts `application/json`, which the relay must send for Airscale and AI Ark.
+`KeyCheck.Result` treats 401 as rejected. A valid key must return HTTP 200 with a non-null
+account-specific JSON field named by `require`. `require_alternate` can name a second documented
+location for the same field, as with Airscale's credit balance. Keenable's anonymous 200 contains
+`account: null` and leaves the key unverified.
+A 403 is rejected only if its JSON matches the provider's documented `forbidden` field and code.
+Other results leave the key unverified.
+
+Trestle is deferred because it needs enterprise enablement, a separate host and a separate credential header.
+Icypeas needs the account's email, and ScrapeCreators needs direct confirmation that its check rejects bad keys.
+
+Nothing calls them yet: the call goes out with the relay, through its HTTP client and credential
+injection. Before trusting a check, call it once with a real key and once with a made-up one.
+Record only the HTTP status and `KeyCheck.Result` for each call. Keep live response bodies,
+headers, and URLs out of this document, logs, and test fixtures. SerpApi's account response can
+include the API key itself. Use synthetic values in fixtures for response fields.
+
+## Testing tools live (planned)
+
+Each tool's `example` is already validated against its parameters; it doubles as the test request.
+A test run calls it with a real key from an environment variable, never from a file, and reports
+pass or fail per tool. A person then records the date, only for a pass. Before that run, change
+examples whose target can't exist (`example.com`, `Jane Doe`) to a well-known public company or
+the provider's own support address, and check the charge against the provider's balance.

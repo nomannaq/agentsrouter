@@ -57,6 +57,9 @@ func validate(file string, p Provider, now time.Time) []error {
 		v.add("unknown data_region")
 	}
 	v.approval(p.Approval, now)
+	if p.KeyCheck != nil {
+		v.keyCheck(*p.KeyCheck, p.BaseURL, now)
+	}
 	if len(p.Tools) == 0 {
 		v.add("no tools")
 	}
@@ -111,6 +114,51 @@ func (v *problems) approval(a Approval, now time.Time) {
 	if err != nil || reviewed.After(now) {
 		v.add("invalid approval.reviewed_at")
 	}
+}
+
+func (v *problems) keyCheck(k KeyCheck, providerBase string, now time.Time) {
+	switch k.Method {
+	case MethodGET, MethodPOST:
+	default:
+		v.add("key_check: invalid method")
+	}
+	if k.BaseURL != "" && (!validBaseURL(k.BaseURL) || !sameSite(k.BaseURL, providerBase)) {
+		v.add("key_check: base_url must match the provider's origin")
+	}
+	if k.ContentType != "" && k.ContentType != "application/json" {
+		v.add("key_check: content_type must be application/json")
+	}
+	if k.Forbidden != (KeyCheckError{}) && (!responsePattern.MatchString(k.Forbidden.Field) || blank(k.Forbidden.Code)) {
+		v.add("key_check: forbidden requires a valid field and code")
+	}
+	before := len(v.errs)
+	v.path(k.Path, nil)
+	if len(v.errs) != before {
+		v.add("key_check: invalid path")
+	}
+	if !responsePattern.MatchString(k.Require) {
+		v.add("key_check: require must be a dotted response field")
+	}
+	if k.RequireAlternate != "" && (!responsePattern.MatchString(k.RequireAlternate) || k.RequireAlternate == k.Require) {
+		v.add("key_check: require_alternate must be a different dotted response field")
+	}
+	if !httpsURL(k.Source) {
+		v.add("key_check: https source required")
+	}
+	date, err := time.Parse(time.DateOnly, k.CheckedAt)
+	if err != nil || date.After(now.UTC().AddDate(0, 0, 1)) {
+		v.add("key_check: invalid or future checked_at")
+	}
+}
+
+// sameSite requires the exact origin to which the provider's credentials are sent.
+func sameSite(a, b string) bool {
+	ua, errA := url.Parse(a)
+	ub, errB := url.Parse(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	return ua.Scheme == ub.Scheme && strings.EqualFold(ua.Host, ub.Host)
 }
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }
