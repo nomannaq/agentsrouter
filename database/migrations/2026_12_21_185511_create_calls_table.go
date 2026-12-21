@@ -31,6 +31,8 @@ func createCallsTable(ctx context.Context) error {
 		table.Timestamp("created_at")
 
 		table.Index("org_id", "created_at", "id")
+		table.Index("provider_key_id")
+		table.Index("api_key_id")
 		table.Check("calls_credential_source_check", "credential_source in ('own', 'ours')")
 		table.Check("calls_outcome_check", "outcome in ('completed', 'timeout', 'canceled', 'unreachable', 'too_large', 'undecodable')")
 		table.Check("calls_provider_status_check", "outcome <> 'completed' or provider_status is not null")
@@ -47,6 +49,7 @@ func createCallsTable(ctx context.Context) error {
 	statements := []string{
 		"alter table calls enable row level security",
 		"create policy calls_isolation on calls for all using (org_id = nullif(current_setting('app.org_id', true), '')::bigint) with check (org_id = nullif(current_setting('app.org_id', true), '')::bigint)",
+		"revoke update, delete, truncate on calls from app",
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(ctx, statement); err != nil {

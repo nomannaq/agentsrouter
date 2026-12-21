@@ -18,13 +18,16 @@ import (
 
 const maxResponseBody = 10 << 20
 
+// ForwardRequest identifies a tool call. OrgID and APIKeyID come from the
+// verified credential. Args is the caller's raw JSON object.
 type ForwardRequest struct {
-	OrgID, APIKeyID int64 // From the verified credential.
+	OrgID, APIKeyID int64
 	ProviderID      string
 	ToolID          string
 	Args            []byte
 }
 
+// ForwardResponse holds the recorded call ID and the scrubbed provider response.
 type ForwardResponse struct {
 	CallID int64
 	Status int
@@ -32,6 +35,11 @@ type ForwardResponse struct {
 	Body   []byte
 }
 
+// Forward validates and prices a tool call, sends it using the workspace's
+// provider key, and records the attempt. It withholds the result if recording fails.
+// Errors may wrap ErrToolNotFound, ErrInvalidArgs, ErrUnpriced,
+// ErrCredentialRequired, ErrProviderTimeout, ErrCanceled, ErrProviderUnreachable,
+// ErrResponseTooLarge, or ErrResponseUndecodable.
 func (s *Service) Forward(ctx context.Context, req ForwardRequest) (ForwardResponse, error) {
 	provider := s.providers[req.ProviderID]
 	tool, ok := s.tools[toolKey{req.ProviderID, req.ToolID}]
@@ -51,16 +59,19 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if err != nil {
 		return ForwardResponse{}, invalidArgs(err)
 	}
-	maximum, err := catalog.MaxCharge(tool.Pricing.Price, args)
-	if err != nil || len(tool.Pricing.Price) == 0 {
+	if len(tool.Pricing.Price) == 0 {
 		return ForwardResponse{}, ErrUnpriced
+	}
+	maximum, err := catalog.MaxCharge(tool.Pricing.Price, args)
+	if err != nil {
+		return ForwardResponse{}, fmt.Errorf("%w: %w", ErrUnpriced, err)
 	}
 	outbound, err := outboundRequest(ctx, provider, tool, args)
 	if err != nil {
-		return ForwardResponse{}, invalidArgs(err)
+		return ForwardResponse{}, err
 	}
 	if s.credentials == nil {
-		return ForwardResponse{}, ErrCredentialRequired
+		return ForwardResponse{}, errors.New("relay: no credentials configured")
 	}
 	cred, err := s.credentials.ProviderKey(ctx, req.OrgID, req.ProviderID)
 	if errors.Is(err, ErrNoCredential) {
@@ -103,10 +114,20 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 }
 
 func outboundRequest(ctx context.Context, provider catalog.Provider, tool catalog.Tool, args catalog.Args) (*http.Request, error) {
+	// A bad placeholder value is the caller's mistake; every other error here is
+	// ours (catalog or programming) and is not reported as invalid arguments.
 	path, err := tool.RequestPath(args)
 	if err != nil {
-		return nil, err
+		return nil, invalidArgs(err)
 	}
+	req, err := buildRequest(ctx, provider, tool, args, path)
+	if err != nil {
+		return nil, fmt.Errorf("build provider request: %w", err)
+	}
+	return req, nil
+}
+
+func buildRequest(ctx context.Context, provider catalog.Provider, tool catalog.Tool, args catalog.Args, path string) (*http.Request, error) {
 	u, err := url.Parse(strings.TrimRight(provider.BaseURL, "/") + path)
 	if err != nil {
 		return nil, errors.New("invalid provider URL")

@@ -65,6 +65,12 @@ paths:
             X-AR-Call-ID:
               description: The ID of the recorded call.
               schema: { type: integer, format: int64 }
+            Content-Security-Policy:
+              description: Always `sandbox`, replacing the provider's, so a page a tool fetched can't run scripts on our origin.
+              schema: { type: string, enum: [sandbox] }
+            X-Content-Type-Options:
+              description: Always `nosniff`.
+              schema: { type: string, enum: [nosniff] }
           content:
             '*/*':
               schema: { type: string, format: binary }

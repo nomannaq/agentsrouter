@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -373,6 +374,75 @@ func TestForwardRefusesBeforeCalling(t *testing.T) {
 	}
 }
 
+func TestForwardRequestConstructionErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args string
+		edit func(*catalog.Provider)
+		want string
+	}{
+		{
+			name: "invalid URL",
+			edit: func(p *catalog.Provider) { p.BaseURL = "https://[invalid" },
+			want: "invalid provider URL",
+		},
+		{
+			name: "unsupported method",
+			edit: func(p *catalog.Provider) { p.Tools[0].Method = "PATCH" },
+			want: "unsupported provider method",
+		},
+		{
+			name: "array in GET query",
+			args: `{"name":"item","tags":["test"]}`,
+			edit: func(p *catalog.Provider) {
+				maxItems := 2
+				p.Tools[0].Params = append(p.Tools[0].Params, catalog.Param{
+					Name: "tags", Type: catalog.ParamArray, MaxItems: &maxItems,
+					Items: &catalog.Param{Type: catalog.ParamString},
+				})
+			},
+			want: `query parameter "tags" must be scalar`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := provider()
+			p.BaseURL = "https://example.test"
+			req := relay.ForwardRequest{ProviderID: p.ID, ToolID: "search", Args: []byte(`{"name":"item"}`)}
+			tc.edit(&p)
+			if tc.args != "" {
+				req.Args = []byte(tc.args)
+			}
+			svc := relay.New([]catalog.Provider{p}, nil)
+			_, err := svc.Forward(t.Context(), req)
+			if err == nil || errors.Is(err, relay.ErrInvalidArgs) || !strings.Contains(err.Error(), "build provider request: ") || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want internal request construction error containing %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestForwardReportsMissingCredentialWiring(t *testing.T) {
+	p := provider()
+	p.BaseURL = "https://example.test"
+	svc := relay.New([]catalog.Provider{p}, nil)
+	req := relay.ForwardRequest{ProviderID: p.ID, ToolID: "search", Args: []byte(`{"name":"item"}`)}
+	_, err := svc.Forward(t.Context(), req)
+	if err == nil || errors.Is(err, relay.ErrCredentialRequired) || !strings.Contains(err.Error(), "relay: no credentials configured") {
+		t.Fatalf("error = %v, want missing credential wiring error", err)
+	}
+}
+
+func TestForwardPreservesMaxChargeError(t *testing.T) {
+	p := provider()
+	p.Tools[0].Pricing.Price[0].AmountMicro = math.MaxInt64
+	svc := relay.New([]catalog.Provider{p}, nil)
+	req := relay.ForwardRequest{ProviderID: p.ID, ToolID: "search", Args: []byte(`{"name":"item"}`)}
+	_, err := svc.Forward(t.Context(), req)
+	if !errors.Is(err, relay.ErrUnpriced) || !errors.Is(err, catalog.ErrUnpriceable) {
+		t.Fatalf("error = %v, want ErrUnpriced wrapping ErrUnpriceable", err)
+	}
+}
+
 func TestForwardFailedAttemptsAreMetered(t *testing.T) {
 	const shortTimeout = 150 * time.Millisecond
 	for _, tc := range []struct {
@@ -598,6 +668,32 @@ func TestForwardScrubsLowercasePercentEscapes(t *testing.T) {
 	}
 	if string(resp.Body) != `{"results":[],"echo":"[REDACTED]"}` || resp.Header.Get("X-Echo") != "[REDACTED]" {
 		t.Error("lowercase percent escapes were not scrubbed")
+	}
+}
+
+func TestTheAppCannotChangeCalls(t *testing.T) {
+	client, req, cred := fixture(t)
+	ctx := client.Context()
+	svc, _ := server(t, provider(), cred, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"results":[]}`))
+	})
+	resp, err := svc.Forward(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests.InOrg(t, ctx, req.OrgID)
+	for _, statement := range []string{
+		"update calls set duration_ms = duration_ms + 1 where id = ?",
+		"delete from calls where id = ?",
+	} {
+		err := db.Transaction(ctx, func(ctx context.Context) error {
+			_, err := db.Exec(ctx, statement, resp.CallID)
+			return err
+		})
+		var queryErr *db.QueryError
+		if !errors.As(err, &queryErr) || queryErr.Code != "42501" {
+			t.Errorf("%s: %v, want SQLSTATE 42501", statement, err)
+		}
 	}
 }
 
