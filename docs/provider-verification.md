@@ -50,8 +50,9 @@ Other results leave the key unverified.
 Trestle is deferred because it needs enterprise enablement, a separate host and a separate credential header.
 Icypeas needs the account's email, and ScrapeCreators needs direct confirmation that its check rejects bad keys.
 
-Nothing calls them yet: the call goes out with the relay, through its HTTP client and credential
-injection. Before trusting a check, call it once with a real key and once with a made-up one.
+Saving or re-enabling a key on the Connections page queues `jobs.VerifyProviderKey`, which calls
+the check through `relay.CheckKey` and records the answer with `accounts.VerifyProviderKey`: valid
+moves the key to `active`, rejected to `invalid`, anything else leaves it `unverified`. Before trusting a check, call it once with a real key and once with a made-up one.
 Record only the HTTP status and `KeyCheck.Result` for each call. Keep live response bodies,
 headers, and URLs out of this document, logs, and test fixtures. SerpApi's account response can
 include the API key itself. Use synthetic values in fixtures for response fields.

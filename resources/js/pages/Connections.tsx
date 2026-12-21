@@ -1,4 +1,4 @@
-import { usePage } from '@inertiajs/react';
+import { usePage, usePoll } from '@inertiajs/react';
 import {
     Buildings2Icon,
     CameraIcon,
@@ -15,7 +15,7 @@ import {
     UsersGroupRoundedIcon,
     WidgetIcon,
 } from '@solar-icons/react/linear';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Connect, ConnectionActions, RequestProvider } from '@/components/connections/dialogs';
 import { ProviderLogo, type Connection, type Provider } from '@/components/connections/provider';
@@ -37,6 +37,9 @@ type ProviderRow = { id: string; name: string; provider?: Provider; connection?:
 
 export default function Connections({ connections, providers, can_manage }: Props) {
     const { flash } = usePage();
+    const checking = connections.some((connection) => connection.checking);
+    const { start, stop } = usePoll(3000, { only: ['connections'] }, { autoStart: false });
+    useEffect(() => (checking ? start() : stop()), [checking, start, stop]);
     const [query, setQuery] = useState('');
     const [grid, setGrid] = useState(false);
     const [category, setCategory] = useState('');
@@ -211,7 +214,11 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
                 {state ? (
                     <>
                         <StatusBadge status={state.status} label={state.label} />
-                        {'detail' in state && <span>{state.detail}</span>}
+                        {connection?.checking ? (
+                            <span>Checking with the provider…</span>
+                        ) : (
+                            'detail' in state && <span>{state.detail}</span>
+                        )}
                         {connection?.hint && <span className="font-mono">{connection.hint}</span>}
                     </>
                 ) : (

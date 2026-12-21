@@ -1,7 +1,7 @@
 # Plan: credential injectors
 
-Status: in progress. Step 1 (`Apply`, `Redact`, catalog validation) is done. Delete this file when the
-work is done and AGENTS.md describes it.
+Status: in progress. Steps 1 and 2 are done. Delete this file when the work is done and AGENTS.md
+describes it.
 
 `internal/injectors` puts a provider credential on an outbound request, in the shape the catalog's
 `auth` names. It sees credentials, never content (linted). It is the first piece of the relay path in
@@ -123,10 +123,14 @@ These sit in the relay, not in `injectors`, but the injected key is what they le
 ## Order
 
 1. This PR: `injectors.Apply` and `Redact`, the catalog validation, tests. Pure, no relay.
-2. Checking a key when it's saved: one HTTP client per provider with the rules above, calling
-   `KeyCheck` and recording the status from `KeyCheck.Result` on the exact revision. **Open:** where
-   the outbound call lives (a first `relay` method, called by a job that updates `accounts` through
-   `services`) and whether saving waits for it or the page polls.
+2. Done: checking a key when it's saved or re-enabled. `relay.CheckKey` makes the call with one
+   client per provider (no redirects, no proxy, 10 s, body capped at 1 MiB). `jobs.VerifyProviderKey`
+   passes it to `accounts.VerifyProviderKey`, which opens the key, calls outside any transaction,
+   and records the answer only on the revision it checked while it is still unverified. Saving
+   doesn't wait: the page polls while a check is expected (2 minutes after the change, for providers
+   with a check). Not built: a sweep for checks lost with their job (the key stays unverified, which
+   is still usable), audit events for checks (the actor is the system), concurrency tests on
+   committed rows (same gap as the other state machines).
 3. `relay.Forward` for BYOK calls, against an `httptest` provider.
 
 ## Sources

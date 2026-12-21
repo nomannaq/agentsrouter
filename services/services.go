@@ -9,11 +9,13 @@ import (
 
 	"app/internal/accounts"
 	"app/internal/catalog"
+	"app/internal/relay"
 )
 
 type Services struct {
 	Catalog  *catalog.Catalog
 	Accounts *accounts.Service
+	Relay    *relay.Service
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -48,6 +50,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	return Services{
 		Catalog:  tools,
 		Accounts: accountsSvc,
+		Relay:    relay.New(tools.Providers()),
 	}
 }
 
