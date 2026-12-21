@@ -49,7 +49,7 @@ func (s *Service) Forward(ctx context.Context, req ForwardRequest) (ForwardRespo
 func (s *Service) forward(ctx context.Context, req ForwardRequest, provider catalog.Provider, tool catalog.Tool) (ForwardResponse, error) {
 	args, err := tool.ParseArgs(req.Args)
 	if err != nil {
-		return ForwardResponse{}, fmt.Errorf("%w: %w", ErrInvalidArgs, err)
+		return ForwardResponse{}, invalidArgs(err)
 	}
 	maximum, err := catalog.MaxCharge(tool.Pricing.Price, args)
 	if err != nil || len(tool.Pricing.Price) == 0 {
@@ -57,7 +57,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	}
 	outbound, err := outboundRequest(ctx, provider, tool, args)
 	if err != nil {
-		return ForwardResponse{}, fmt.Errorf("%w: %w", ErrInvalidArgs, err)
+		return ForwardResponse{}, invalidArgs(err)
 	}
 	if s.credentials == nil {
 		return ForwardResponse{}, ErrCredentialRequired

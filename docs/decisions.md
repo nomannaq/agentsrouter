@@ -29,15 +29,18 @@ the linked plans.
 1. **Laravel Cloud or UpCloud?** Blocks the KMS choice and the deploy setup.
 2. **Which KMS** protects the master keys for `PROVIDER_KEYS`? Check whether the chosen host offers one; otherwise OpenBao (self-hosted) or an EU cloud KMS. Needed before production holds real customer keys.
 
+### Database
+3. **How do we bound waiting for a pool connection?** AGENTS.md plans about 250 ms, then 503, so a slow query can't make every request queue. Laravel Go's `db.Config` and Go's `database/sql` only offer pool size, idle time and lifetime, and a context deadline covers the whole query, not just the wait. Options: ask Laravel Go for an acquire timeout, cap concurrent relay calls with a semaphore sized below `DB_MAX_CONNECTIONS`, or rely on the route timeout until load shows a need.
+
 ### Pricing
-3. **Prices for calls on our key** (margin over `cost`). Decided later; nothing is resold until a licence exists.
-4. **scaleserp and the Traject providers** (valueserp, rainforest, bluecart, countdown, backyard): reprice from the annual to the monthly plan rate? Only matters for resale; their terms deny BYOK.
+4. **Prices for calls on our key** (margin over `cost`). Decided later; nothing is resold until a licence exists.
+5. **scaleserp and the Traject providers** (valueserp, rainforest, bluecart, countdown, backyard): reprice from the annual to the monthly plan rate? Only matters for resale; their terms deny BYOK.
 
 ### Providers and licences
-5. **Who to ask first for a resale licence?** Terms that already allow resale with conditions: scrapecreators (outright), theirstack (proxy allowed; tell customers the source, no cross-customer caching, pass its limits on in our terms), anymailfinder (only inside our product, never named as the source), scrapingdog (data redistribution allowed; key forwarding not mentioned). See the [reselling audit](catalog-backlog.md#reselling-terms-audit-2026-12-20).
-6. **BYOK confirmation emails:** the 33 restricted, 3 silent (openweather, searchapi, thecompaniesapi), and the approved providers whose evidence is only local MCP clients or n8n (aiark, numlookupapi, scrapingdog, serply, sociavault, octen, serpapi, exa, scrapecreators, scrapegraphai, search1api, tinyfish, valyu). A written yes is stronger evidence; one template can ask about resale too.
-7. **Conditions on approved providers:** mailboxvalidator and tinyfish limit use to the customer's internal business; trestle ties data use to the customer's order. Do our customer terms need to say so?
+6. **Who to ask first for a resale licence?** Terms that already allow resale with conditions: scrapecreators (outright), theirstack (proxy allowed; tell customers the source, no cross-customer caching, pass its limits on in our terms), anymailfinder (only inside our product, never named as the source), scrapingdog (data redistribution allowed; key forwarding not mentioned). See the [reselling audit](catalog-backlog.md#reselling-terms-audit-2026-12-20).
+7. **BYOK confirmation emails:** the 33 restricted, 3 silent (openweather, searchapi, thecompaniesapi), and the approved providers whose evidence is only local MCP clients or n8n (aiark, numlookupapi, scrapingdog, serply, sociavault, octen, serpapi, exa, scrapecreators, scrapegraphai, search1api, tinyfish, valyu). A written yes is stronger evidence; one template can ask about resale too.
+8. **Conditions on approved providers:** mailboxvalidator and tinyfish limit use to the customer's internal business; trestle ties data use to the customer's order. Do our customer terms need to say so?
 
 ### Legal and product
-8. **Customer terms, privacy policy and DPA** before launch: we hold customers' provider keys and relay their data. Who drafts them, and do they list providers as sub-processors?
-9. **Should "Request a provider" notify someone** (email or Slack), or is the SQL query enough for now?
+9. **Customer terms, privacy policy and DPA** before launch: we hold customers' provider keys and relay their data. Who drafts them, and do they list providers as sub-processors?
+10. **Should "Request a provider" notify someone** (email or Slack), or is the SQL query enough for now?

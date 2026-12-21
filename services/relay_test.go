@@ -20,7 +20,7 @@ func TestRelayCredentials(t *testing.T) {
 	_, other := tests.VerifiedUser(t, client)
 	svc := tests.Accounts(t)
 	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
-	adapter := services.RelayCredentialsForTest(svc)
+	adapter := services.RelayCredentials(svc)
 	id, err := svc.PutProviderKey(ctx, org, actor, provider, []byte("synthetic-key"))
 	if err != nil {
 		t.Fatal(err)

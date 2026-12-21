@@ -47,15 +47,8 @@ func fakeProvider(t *testing.T, auth catalog.Auth, answer func(w http.ResponseWr
 		},
 	}
 	s := New([]catalog.Provider{p}, nil)
-	trust(s, "demo", ts)
+	s.TrustRoots("demo", ts.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs)
 	return s, p
-}
-
-// trust lets the provider's client accept the test server's certificate,
-// keeping every other setting of the real client.
-func trust(s *Service, providerID string, ts *httptest.Server) {
-	s.clients[providerID].Transport.(*http.Transport).TLSClientConfig =
-		ts.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
 }
 
 func TestCheckKey(t *testing.T) {

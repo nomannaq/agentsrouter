@@ -132,7 +132,7 @@ These sit in the relay, not in `injectors`, but the injected key is what they le
    is still usable), audit events for checks (the actor is the system), concurrency tests on
    committed rows (same gap as the other state machines).
 3. Done: `relay.Forward` sends BYOK calls, scrubs echoes and records each attempt. Tested with
-   an `httptest` provider and Postgres. The HTTP endpoint comes next.
+   an `httptest` provider and Postgres. Agents can call tools through `POST /v1/tools/{provider}/{tool}`.
 
 ## Sources
 

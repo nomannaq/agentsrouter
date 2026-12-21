@@ -1,7 +1,5 @@
 package relay
 
-var Trust = trust
-
 func SetResponseCap(s *Service, cap int64) {
 	s.responseCap = cap
 }
