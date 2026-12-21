@@ -137,3 +137,50 @@ func TestRequestPathPlaceholder(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestEncodings(t *testing.T) {
+	tool := Tool{Path: "/items/{name}"}
+	for _, tc := range []struct {
+		name, query, body string
+		values            map[string]any
+		queryError        bool
+	}{
+		{"scalars", "enabled=false&limit=2&q=a%2Bb", `{"enabled":false,"limit":2,"q":"a+b"}`, map[string]any{"name": "item", "enabled": false, "limit": int64(2), "q": "a+b"}, false},
+		{"path only", "", "{}", map[string]any{"name": "item"}, false},
+		{"array", "", `{"ids":["a"]}`, map[string]any{"ids": []any{"a"}}, true},
+		{"object", "", `{"filter":{"enabled":true}}`, map[string]any{"filter": map[string]any{"enabled": true}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := Args{values: tc.values}
+			query, err := tool.RequestQuery(args)
+			if (err != nil) != tc.queryError || query.Encode() != tc.query {
+				t.Errorf("query = %q, err = %v", query.Encode(), err)
+			}
+			body, err := tool.RequestBody(args)
+			if err != nil || string(body) != tc.body {
+				t.Errorf("body = %q, err = %v", body, err)
+			}
+		})
+	}
+}
+
+func TestCatalogGETParametersAreScalar(t *testing.T) {
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range c.Tools() {
+		if tool.Method != MethodGET {
+			continue
+		}
+		for _, param := range tool.Params {
+			switch param.Type {
+			case ParamString, ParamInteger, ParamBoolean:
+			case ParamArray, ParamObject:
+				t.Errorf("%s/%s: GET parameter %s needs a query encoding", tool.ProviderID, tool.ID, param.Name)
+			default:
+				t.Errorf("%s/%s: unexpected GET parameter type %s", tool.ProviderID, tool.ID, param.Type)
+			}
+		}
+	}
+}

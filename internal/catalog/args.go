@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -68,6 +69,51 @@ func (t Tool) RequestPath(args Args) (string, error) {
 		return "", err
 	}
 	return path, nil
+}
+
+// RequestQuery encodes the scalar arguments that are not in the path.
+func (t Tool) RequestQuery(args Args) (url.Values, error) {
+	values, err := t.requestValues(args)
+	if err != nil {
+		return nil, err
+	}
+	query := make(url.Values, len(values))
+	for name, value := range values {
+		switch v := value.(type) {
+		case string:
+			query.Set(name, v)
+		case int64:
+			query.Set(name, strconv.FormatInt(v, 10))
+		case bool:
+			query.Set(name, strconv.FormatBool(v))
+		default:
+			return nil, fmt.Errorf("%w: query parameter %q must be scalar", ErrInvalidArgs, name)
+		}
+	}
+	return query, nil
+}
+
+// RequestBody encodes the validated JSON arguments that are not in the path.
+func (t Tool) RequestBody(args Args) ([]byte, error) {
+	values, err := t.requestValues(args)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(values)
+}
+
+func (t Tool) requestValues(args Args) (map[string]any, error) {
+	if args.values == nil {
+		return nil, ErrInvalidArgs
+	}
+	values := make(map[string]any, len(args.values))
+	for name, value := range args.values {
+		values[name] = value
+	}
+	for _, match := range placeholder.FindAllStringSubmatch(t.Path, -1) {
+		delete(values, match[1])
+	}
+	return values, nil
 }
 
 // parseObject reads one JSON object that may hold only the given params,

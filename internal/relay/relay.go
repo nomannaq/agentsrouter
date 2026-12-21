@@ -1,5 +1,4 @@
-// Package relay makes the calls to providers. Today that is only the free key
-// checks; forwarding tool calls comes next (docs/plans/injectors.md).
+// Package relay checks provider keys and forwards tool calls on workspace keys.
 package relay
 
 import (
@@ -13,19 +12,30 @@ import (
 // Service holds one HTTP client per provider, so a slow provider can't starve
 // the others' connections.
 type Service struct {
-	providers map[string]catalog.Provider
-	clients   map[string]*http.Client
+	providers   map[string]catalog.Provider
+	clients     map[string]*http.Client
+	tools       map[toolKey]catalog.Tool
+	credentials Credentials
+	responseCap int64
 }
 
+type toolKey struct{ provider, tool string }
+
 // New builds a client for each provider in the catalog.
-func New(providers []catalog.Provider) *Service {
+func New(providers []catalog.Provider, credentials Credentials) *Service {
 	s := &Service{
-		providers: make(map[string]catalog.Provider, len(providers)),
-		clients:   make(map[string]*http.Client, len(providers)),
+		providers:   make(map[string]catalog.Provider, len(providers)),
+		clients:     make(map[string]*http.Client, len(providers)),
+		tools:       make(map[toolKey]catalog.Tool),
+		credentials: credentials,
+		responseCap: maxResponseBody,
 	}
 	for _, p := range providers {
 		s.providers[p.ID] = p
 		s.clients[p.ID] = newClient()
+		for _, tool := range p.Tools {
+			s.tools[toolKey{p.ID, tool.ID}] = tool
+		}
 	}
 	return s
 }

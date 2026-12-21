@@ -56,6 +56,13 @@ linters:
           deny:
             - pkg: app/internal/relay
               desc: connect through adapters in services
+        relay-credentials-through-port:
+          files:
+            - "**/internal/relay/**"
+            - "!$test"
+          deny:
+            - pkg: app/internal/accounts
+              desc: connect through the credentials adapter in services
         security-sees-no-credentials:
           files:
             - "**/internal/security/**"

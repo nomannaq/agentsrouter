@@ -50,7 +50,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	return Services{
 		Catalog:  tools,
 		Accounts: accountsSvc,
-		Relay:    relay.New(tools.Providers()),
+		Relay:    relay.New(tools.Providers(), relayCredentials{accountsSvc}),
 	}
 }
 
