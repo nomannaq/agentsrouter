@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"app/internal/catalog"
@@ -22,6 +23,10 @@ type Service struct {
 	slots        chan struct{}
 	slotWait     time.Duration
 	queryTimeout time.Duration
+	reports      sync.WaitGroup
+	reportMu     sync.Mutex
+	// One entry per stored key reported by this process.
+	keyUses map[int64]*keyUse
 }
 
 type toolKey struct{ provider, tool string }
@@ -40,6 +45,7 @@ func New(providers []catalog.Provider, credentials Credentials, maxCalls int) *S
 		slots:        make(chan struct{}, maxCalls),
 		slotWait:     250 * time.Millisecond,
 		queryTimeout: 2 * time.Second,
+		keyUses:      make(map[int64]*keyUse),
 	}
 	for _, p := range providers {
 		s.providers[p.ID] = p
@@ -63,16 +69,22 @@ func (s *Service) TrustRoots(providerID string, roots *x509.CertPool) {
 	transport.TLSClientConfig = config
 }
 
+// wait lets tests drain reports before tearing down their dependencies.
+func (s *Service) wait() { s.reports.Wait() }
+
 func newClient() *http.Client {
 	return &http.Client{
 		Transport: &http.Transport{
 			// Never through a proxy from the environment: it would see our keys.
-			Proxy:                  nil,
-			DialContext:            (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
-			ForceAttemptHTTP2:      true,
-			TLSHandshakeTimeout:    5 * time.Second,
-			MaxIdleConnsPerHost:    8,
-			IdleConnTimeout:        90 * time.Second,
+			Proxy:               nil,
+			DialContext:         (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			ForceAttemptHTTP2:   true,
+			TLSHandshakeTimeout: 5 * time.Second,
+			MaxIdleConnsPerHost: 8,
+			// This transport serves one provider. Credentials are per request,
+			// and TLS verified the provider's host at the handshake.
+			IdleConnTimeout:        5 * time.Minute,
+			HTTP2:                  &http.HTTP2Config{SendPingTimeout: 30 * time.Second, PingTimeout: 10 * time.Second},
 			MaxResponseHeaderBytes: 64 << 10,
 		},
 		// Go sends custom key headers such as X-Api-Key on to the redirect's

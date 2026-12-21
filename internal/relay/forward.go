@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"app/internal/catalog"
@@ -122,7 +123,11 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 		return ForwardResponse{}, fmt.Errorf("record call: %w", err)
 	}
 	if outcome == outcomeCompleted {
-		s.reportUse(ctx, req, cred, callKeyStatus(resp.Status))
+		// A lost report is harmless. The next call reports again.
+		req.Args = nil
+		key := Credential{ID: cred.ID, Revision: cred.Revision}
+		status := callKeyStatus(resp.Status)
+		s.reports.Go(func() { s.reportUse(ctx, req, key, status) })
 	}
 	if callErr != nil {
 		return ForwardResponse{}, callErr
@@ -142,15 +147,38 @@ func callKeyStatus(status int) catalog.KeyStatus {
 	}
 }
 
+type keyUse struct {
+	mu       sync.Mutex
+	revision int64
+	status   catalog.KeyStatus
+	at       time.Time
+}
+
 func (s *Service) reportUse(ctx context.Context, req ForwardRequest, cred Credential, status catalog.KeyStatus) {
+	s.reportMu.Lock()
+	use := s.keyUses[cred.ID]
+	if use == nil {
+		use = &keyUse{}
+		s.keyUses[cred.ID] = use
+	}
+	s.reportMu.Unlock()
+
+	// Serialize reports for this key so concurrent calls share the last success.
+	use.mu.Lock()
+	defer use.mu.Unlock()
+	if status != catalog.KeyRejected && use.revision == cred.Revision && use.status == status && time.Since(use.at) < time.Minute {
+		return
+	}
+
 	queryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.queryTimeout)
 	defer cancel()
 
-	// The call is already recorded and its result is valid even if reporting fails.
-	if err := s.credentials.ReportUse(queryCtx, req.OrgID, Credential{ID: cred.ID, Revision: cred.Revision}, status); err != nil {
+	if err := s.credentials.ReportUse(queryCtx, req.OrgID, cred, status); err != nil {
 		slog.WarnContext(queryCtx, "record provider key use", "org_id", req.OrgID, "key_id", req.APIKeyID,
 			"provider_id", req.ProviderID, "tool_id", req.ToolID, "error", err)
+		return
 	}
+	use.revision, use.status, use.at = cred.Revision, status, time.Now()
 }
 
 func (s *Service) acquireSlot(ctx context.Context, req ForwardRequest) error {
@@ -258,7 +286,7 @@ func (s *Service) roundTrip(ctx context.Context, req *http.Request, timeout time
 	}
 
 	scrub := keyScrubber(secret)
-	resp.Body = scrub.ReplaceAll(body, []byte(redactedKey))
+	resp.Body = scrub.body(body)
 	resp.Header = responseHeaders(upstream.Header, scrub)
 	resp.Header.Set("X-AR-Credential", string(credentialOwn))
 	resp.Header.Set("X-AR-Guard", "unscanned")

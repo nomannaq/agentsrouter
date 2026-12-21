@@ -114,6 +114,7 @@ func serverWithLimit(t *testing.T, p catalog.Provider, cred relay.Credentials, m
 	p.BaseURL = upstream.URL + "/v1"
 	svc := relay.New([]catalog.Provider{p}, cred, maxCalls)
 	svc.TrustRoots(p.ID, upstream.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs)
+	t.Cleanup(svc.Wait)
 	return svc, upstream
 }
 
@@ -755,7 +756,10 @@ func TestForwardReportsCompletedUse(t *testing.T) {
 			client, req, cred := fixture(t)
 			ctx := client.Context()
 			tests.InOrg(t, ctx, req.OrgID)
+			callCtx, cancel := context.WithCancel(ctx)
+			defer cancel()
 			reports := 0
+			returned := make(chan struct{})
 			cred.report = func(reportCtx context.Context, org int64, key relay.Credential, status catalog.KeyStatus) error {
 				reports++
 				if org != req.OrgID || key.ID != cred.id || key.Revision != fakeCredentialRevision || len(key.Secret) != 0 || status != tc.want {
@@ -763,6 +767,15 @@ func TestForwardReportsCompletedUse(t *testing.T) {
 				}
 				if _, ok := reportCtx.Deadline(); !ok {
 					t.Error("report context has no deadline")
+				}
+				select {
+				case <-returned:
+				case <-reportCtx.Done():
+					t.Error("key-use report blocked the response")
+					return reportCtx.Err()
+				}
+				if reportCtx.Err() != nil {
+					t.Errorf("report context canceled with the call: %v", reportCtx.Err())
 				}
 				assertCount(t, reportCtx, 1)
 				return tc.err
@@ -773,10 +786,13 @@ func TestForwardReportsCompletedUse(t *testing.T) {
 				w.WriteHeader(tc.status)
 				_, _ = io.WriteString(w, body)
 			})
-			got, err := svc.Forward(ctx, req)
+			got, err := svc.Forward(callCtx, req)
+			cancel()
+			close(returned)
 			if err != nil || got.Status != tc.status || string(got.Body) != body || got.Header.Get("Content-Type") != "application/json" || got.CallID == 0 {
 				t.Fatalf("response = %+v, error = %v", got, err)
 			}
+			svc.Wait()
 			if reports != 1 {
 				t.Errorf("reported %d times, want 1", reports)
 			}

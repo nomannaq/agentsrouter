@@ -157,6 +157,12 @@ func TestClientsAreSafeForKeys(t *testing.T) {
 		if transport.Proxy != nil || client.CheckRedirect == nil || seen[transport] {
 			t.Errorf("%s: proxy, redirects or a shared transport", id)
 		}
+		if transport.IdleConnTimeout != 5*time.Minute {
+			t.Errorf("%s: idle timeout = %s", id, transport.IdleConnTimeout)
+		}
+		if cfg := transport.HTTP2; cfg == nil || cfg.SendPingTimeout != 30*time.Second || cfg.PingTimeout != 10*time.Second {
+			t.Errorf("%s: HTTP/2 config = %+v", id, cfg)
+		}
 		seen[transport] = true
 	}
 }

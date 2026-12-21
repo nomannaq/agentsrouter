@@ -19,3 +19,6 @@ func (s *Service) SetTestTimeouts(slotWait, queryTimeout time.Duration) {
 	s.slotWait = slotWait
 	s.queryTimeout = queryTimeout
 }
+
+// Wait drains background key-use reports in tests.
+func (s *Service) Wait() { s.wait() }
