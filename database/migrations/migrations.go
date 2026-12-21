@@ -26,4 +26,10 @@ var All = []db.Migration{
 	{Name: "2026_12_20_200000_create_provider_requests_table", Run: createProviderRequestsTable},
 	{Name: "2026_12_20_300000_add_provider_id_to_audit_events", Run: addProviderIDToAuditEvents},
 	{Name: "2026_12_21_185511_create_calls_table", Run: createCallsTable},
+	{Name: "2026_12_21_233357_add_org_id_unique_index_to_api_keys", Run: addOrgIdUniqueIndexToApiKeys},
+	{Name: "2026_12_21_233400_create_budgets_table", Run: createBudgetsTable},
+	{Name: "2026_12_21_233403_create_budget_usage_table", Run: createBudgetUsageTable},
+	{Name: "2026_12_21_233405_create_reservations_table", Run: createReservationsTable},
+	{Name: "2026_12_21_233408_create_expire_reservations_function", Run: createExpireReservationsFunction},
+	{Name: "2026_12_21_233411_add_budget_changes_to_audit_events", Run: addBudgetChangesToAuditEvents},
 }

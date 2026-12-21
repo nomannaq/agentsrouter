@@ -401,7 +401,7 @@ func auditActions() []accounts.AuditAction {
 		accounts.AuditProviderKeyReplaced,
 		accounts.AuditProviderKeyDisabled,
 		accounts.AuditProviderKeyEnabled,
-		accounts.AuditProviderKeyDeleted,
+		accounts.AuditProviderKeyDeleted, accounts.AuditBudgetSet, accounts.AuditBudgetRemoved,
 	}
 }
 
