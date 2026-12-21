@@ -130,7 +130,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 		s.reports.Go(func() { s.reportUse(ctx, req, key, status) })
 	}
 	if callErr != nil {
-		return ForwardResponse{}, callErr
+		return ForwardResponse{}, &CallError{CallID: resp.CallID, Err: callErr}
 	}
 	return resp, nil
 }

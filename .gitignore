@@ -18,6 +18,7 @@
 /public/hot
 /storage/framework/air
 /storage/framework/air-queue
+/storage/framework/air-schedule
 Thumbs.db
 /tmp/
 *.local

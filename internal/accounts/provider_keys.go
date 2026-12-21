@@ -1,6 +1,7 @@
 package accounts
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"fmt"
@@ -106,7 +107,8 @@ func validProviderKey(key []byte) bool {
 			return false
 		}
 	}
-	return true
+	// These characters force the relay's fast scrubber to fall back to a regexp whose cost grows with response size × key length.
+	return !bytes.ContainsAny(key, "%\\\uFFFD")
 }
 
 // replaceFrom lists the states a replaced key leaves for unverified: the table's

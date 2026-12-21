@@ -35,6 +35,16 @@ const connectionStatuses = {
 type Props = { connections: Connection[]; providers: Provider[]; can_manage: boolean };
 type ProviderRow = { id: string; name: string; provider?: Provider; connection?: Connection };
 
+const relativeTime = new Intl.RelativeTimeFormat(undefined, { style: 'short' });
+
+function formatLastUsed(value: string) {
+    const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
+    if (minutes === 0) return 'just now';
+    if (minutes < 60) return relativeTime.format(-minutes, 'minute');
+    if (minutes < 1440) return relativeTime.format(-Math.floor(minutes / 60), 'hour');
+    return relativeTime.format(-Math.floor(minutes / 1440), 'day');
+}
+
 export default function Connections({ connections, providers, can_manage }: Props) {
     const { flash } = usePage();
     const checking = connections.some((connection) => connection.checking);
@@ -211,15 +221,20 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
                     !grid && 'order-last col-span-2 sm:order-none sm:col-span-1',
                 )}
             >
-                {state ? (
+                {connection && state ? (
                     <>
                         <StatusBadge status={state.status} label={state.label} />
-                        {connection?.checking ? (
+                        {connection.checking ? (
                             <span>Checking with the provider…</span>
                         ) : (
                             'detail' in state && <span>{state.detail}</span>
                         )}
-                        {connection?.hint && <span className="font-mono">{connection.hint}</span>}
+                        {connection.last_used_at ? (
+                            <span>Last used {formatLastUsed(connection.last_used_at)}</span>
+                        ) : (
+                            <span>Never used</span>
+                        )}
+                        {connection.hint && <span className="font-mono">{connection.hint}</span>}
                     </>
                 ) : (
                     'Not connected'
