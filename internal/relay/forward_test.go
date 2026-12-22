@@ -2,9 +2,11 @@ package relay_test
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"compress/zlib"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,6 +45,7 @@ type fakeCredentials struct {
 	report func(context.Context, int64, relay.Credential, catalog.KeyStatus) error
 	id     int64
 	err    error
+	secret string
 }
 
 func (f fakeCredentials) ReportUse(ctx context.Context, orgID int64, cred relay.Credential, status catalog.KeyStatus) error {
@@ -60,7 +63,7 @@ func rejectReport(t *testing.T) func(context.Context, int64, relay.Credential, c
 }
 
 func (f fakeCredentials) ProviderKey(context.Context, int64, string) (relay.Credential, error) {
-	return relay.Credential{ID: f.id, Revision: fakeCredentialRevision, Secret: []byte(fakeSecret)}, f.err
+	return relay.Credential{ID: f.id, Revision: fakeCredentialRevision, Secret: []byte(cmp.Or(f.secret, fakeSecret))}, f.err
 }
 
 func fixture(t *testing.T) (*laraveltest.Client, relay.ForwardRequest, fakeCredentials) {
@@ -156,6 +159,8 @@ func TestForwardAuthAndEchoes(t *testing.T) {
 					want["X-Api-Key"] = []string{fakeSecret}
 				case catalog.AuthQuery:
 					want["api_key"] = []string{fakeSecret}
+				case catalog.AuthBasic:
+					t.Error("Basic credentials are covered by TestForwardBasicRedirect")
 				}
 				if !maps.EqualFunc(headers, want, slices.Equal[[]string]) {
 					t.Error("credential sent in the wrong place or more than once")
@@ -250,6 +255,54 @@ func TestForwardPOSTAndMetering(t *testing.T) {
 		tests.InOrg(t, ctx, req.OrgID)
 		assertMetering(t, ctx, got.CallID, req, p.Tools[0], cred.id, tc.status, tc.actual)
 		tests.InOrg(t, ctx, other)
+	}
+}
+
+func TestForwardBasicRedirect(t *testing.T) {
+	for _, tc := range []struct {
+		name, password string
+		passwordEcho   string
+	}{
+		{"long password", "sample?aa?x", "[REDACTED]"},
+		{"escaped password", "sample%key", "[REDACTED]"},
+		{"short password", "test", "test"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, req, cred := fixture(t)
+			const username = "account"
+			pair := username + ":" + tc.password
+			cred.secret = pair
+			p := provider()
+			p.Auth = catalog.Auth{Type: catalog.AuthBasic, Secret: catalog.BasicPair}
+			p.Tools[0].Fixed = map[string]any{"async": false}
+			target := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				t.Error("redirect target received a request")
+			}))
+			t.Cleanup(target.Close)
+			forms := []string{pair}
+			for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.URLEncoding, base64.RawStdEncoding, base64.RawURLEncoding} {
+				forms = append(forms, enc.EncodeToString([]byte(pair)))
+			}
+			echo := strings.Join(append(forms, username, tc.password), " ")
+			svc, _ := server(t, p, cred, func(w http.ResponseWriter, r *http.Request) {
+				user, password, ok := r.BasicAuth()
+				if !ok || user != username || password != tc.password || r.URL.Query().Get("async") != "false" {
+					t.Error("provider received the wrong credentials or fixed query")
+				}
+				w.Header().Set("Location", target.URL)
+				w.Header().Set("X-Echo", echo)
+				w.WriteHeader(http.StatusFound)
+				_, _ = io.WriteString(w, echo)
+			})
+			got, err := svc.Forward(client.Context(), req)
+			if err != nil || got.Status != http.StatusFound || got.Header.Get("Location") != target.URL {
+				t.Fatalf("status = %d, err = %v", got.Status, err)
+			}
+			want := strings.Repeat("[REDACTED] ", len(forms)) + username + " " + tc.passwordEcho
+			if string(got.Body) != want || got.Header.Get("X-Echo") != want {
+				t.Error("Basic credential echoes were not scrubbed as expected")
+			}
+		})
 	}
 }
 

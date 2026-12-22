@@ -152,6 +152,23 @@ func TestConnectionStoreDoesNotRetainRejectedKeys(t *testing.T) {
 	}
 }
 
+func TestConnectionStoreRejectsMalformedBasicKey(t *testing.T) {
+	client := tests.New(t)
+	owner, _ := tests.VerifiedUser(t, client)
+	client = client.ActingAs(&owner).From("/connections").WithoutRedirects()
+	provider, ok := services.From(client.Context()).Catalog.Provider("twilio")
+	if !ok || provider.KeyHint == "" {
+		t.Fatal("Twilio key-entry hint is missing")
+	}
+
+	client.Post("/connections", url.Values{"provider_id": {"twilio"}, "key": {connectionFixture}}).
+		AssertRedirectBack().
+		AssertInvalidMessage("key", provider.KeyHint).
+		AssertSessionMissingInput("key").
+		AssertDontSee(connectionFixture)
+	client.Get("/connections").AssertInertia("Connections").AssertPropCount("connections", 0)
+}
+
 func TestConnectionStoreSavesAKeyForAnApprovedProvider(t *testing.T) {
 	client := tests.New(t)
 	_, orgID := tests.VerifiedUser(t, client)

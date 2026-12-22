@@ -82,14 +82,15 @@ function ProviderKeyForm({
                                 error={errors.key}
                                 aria-describedby={helpId}
                             />
+                            <p id={helpId} className="text-sm text-muted-foreground">
+                                {provider.key_hint && <span className="block">{provider.key_hint}</span>}
+                                Stored encrypted. You won't see it again.
+                            </p>
                             {errors.provider_id && (
                                 <p role="alert" className="text-sm text-destructive">
                                     {errors.provider_id}
                                 </p>
                             )}
-                            <p id={helpId} className="text-sm text-muted-foreground">
-                                Stored encrypted. You won't see it again.
-                            </p>
                             <a
                                 className="w-fit text-sm text-brand underline underline-offset-2"
                                 href={provider.homepage}

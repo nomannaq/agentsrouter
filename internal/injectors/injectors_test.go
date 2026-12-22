@@ -97,7 +97,7 @@ func TestApplyRefuses(t *testing.T) {
 		{"too long", "https://api.example.org/v1/find", "", query, strings.Repeat("k", 4097), ErrBadSecret},
 		{"param taken", "https://api.example.org/v1/find?api_key=caller", "", query, secret, ErrParamTaken},
 		{"bad query", "https://api.example.org/v1/find?a=%zz", "", query, secret, ErrBadQuery},
-		{"unknown auth", "https://api.example.org/v1/find", "", provider(catalog.Auth{Type: "basic"}), secret, ErrUnknownAuth},
+		{"unknown auth", "https://api.example.org/v1/find", "", provider(catalog.Auth{Type: "unsupported"}), secret, ErrUnknownAuth},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := request(t, tc.url)
@@ -125,6 +125,10 @@ func TestCatalogProviders(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range c.Providers() {
+		if p.Auth.Type == catalog.AuthBasic {
+			// Basic is encoded in the header and checked by TestApplyBasic.
+			continue
+		}
 		urls := []string{p.BaseURL + "/x"}
 		if u := p.KeyCheckURL(); u != "" {
 			urls = append(urls, u)
@@ -138,6 +142,36 @@ func TestCatalogProviders(t *testing.T) {
 			if occurrences(req) != 1 {
 				t.Errorf("%s %s: key not placed exactly once", p.ID, u)
 			}
+		}
+	}
+}
+
+func TestApplyBasic(t *testing.T) {
+	for _, tc := range []struct {
+		mode                      catalog.BasicSecret
+		input, username, password string
+		valid                     bool
+	}{
+		{catalog.BasicPair, "fixture:example:more", "fixture", "example:more", true},
+		{catalog.BasicPair, "fixture", "", "", false},
+		{catalog.BasicPair, ":fixture", "", "", false},
+		{catalog.BasicPair, "fixture:", "", "", false},
+		{catalog.BasicUsername, "fixture", "fixture", "", true},
+		{catalog.BasicUsername, "fixture:more", "", "", false},
+		{catalog.BasicPassword, "fixture:more", "", "fixture:more", true},
+	} {
+		p := provider(catalog.Auth{Type: catalog.AuthBasic, Secret: tc.mode})
+		req := request(t, p.BaseURL+"/test")
+		err := Apply(req, p, []byte(tc.input))
+		if !tc.valid {
+			if !errors.Is(err, ErrBadSecret) || strings.Contains(err.Error(), tc.input) || req.Header.Get("Authorization") != "" {
+				t.Error("malformed Basic credential was not safely rejected")
+			}
+			continue
+		}
+		username, password, ok := req.BasicAuth()
+		if err != nil || !ok || username != tc.username || password != tc.password {
+			t.Errorf("Basic mode %s used the wrong credentials", tc.mode)
 		}
 	}
 }

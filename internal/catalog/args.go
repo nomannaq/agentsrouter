@@ -106,12 +106,15 @@ func (t Tool) requestValues(args Args) (map[string]any, error) {
 	if args.values == nil {
 		return nil, ErrInvalidArgs
 	}
-	values := make(map[string]any, len(args.values))
+	values := make(map[string]any, len(args.values)+len(t.Fixed))
 	for name, value := range args.values {
 		values[name] = value
 	}
 	for _, match := range placeholder.FindAllStringSubmatch(t.Path, -1) {
 		delete(values, match[1])
+	}
+	for name, value := range t.Fixed {
+		values[name] = value
 	}
 	return values, nil
 }

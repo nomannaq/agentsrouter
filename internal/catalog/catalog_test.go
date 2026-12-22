@@ -108,6 +108,7 @@ func TestApprovals(t *testing.T) {
 		"millionverifier":  {BYOK: BYOKAllowed, BYOKEvidence: "https://help.millionverifier.com/integrations/how-to-verify-emails-with-millionverifier-in-clay", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
 		"numlookupapi":     {BYOK: BYOKAllowed, BYOKEvidence: "https://numlookupapi.com/docs/mcp/", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
 		"octen":            {BYOK: BYOKAllowed, BYOKEvidence: "https://docs.octen.ai/integrations/claude", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
+		"outscraper":       {BYOK: BYOKAllowed, BYOKEvidence: "https://outscraper.com/how-to-install-outscrapers-official-n8n-node/", Resale: ResaleNone, ReviewedAt: "2026-12-22"},
 		"olostep":          {BYOK: BYOKDenied, BYOKEvidence: "https://www.olostep.com/terms", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
 		"pdl":              {BYOK: BYOKDenied, BYOKEvidence: "https://privacy.peopledatalabs.com/policies?name=services-subscription-agreement", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
 		"perplexity":       {BYOK: BYOKDenied, BYOKEvidence: "https://www.perplexity.ai/en-GB/hub/legal/perplexity-api-terms-of-service", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
@@ -178,6 +179,18 @@ func TestCharges(t *testing.T) {
 		body                 []byte
 		max, actual          money.Micro
 	}{
+		{"serper", "search", `{"q":"q"}`, nil, 1000, 1000},
+		{"serper", "news", `{"q":"q"}`, nil, 1000, 1000},
+		{"serper", "places", `{"q":"q"}`, nil, 1000, 1000},
+		{"serper", "images", `{"q":"q"}`, nil, 1000, 1000},
+		{"serper", "images-100", `{"q":"q"}`, nil, 2000, 2000},
+		{"outscraper", "google-maps-search", `{"query":"q","limit":50}`, []byte(`{"data":[[{},{}]]}`), 150000, 6000},
+		{"outscraper", "google-maps-search", `{"query":"q"}`, []byte(`{"data":[[]]}`), 30000, 0},
+		{"outscraper", "google-maps-search", `{"query":"q","limit":1}`, []byte(`{"data":[[{},{}]]}`), 3000, 3000},
+		{"twilio", "lookup", `{"phone_number":"+12025550123","Fields":"line_type_intelligence"}`, nil, 8000, 8000},
+		{"twilio", "lookup", `{"phone_number":"+12025550123","Fields":"caller_name"}`, nil, 10000, 10000},
+		{"twilio", "lookup", `{"phone_number":"+12025550123","Fields":"line_status"}`, nil, 7000, 7000},
+		{"twilio", "reassigned-number", `{"phone_number":"+12025550123","LastVerifiedDate":"20261201"}`, nil, 20000, 20000},
 		{"exa", "search", `{"query":"q"}`, response("exa", 10), 7000, 7000},
 		{"exa", "search", `{"query":"q","numResults":25}`, response("exa", 12), 22000, 9000},
 		{"exa", "search", `{"query":"q","numResults":25}`, response("exa", 3), 22000, 7000},
