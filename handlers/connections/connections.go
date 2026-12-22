@@ -106,8 +106,7 @@ func Index(r *web.Request) *web.Response {
 		checking := false
 		if provider, ok := svc.Catalog.Provider(row.ProviderID); ok {
 			name = provider.Name
-			checking = provider.KeyCheck != nil && row.State == accounts.ProviderKeyUnverified &&
-				now.Sub(row.UpdatedAt) < checkWindow
+			checking = Checking(provider, row, now)
 		}
 		connections = append(connections, listedConnection{
 			ID:           row.ID,
@@ -148,6 +147,13 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
+// Checking reports whether the provider's check of a saved key is probably still running.
+func Checking(provider catalog.Provider, key accounts.ProviderKey, now time.Time) bool {
+	return provider.KeyCheck != nil && key.State == accounts.ProviderKeyUnverified && now.Sub(key.UpdatedAt) < checkWindow
+}
+
+// Store saves a provider key and returns to the page the form was on, because
+// people connect from the Tools page too.
 func Store(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, policies.ManageConnections()); err != nil {
 		return web.Fail(err)
@@ -175,8 +181,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("provider_id", "This provider doesn't accept your own key yet.")
 	case errors.Is(err, accounts.ErrInvalidProviderKey):
 		return web.Invalid("key", "Paste the key exactly as the provider shows it, without spaces.")
+	case err == nil:
+		inertia.Flash(r, "status", "Key saved.")
+		return web.Back()
 	default:
-		return finish(r, err, "Key saved.")
+		return finish(r, err, "")
 	}
 }
 

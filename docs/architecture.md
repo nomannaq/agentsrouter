@@ -12,7 +12,7 @@ Green is built, grey is planned, orange is an open decision. The source is an Er
 - **Entry points** are thin. The `api.Key` middleware turns an API key into an org; handlers call one domain method and return the result. The dashboard is Inertia and React, rendered from Go handlers; it doesn't call the REST API. Stripe sends webhooks for top-ups.
 - **Domains** in `internal/` hold every rule that could lose money, leak a key or let an attack through:
   - `relay` runs one call: resolve the tool, pick a credential, forward, screen, settle. It reaches `billing` and `security` only through interfaces that `services` connects.
-  - `catalog` describes tools and prices, from `internal/catalog/providers/*.yaml` built into the program.
+  - `catalog` describes tools and prices, from `internal/catalog/tools/*.yaml` built into the program.
   - `injectors` add the credential in the shape each provider expects.
   - `accounts` holds orgs, members, roles, API keys and stored provider keys.
   - `billing` holds balance, ledger, budgets and top-ups.

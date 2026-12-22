@@ -14,7 +14,7 @@ approval:
 tools:
   - id: search
     name: Web search
-    description: Search the web, news or research papers with TinySearch.
+    description: Search the web, news or research papers. Returns a short snippet of each result.
     category: search
     method: GET
     path: /

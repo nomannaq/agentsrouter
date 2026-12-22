@@ -29,16 +29,17 @@ func TestDashboardPages(t *testing.T) {
 	unverified := client.Create(factories.User.State(factories.Unverified))
 
 	for path, component := range map[string]string{
-		"/overview":    "Overview",
-		"/catalog":     "Catalog",
-		"/connections": "Connections",
-		"/activity":    "Activity",
-		"/security":    "Security",
-		"/keys":        "Keys",
-		"/members":     "Members",
-		"/audit":       "Audit",
-		"/billing":     "Billing",
-		"/settings":    "Settings",
+		"/overview":         "Overview",
+		"/tools":            "Tools",
+		"/tools/exa/search": "Tool",
+		"/connections":      "Connections",
+		"/activity":         "Activity",
+		"/security":         "Security",
+		"/keys":             "Keys",
+		"/members":          "Members",
+		"/audit":            "Audit",
+		"/billing":          "Billing",
+		"/settings":         "Settings",
 	} {
 		client.Get(path).AssertRedirect("/login")
 		client.ActingAs(&unverified).Get(path).AssertRedirect("/email/verify")

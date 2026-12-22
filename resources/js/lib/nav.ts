@@ -25,7 +25,7 @@ export const nav: NavGroup[] = [
     {
         label: 'Build',
         items: [
-            { title: 'Catalog', url: '/catalog', icon: LayersIcon },
+            { title: 'Tools', url: '/tools', icon: LayersIcon },
             { title: 'Connections', url: '/connections', icon: PlugIcon },
         ],
     },

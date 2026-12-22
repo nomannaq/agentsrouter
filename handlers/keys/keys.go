@@ -8,11 +8,11 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
-	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/api"
 	"app/handlers/orgs"
 	"app/internal/accounts"
 	"app/models"
@@ -76,14 +76,13 @@ func Onboarding(r *web.Request) *web.Response {
 }
 
 // StoreOnboarding is Store for the onboarding step: it shows the new key on that
-// step's page, with the API's URL for a first call. The router builds the URL,
-// so it follows the API wherever it is served.
+// step's page, with the API's URL for a first call.
 func StoreOnboarding(r *web.Request) *web.Response {
 	issued, fail := create(r)
 	if fail != nil {
 		return fail
 	}
-	keyURL, err := urls.Route(r, "api.key")
+	keyURL, err := api.URL(r, "api.key")
 	if err != nil {
 		return web.Fail(err)
 	}

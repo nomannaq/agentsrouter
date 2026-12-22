@@ -13,14 +13,14 @@ approval:
 tools:
   - id: verify
     name: Verify an email
-    description: Check whether an email address can receive mail.
+    description: "Check an email address step by step: syntax, domain, mail server and mailbox."
     category: email-verification
     method: GET
     path: /validation/single
     timeout: 30s
     guard: scan
     params:
-      - { name: email, type: string, required: true, max_length: 320, description: Email address }
+      - { name: email, type: string, required: true, max_length: 320, description: "Email address, except Yahoo's" }
       - { name: format, type: string, enum: [json], default: json, description: Response format }
     example: { email: "jane@example.com" }
     pricing:

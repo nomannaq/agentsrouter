@@ -333,9 +333,9 @@ func TestToolCallRejectsOversizedRequest(t *testing.T) {
 	assertToolErrorHeaders(t, f.post(toolPath, strings.Repeat(" ", 2<<20+1)).AssertStatus(http.StatusRequestEntityTooLarge), false)
 }
 
-func TestToolCallRejectsGET(t *testing.T) {
+func TestToolCallRejectsPUT(t *testing.T) {
 	f, _ := invalidToolRequestFixture(t, toolProvider())
-	f.client.WithToken(f.token).Get(toolPath).AssertStatus(http.StatusMethodNotAllowed)
+	f.client.WithToken(f.token).PutJSON(toolPath, nil).AssertStatus(http.StatusMethodNotAllowed)
 }
 
 func TestToolCallRelayErrors(t *testing.T) {
@@ -376,7 +376,7 @@ func TestToolCallRelayErrors(t *testing.T) {
 		{
 			status:  http.StatusForbidden,
 			code:    "credential_required",
-			message: "Add a key for this provider on the Connections page.",
+			message: "Someone in the workspace must connect this provider first: http://localhost/tools/demo/search?workspace={org}",
 			setup: func(s *relaySetup) {
 				s.credentials = toolCredentials(func(context.Context, int64, string) (relay.Credential, error) {
 					return relay.Credential{}, relay.ErrNoCredential
@@ -456,7 +456,8 @@ func TestToolCallRelayErrors(t *testing.T) {
 			req := httptest.NewRequestWithContext(ctx, http.MethodPost, toolPath, nil)
 			req.Header.Set("Accept", "application/json")
 			res := f.client.WithToken(f.token).Do(req)
-			res.AssertStatus(tc.status).AssertExactJSON(map[string]any{"error": map[string]string{"code": tc.code, "message": tc.message}})
+			message := strings.ReplaceAll(tc.message, "{org}", strconv.FormatInt(f.orgID, 10))
+			res.AssertStatus(tc.status).AssertExactJSON(map[string]any{"error": map[string]string{"code": tc.code, "message": message}})
 			assertToolErrorHeaders(t, res, tc.wantCallID)
 			if tc.retryAfter != "" {
 				res.AssertHeader("Retry-After", tc.retryAfter)

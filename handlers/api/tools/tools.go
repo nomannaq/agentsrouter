@@ -1,3 +1,4 @@
+// Package tools lists, describes and calls the tools that agents can use.
 package tools
 
 import (
@@ -48,7 +49,7 @@ func Call(r *web.Request) *web.Response {
 		OrgID: orgID, APIKeyID: keyID, ProviderID: r.PathValue("provider"), ToolID: r.PathValue("tool"), Args: args,
 	})
 	if err != nil {
-		response := callError(err)
+		response := callError(r, err)
 		var recorded *relay.CallError
 		if errors.As(err, &recorded) {
 			response.WithHeader("X-AR-Call-ID", strconv.FormatInt(recorded.CallID, 10))
@@ -67,10 +68,10 @@ func Call(r *web.Request) *web.Response {
 	return &web.Response{Status: result.Status, Header: result.Header, Body: result.Body}
 }
 
-func callError(err error) *web.Response {
+func callError(r *web.Request, err error) *web.Response {
 	switch {
 	case errors.Is(err, relay.ErrToolNotFound):
-		return api.ErrorResponse(http.StatusNotFound, "tool_not_found", "No such tool.")
+		return toolNotFound()
 	case errors.Is(err, relay.ErrInvalidArgs):
 		message := "Invalid arguments."
 		var invalid *relay.InvalidArgsError
@@ -84,7 +85,8 @@ func callError(err error) *web.Response {
 		return api.ErrorResponse(http.StatusServiceUnavailable, "busy", "Too many calls right now. Retry shortly.").
 			WithHeader("Retry-After", "1")
 	case errors.Is(err, relay.ErrCredentialRequired):
-		return api.ErrorResponse(http.StatusForbidden, "credential_required", "Add a key for this provider on the Connections page.")
+		return api.ErrorResponse(http.StatusForbidden, "credential_required", "Someone in the workspace must connect this provider first: "+
+			connectURL(r, r.PathValue("provider"), r.PathValue("tool")))
 	case errors.Is(err, relay.ErrBudgetExceeded):
 		return api.ErrorResponse(http.StatusPaymentRequired, "budget_exceeded", budgetMessage(err))
 	case errors.Is(err, relay.ErrProviderTimeout):
@@ -101,6 +103,10 @@ func callError(err error) *web.Response {
 	default:
 		return web.Fail(err)
 	}
+}
+
+func toolNotFound() *web.Response {
+	return api.ErrorResponse(http.StatusNotFound, "tool_not_found", "No such tool.")
 }
 
 // budgetMessage names the budget, because an agent can't fix it but must tell someone who can.

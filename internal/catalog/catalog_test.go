@@ -522,15 +522,11 @@ func TestProviderLookup(t *testing.T) {
 // TestCategories keeps the category list honest: every value has a label and
 // at least one tool, so the list has no dead entries customers would see empty.
 func TestCategories(t *testing.T) {
-	all := []Category{
-		CategorySearch, CategoryScraping, CategoryScreenshots, CategoryPeople, CategoryEmailVerification,
-		CategoryPhone, CategoryCompanies, CategoryEcommerce, CategorySocial, CategoryFinance, CategoryLocation,
-	}
 	used := make(map[Category]bool)
 	for _, tool := range embedded(t).Tools() {
 		used[tool.Category] = true
 	}
-	for _, c := range all {
+	for _, c := range Categories() {
 		if c.Label() == "" || !used[c] {
 			t.Errorf("category %q: label %q, used %v", c, c.Label(), used[c])
 		}

@@ -1,25 +1,13 @@
-import { usePage, usePoll } from '@inertiajs/react';
-import {
-    Buildings2Icon,
-    CameraIcon,
-    Cart3Icon,
-    ChartSquareIcon,
-    ChatRoundDotsIcon,
-    CodeIcon,
-    Grid2x2Icon,
-    LetterIcon,
-    ListIcon,
-    MagnifierIcon,
-    MapPointIcon,
-    PhoneIcon,
-    UsersGroupRoundedIcon,
-    WidgetIcon,
-} from '@solar-icons/react/linear';
-import { useEffect, useState } from 'react';
+import { usePage } from '@inertiajs/react';
+import { Grid2x2Icon, ListIcon } from '@solar-icons/react/linear';
+import { useState } from 'react';
 
+import { CategoryFilter } from '@/components/category-filter';
 import { Connect, ConnectionActions, RequestProvider } from '@/components/connections/dialogs';
 import { ProviderLogo, type Connection, type Provider } from '@/components/connections/provider';
+import { useKeyCheckPoll } from '@/components/connections/provider-access';
 import { EmptyState } from '@/components/empty-state';
+import { RegionBadge } from '@/components/region-badge';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,8 +36,7 @@ function formatLastUsed(value: string) {
 export default function Connections({ connections, providers, can_manage }: Props) {
     const { flash } = usePage();
     const checking = connections.some((connection) => connection.checking);
-    const { start, stop } = usePoll(3000, { only: ['connections'] }, { autoStart: false });
-    useEffect(() => (checking ? start() : stop()), [checking, start, stop]);
+    useKeyCheckPoll(checking, 'connections');
     const [query, setQuery] = useState('');
     const [grid, setGrid] = useState(false);
     const [category, setCategory] = useState('');
@@ -69,9 +56,9 @@ export default function Connections({ connections, providers, can_manage }: Prop
             categories.set(value, { label, count: (categories.get(value)?.count ?? 0) + 1 });
         }
     }
-    const categoryList = [...categories.entries()].sort(
-        ([, a], [, b]) => b.count - a.count || a.label.localeCompare(b.label),
-    );
+    const categoryList = [...categories.entries()]
+        .map(([value, { label, count }]) => ({ value, label, count }))
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 
     const search = query.trim().toLocaleLowerCase();
     const matches = [...rows.values()]
@@ -132,25 +119,12 @@ export default function Connections({ connections, providers, can_manage }: Prop
                         </div>
                     </div>
                     {categoryList.length > 1 && (
-                        <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2">
-                            <CategoryButton
-                                icon={WidgetIcon}
-                                label="All"
-                                count={rows.size}
-                                selected={!category}
-                                onClick={() => setCategory('')}
-                            />
-                            {categoryList.map(([value, { label, count }]) => (
-                                <CategoryButton
-                                    key={value}
-                                    icon={categoryIcons[value]}
-                                    label={label}
-                                    count={count}
-                                    selected={category === value}
-                                    onClick={() => setCategory(category === value ? '' : value)}
-                                />
-                            ))}
-                        </div>
+                        <CategoryFilter
+                            categories={categoryList}
+                            total={rows.size}
+                            selected={category}
+                            onSelect={setCategory}
+                        />
                     )}
                     {matches.length === 0 ? (
                         <EmptyState
@@ -197,18 +171,20 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
             <div className={cn('flex min-w-0 items-center gap-3', grid && 'col-span-2')}>
                 <ProviderLogo id={id} name={name} />
                 <div className="min-w-0">
-                    <div className="text-sm font-medium wrap-break-word">{name}</div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium wrap-break-word">
+                        {name}
+                        {provider && <RegionBadge region={provider.data_region} />}
+                    </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         {provider ? (
-                            <>
-                                <span>
-                                    {provider.tool_count} {provider.tool_count === 1 ? 'tool' : 'tools'}
-                                </span>
-                                {provider.data_region === 'eu' && <span>· EU</span>}
-                                {provider.categories.length > 0 && (
-                                    <span>· {provider.categories.map(({ label }) => label).join(', ')}</span>
-                                )}
-                            </>
+                            <span>
+                                {[
+                                    `${provider.tool_count} ${provider.tool_count === 1 ? 'tool' : 'tools'}`,
+                                    provider.categories.map(({ label }) => label).join(', '),
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </span>
                         ) : (
                             'No longer available'
                         )}
@@ -226,6 +202,8 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
                         <StatusBadge status={state.status} label={state.label} />
                         {connection.checking ? (
                             <span>Checking with the provider…</span>
+                        ) : connection.state === 'unverified' && connection.verified_at ? (
+                            <span>Worked before, confirmed on the next call</span>
                         ) : (
                             'detail' in state && <span>{state.detail}</span>
                         )}
@@ -234,7 +212,11 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
                         ) : (
                             <span>Never used</span>
                         )}
-                        {connection.hint && <span className="font-mono">{connection.hint}</span>}
+                        {connection.hint && (
+                            <span>
+                                Key <span className="font-mono">{connection.hint}</span>
+                            </span>
+                        )}
                     </>
                 ) : (
                     'Not connected'
@@ -250,42 +232,5 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
                 </div>
             )}
         </li>
-    );
-}
-
-// Keyed by catalog.Category; a category without an entry shows no icon.
-const categoryIcons: Record<string, typeof MagnifierIcon> = {
-    search: MagnifierIcon,
-    scraping: CodeIcon,
-    screenshots: CameraIcon,
-    people: UsersGroupRoundedIcon,
-    'email-verification': LetterIcon,
-    phone: PhoneIcon,
-    companies: Buildings2Icon,
-    ecommerce: Cart3Icon,
-    social: ChatRoundDotsIcon,
-    finance: ChartSquareIcon,
-    location: MapPointIcon,
-};
-
-function CategoryButton({
-    icon: Icon,
-    label,
-    count,
-    selected,
-    onClick,
-}: {
-    icon?: typeof MagnifierIcon;
-    label: string;
-    count: number;
-    selected: boolean;
-    onClick: () => void;
-}) {
-    return (
-        <Button variant={selected ? 'secondary' : 'outline'} size="sm" aria-pressed={selected} onClick={onClick}>
-            {Icon && <Icon data-icon="inline-start" />}
-            {label}
-            <span className="text-muted-foreground tabular-nums">{count}</span>
-        </Button>
     );
 }

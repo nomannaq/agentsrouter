@@ -176,7 +176,7 @@ func TestConnectionStoreSavesAKeyForAnApprovedProvider(t *testing.T) {
 	joinOrg(t, client.Context(), orgID, admin.ID, accounts.RoleAdmin)
 	svc := tests.Accounts(t)
 	services.From(client.Context()).Accounts = svc
-	client = client.ActingAs(&admin).WithoutRedirects()
+	client = client.ActingAs(&admin).From("/connections").WithoutRedirects()
 
 	client.Post("/connections", url.Values{"provider_id": {"test-provider-a"}, "key": {connectionFixture}}).
 		AssertRedirectToRoute("connections").
@@ -238,7 +238,7 @@ func TestSavingOrEnablingAKeyQueuesItsCheck(t *testing.T) {
 	queued := queuetest.New(client)
 	owner, orgID := tests.VerifiedUser(t, client)
 	services.From(client.Context()).Accounts = tests.Accounts(t)
-	client = client.ActingAs(&owner).WithoutRedirects()
+	client = client.ActingAs(&owner).From("/connections").WithoutRedirects()
 
 	client.Post("/connections", url.Values{"provider_id": {"test-provider-a"}, "key": {connectionFixture}}).
 		AssertRedirectToRoute("connections")
@@ -306,4 +306,36 @@ func TestVerifyProviderKeyJobRunsTheCheck(t *testing.T) {
 	client.Attempt(jobs.VerifyProviderKey{OrgID: orgID, ProviderKeyID: id}).AssertSucceeded()
 	client.Attempt(jobs.VerifyProviderKey{OrgID: orgID, ProviderKeyID: id + 1000}).AssertSucceeded()
 	client.ActingAs(&owner).Get("/connections").AssertProp("connections.0.state", "unverified")
+}
+
+// The page tells a key that worked before from one that was never tried.
+func TestAReenabledKeyRemembersThatItWorked(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	id := seedConnection(t, client, orgID, owner.ID, "test-provider-a")
+	svc := tests.Accounts(t)
+	client = client.ActingAs(&owner)
+	verified := func() bool {
+		t.Helper()
+		row := client.Get("/connections").AssertProp("connections.0.state", "unverified").Prop[[]map[string]any]("connections")[0]
+		return row["verified_at"] != nil
+	}
+	if verified() {
+		t.Error("a new key counts as having worked")
+	}
+
+	keys, err := svc.ProviderKeys(client.Context(), orgID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RecordProviderKeyUse(client.Context(), orgID, id, keys[0].CredentialRevision, catalog.KeyValid); err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/connections/%d", id)
+	for _, enabled := range []string{"false", "true"} {
+		client.WithoutRedirects().Patch(path, url.Values{"enabled": {enabled}}).AssertRedirectToRoute("connections")
+	}
+	if !verified() {
+		t.Error("the key no longer counts as having worked")
+	}
 }

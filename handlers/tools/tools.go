@@ -1,0 +1,310 @@
+// Package tools shows the catalog of callable tools in the dashboard.
+package tools
+
+import (
+	"cmp"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/head"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/handlers/api"
+	"app/handlers/connections"
+	"app/handlers/orgs"
+	"app/internal/accounts"
+	"app/internal/catalog"
+	"app/internal/money"
+	"app/models"
+	"app/policies"
+	"app/services"
+)
+
+type listedTool struct {
+	ID            string         `json:"id"`
+	ProviderID    string         `json:"provider_id"`
+	Name          string         `json:"name"`
+	Description   string         `json:"description"`
+	Category      listedCategory `json:"category"`
+	Currency      money.Currency `json:"currency"`
+	FixedPrice    bool           `json:"fixed_price"`
+	ExampleCharge money.Micro    `json:"example_charge_micro"`
+}
+
+type listedCategory struct {
+	Value catalog.Category `json:"value"`
+	Label string           `json:"label"`
+}
+
+type countedCategory struct {
+	listedCategory
+	Count int `json:"count"`
+}
+
+// listedProvider is what the page needs to show a provider and connect it.
+type listedProvider struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Homepage   string `json:"homepage"`
+	KeyHint    string `json:"key_hint,omitempty"`
+	DataRegion string `json:"data_region"`
+	// KeyState is empty when the workspace has no key for the provider.
+	KeyState  accounts.ProviderKeyState `json:"key_state"`
+	Connected bool                      `json:"connected"`
+	// Checking says the provider's key check is probably still running, so the page polls.
+	Checking bool `json:"checking"`
+}
+
+type filters struct {
+	Query     string `json:"q"`
+	Category  string `json:"category"`
+	Connected bool   `json:"connected"`
+	// EU keeps only tools of providers that process data in the EU.
+	EU bool `json:"eu"`
+}
+
+type shownTool struct {
+	listedTool
+	TimeoutSeconds int                 `json:"timeout_seconds"`
+	PriceLines     []catalog.PriceLine `json:"price_lines"`
+	Params         []shownParam        `json:"params"`
+	Example        map[string]any      `json:"example"`
+	CallURL        string              `json:"call_url"`
+}
+
+// shownParam is one row of the parameter table. Nested parameters have their
+// own row, named like place.city or urls[].
+type shownParam struct {
+	Name        string            `json:"name"`
+	Type        catalog.ParamType `json:"type"`
+	Description string            `json:"description"`
+	Required    bool              `json:"required"`
+	Default     any               `json:"default"`
+	Enum        []string          `json:"enum"`
+	Min         *int64            `json:"min"`
+	Max         *int64            `json:"max"`
+	MaxLength   *int              `json:"max_length"`
+	MinItems    *int              `json:"min_items"`
+	MaxItems    *int              `json:"max_items"`
+}
+
+// linkedWorkspace is the workspace a link was made for, when it isn't the current one.
+type linkedWorkspace struct {
+	// ID and Name are empty when the person isn't in that workspace.
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// Index lists the tools, narrowed by the filters in the URL. A filter that
+// doesn't fit, such as one in an old bookmark, is ignored.
+func Index(r *web.Request) *web.Response {
+	form, err := r.Query[filters]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !catalog.ValidQuery(form.Query) {
+		form.Query = ""
+	}
+	if catalog.Category(form.Category).Label() == "" {
+		form.Category = ""
+	}
+	providers, err := listProviders(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	can, err := auth.Can(r, policies.ManageConnections())
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	// The counts ignore the chosen category, so people see what the others hold.
+	filter := catalog.Filter{Query: form.Query}
+	if form.EU {
+		filter.Region = catalog.RegionEU
+	}
+	found := slices.DeleteFunc(services.From(r).Catalog.Search(filter), func(m catalog.Match) bool {
+		return form.Connected && !providers[m.Provider.ID].Connected
+	})
+	tools := []listedTool{}
+	for _, match := range found {
+		if form.Category != "" && string(match.Tool.Category) != form.Category {
+			continue
+		}
+		tool, err := list(match)
+		if err != nil {
+			return web.Fail(err)
+		}
+		tools = append(tools, tool)
+	}
+
+	return inertia.Render("Tools", inertia.Props{
+		"tools":      tools,
+		"total":      len(found),
+		"categories": countCategories(found),
+		"providers":  providers,
+		"filters":    form,
+		"can_manage": can,
+	})
+}
+
+// Show describes one tool, with an example call to copy.
+func Show(r *web.Request) *web.Response {
+	match, ok := services.From(r).Catalog.Callable(r.PathValue("provider"), r.PathValue("tool"))
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+	providers, err := listProviders(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	can, err := auth.Can(r, policies.ManageConnections())
+	if err != nil {
+		return web.Fail(err)
+	}
+	tool, err := list(match)
+	if err != nil {
+		return web.Fail(err)
+	}
+	callURL, err := api.URL(r, "api.tools.call", "provider", match.Provider.ID, "tool", match.Tool.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	linked, err := otherWorkspace(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	head.Merge(r, head.Head{Title: tool.Name + " by " + match.Provider.Name})
+
+	return inertia.Render("Tool", inertia.Props{
+		"tool": shownTool{
+			listedTool:     tool,
+			TimeoutSeconds: int(match.Tool.Timeout.Seconds()),
+			PriceLines:     match.Tool.Pricing.Price,
+			Params:         showParams("", match.Tool.Params),
+			Example:        match.Tool.Example,
+			CallURL:        callURL,
+		},
+		"provider":         providers[match.Provider.ID],
+		"can_manage":       can,
+		"linked_workspace": linked,
+	})
+}
+
+// otherWorkspace returns the workspace named in the link an agent gave the
+// person, or nil when they are in it already. The page asks before switching: a
+// key saved in the wrong workspace wouldn't help the agent.
+func otherWorkspace(r *web.Request) (*linkedWorkspace, error) {
+	id := r.URL.Query().Get("workspace")
+	if current, _ := orgs.Current(r); id == "" || id == strconv.FormatInt(current, 10) {
+		return nil, nil
+	}
+	rows, err := services.From(r).Accounts.Orgs(r, models.CurrentUser(r).ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if strconv.FormatInt(row.ID, 10) == id {
+			return &linkedWorkspace{ID: row.ID, Name: row.Name}, nil
+		}
+	}
+
+	return &linkedWorkspace{}, nil
+}
+
+func list(match catalog.Match) (listedTool, error) {
+	charge, err := match.Tool.ExampleCharge()
+	if err != nil {
+		return listedTool{}, fmt.Errorf("price %s/%s: %w", match.Provider.ID, match.Tool.ID, err)
+	}
+
+	return listedTool{
+		ID:            match.Tool.ID,
+		ProviderID:    match.Provider.ID,
+		Name:          match.Tool.Name,
+		Description:   match.Tool.Description,
+		Category:      listedCategory{Value: match.Tool.Category, Label: match.Tool.Category.Label()},
+		Currency:      match.Tool.Pricing.Currency,
+		FixedPrice:    match.Tool.Pricing.Fixed(),
+		ExampleCharge: charge,
+	}, nil
+}
+
+// listProviders returns the providers with callable tools, by ID, with the
+// state of the workspace's key for each.
+func listProviders(r *web.Request) (map[string]listedProvider, error) {
+	orgID, _ := orgs.Current(r)
+	svc := services.From(r)
+	keys, err := svc.Accounts.ProviderKeys(r, orgID)
+	if err != nil {
+		return nil, err
+	}
+	byProvider := make(map[string]accounts.ProviderKey, len(keys))
+	for _, key := range keys {
+		byProvider[key.ProviderID] = key
+	}
+
+	now := date.Now(r)
+	providers := map[string]listedProvider{}
+	for _, provider := range svc.Catalog.Providers() {
+		if !provider.OwnKeyAllowed() {
+			continue
+		}
+		key := byProvider[provider.ID]
+		providers[provider.ID] = listedProvider{
+			ID:         provider.ID,
+			Name:       provider.Name,
+			Homepage:   provider.Homepage,
+			KeyHint:    provider.KeyHint,
+			DataRegion: string(provider.DataRegion),
+			KeyState:   key.State,
+			Connected:  key.State.Usable(),
+			Checking:   connections.Checking(provider, key, now),
+		}
+	}
+
+	return providers, nil
+}
+
+// countCategories counts the tools of each category, largest first.
+func countCategories(found []catalog.Match) []countedCategory {
+	counts := make(map[catalog.Category]int)
+	for _, match := range found {
+		counts[match.Tool.Category]++
+	}
+	categories := make([]countedCategory, 0, len(counts))
+	for category, count := range counts {
+		categories = append(categories, countedCategory{listedCategory{category, category.Label()}, count})
+	}
+	slices.SortFunc(categories, func(a, b countedCategory) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Label, b.Label))
+	})
+
+	return categories
+}
+
+func showParams(prefix string, params []catalog.Param) []shownParam {
+	rows := []shownParam{}
+	for _, p := range params {
+		rows = append(rows, showParam(prefix+p.Name, p)...)
+	}
+
+	return rows
+}
+
+func showParam(name string, p catalog.Param) []shownParam {
+	rows := []shownParam{{
+		Name: name, Type: p.Type, Description: p.Description, Required: p.Required, Default: p.Default, Enum: p.Enum,
+		Min: p.Min, Max: p.Max, MaxLength: p.MaxLength, MinItems: p.MinItems, MaxItems: p.MaxItems,
+	}}
+	if p.Items != nil {
+		rows = append(rows, showParam(name+"[]", *p.Items)...)
+	}
+
+	return append(rows, showParams(name+".", p.Properties)...)
+}

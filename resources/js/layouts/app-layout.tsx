@@ -1,15 +1,17 @@
 import { usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { AppSidebar } from '@/components/app-sidebar';
 import { SiteHeader } from '@/components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { useWorkspaceHeader } from '@/hooks/use-workspace-header';
 import { isActive, nav } from '@/lib/nav';
 
 // The sidebar saves this cookie, but doesn't read it back.
 const sidebarOpen = typeof document === 'undefined' || !document.cookie.includes('sidebar_state=false');
 
 export default function AppLayout({ children }: { children: ReactNode }) {
+    useWorkspaceHeader();
     const { url, flash, props } = usePage();
     const status = typeof flash.status === 'string' ? flash.status : props.status;
     const title = nav.flatMap((group) => group.items).find((item) => isActive(url, item.url))?.title;
@@ -27,7 +29,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                 {status}
                             </p>
                         )}
-                        {children}
+                        {/* Another workspace starts the page afresh, so no open form carries over to it. */}
+                        <Fragment key={props.current_org_id}>{children}</Fragment>
                     </div>
                 </SidebarInset>
             </div>

@@ -71,7 +71,7 @@ tools:
       price: *hunter_finder
   - id: email-verifier
     name: Email verifier
-    description: Check whether an email address is deliverable.
+    description: Check whether an email address is deliverable, and see the web pages where it was found.
     category: email-verification
     method: GET
     path: /email-verifier

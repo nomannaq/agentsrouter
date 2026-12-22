@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"strconv"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -15,6 +16,8 @@ import (
 )
 
 type Services struct {
+	// APIURL is where agents reach the API, without the /v1. Empty means at APP_URL.
+	APIURL   string
 	Catalog  *catalog.Catalog
 	Accounts *accounts.Service
 	Billing  *billing.Service
@@ -53,6 +56,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	billingSvc := billing.New(accountsSvc)
 
 	return Services{
+		APIURL:   strings.TrimRight(env.String("API_URL"), "/"),
 		Catalog:  tools,
 		Accounts: accountsSvc,
 		Billing:  billingSvc,

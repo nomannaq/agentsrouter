@@ -1,7 +1,6 @@
 package catalog
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -271,11 +270,7 @@ func (v *problems) tool(t Tool, now time.Time) {
 	}
 	params := v.params(t.Params)
 	v.path(t.Path, params)
-	raw, err := json.Marshal(t.Example)
-	if err == nil {
-		_, err = t.ParseArgs(raw)
-	}
-	if err != nil {
+	if _, err := t.exampleArgs(); err != nil {
 		v.add("invalid example: %v", err)
 	}
 	v.pricing(t.Pricing, params, now)

@@ -16,7 +16,7 @@ approval:
 tools:
   - id: search
     name: Web search
-    description: Search the web or news with Valyu.
+    description: Search the web or news and get the text of each page along with the link.
     category: search
     method: POST
     path: /search

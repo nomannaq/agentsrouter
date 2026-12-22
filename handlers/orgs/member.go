@@ -4,7 +4,10 @@ package orgs
 import (
 	"context"
 	"errors"
+	"net/http"
+	"strconv"
 
+	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/internal/accounts"
@@ -13,6 +16,9 @@ import (
 )
 
 const orgSessionKey = "org_id"
+
+// shownOrgHeader names the org the page was showing. hooks/use-workspace-header.ts sends it.
+const shownOrgHeader = "X-Workspace"
 
 type orgKey struct{}
 
@@ -58,6 +64,24 @@ func (Member) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return web.RedirectRoute("onboarding")
+}
+
+// Shown refuses a change from a page that shows another org than the current one:
+// the person switched in another tab, or left the org, and their key or
+// invitation would go to the wrong one. It runs after Member. The header is only
+// compared; the org always comes from the session.
+type Shown struct{}
+
+func (Shown) Handle(r *web.Request, next web.Next) *web.Response {
+	orgID, _ := Current(r)
+	shown := r.Header.Get(shownOrgHeader)
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && shown != "" && shown != strconv.FormatInt(orgID, 10) {
+		inertia.Flash(r, "status", "Nothing was changed, because this page was showing another workspace. It now shows your current one.")
+
+		return web.Back()
+	}
+
+	return next(r)
 }
 
 // SetCurrent stores orgID as the org later dashboard requests act in.

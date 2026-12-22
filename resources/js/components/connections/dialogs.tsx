@@ -33,15 +33,25 @@ import { Spinner } from '@/components/ui/spinner';
 
 import { ProviderLogo, type Connection, type Provider } from './provider';
 
-export function Connect({ provider }: { provider: Provider }) {
+type KeyProvider = Pick<Provider, 'id' | 'name' | 'homepage' | 'key_hint'>;
+
+export function Connect({ provider, replace = false }: { provider: KeyProvider; replace?: boolean }) {
     const [open, setOpen] = useState(false);
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger render={<Button variant="outline" aria-label={`Connect ${provider.name}`} />}>
-                Connect
+            <DialogTrigger
+                render={
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={replace ? `Replace the ${provider.name} key` : `Connect ${provider.name}`}
+                    />
+                }
+            >
+                {replace ? 'Replace key' : 'Connect'}
             </DialogTrigger>
-            <ProviderKeyForm provider={provider} onSuccess={() => setOpen(false)} />
+            <ProviderKeyForm provider={provider} replace={replace} onSuccess={() => setOpen(false)} />
         </Dialog>
     );
 }
@@ -52,7 +62,7 @@ function ProviderKeyForm({
     finalFocus,
     onSuccess,
 }: {
-    provider: Provider;
+    provider: KeyProvider;
     replace?: boolean;
     finalFocus?: React.RefObject<HTMLButtonElement | null>;
     onSuccess: () => void;
@@ -66,7 +76,13 @@ function ProviderKeyForm({
                 <ProviderLogo id={provider.id} name={provider.name} />
                 <DialogTitle>{replace ? `Replace ${provider.name} key` : `Connect ${provider.name}`}</DialogTitle>
             </DialogHeader>
-            <Form action="/connections" method="post" className="grid gap-4" onSuccess={onSuccess}>
+            <Form
+                action="/connections"
+                method="post"
+                options={{ preserveScroll: true }}
+                className="grid gap-4"
+                onSuccess={onSuccess}
+            >
                 {({ errors, processing }) => (
                     <>
                         <input type="hidden" name="provider_id" value={provider.id} />
