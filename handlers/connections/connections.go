@@ -47,6 +47,7 @@ type listedProvider struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
 	Homepage   string `json:"homepage"`
+	KeyHint    string `json:"key_hint,omitempty"`
 	DataRegion string `json:"data_region"`
 	ToolCount  int    `json:"tool_count"`
 	// Categories are the distinct categories of the provider's tools, sorted by label.
@@ -129,6 +130,7 @@ func Index(r *web.Request) *web.Response {
 				ID:         provider.ID,
 				Name:       provider.Name,
 				Homepage:   provider.Homepage,
+				KeyHint:    provider.KeyHint,
 				DataRegion: string(provider.DataRegion),
 				ToolCount:  len(provider.Tools),
 				Categories: categoriesOf(provider),
@@ -158,7 +160,13 @@ func Store(r *web.Request) *web.Response {
 
 	orgID, role := orgs.Current(r)
 	actor := accounts.Actor{UserID: models.CurrentUser(r).ID, Role: role}
-	id, err := services.From(r).Accounts.PutProviderKey(r, orgID, actor, form.ProviderID, []byte(form.Key))
+	svc := services.From(r)
+	key := []byte(form.Key)
+	defer clear(key)
+	if provider, ok := svc.Catalog.Provider(form.ProviderID); ok && !provider.Auth.ValidKey(key) {
+		return web.Invalid("key", cmp.Or(provider.KeyHint, "Enter a key in the format required by the provider."))
+	}
+	id, err := svc.Accounts.PutProviderKey(r, orgID, actor, form.ProviderID, key)
 	if err == nil {
 		verify(r, orgID, id)
 	}

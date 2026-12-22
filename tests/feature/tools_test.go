@@ -167,6 +167,37 @@ func TestToolCallPassesThroughProviderResponses(t *testing.T) {
 	}
 }
 
+func TestToolCallAddsFixedRequestValues(t *testing.T) {
+	f := newToolFixture(t)
+	provider := toolProvider()
+	provider.Tools[0].Headers = map[string]string{"X-Field-Mask": "places.id"}
+	provider.Tools[0].Fixed = map[string]any{"async": false}
+	calls := make(chan struct{}, 2)
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls <- struct{}{}
+		body, err := io.ReadAll(r.Body)
+		if err != nil || string(body) != `{"async":false,"q":"coffee"}` {
+			t.Error("provider received the wrong arguments")
+		}
+		if r.Header.Get("X-Field-Mask") != "places.id" || r.Header.Get("X-Caller-Only") != "" {
+			t.Error("provider received the wrong request headers")
+		}
+		_, _ = io.WriteString(w, "{}")
+	}))
+	t.Cleanup(upstream.Close)
+	f.useProvider(provider, upstream, toolCredentials(f.credential))
+	res := f.client.WithToken(f.token).
+		WithHeader("X-Field-Mask", "caller-value").
+		WithHeader("X-Caller-Only", "caller-value").
+		PostBody(toolPath, "application/json", []byte(`{"q":"coffee"}`))
+	f.assertCall(t, res, http.StatusOK)
+	assertToolError(t, f.post(toolPath, `{"q":"coffee","async":true}`), http.StatusUnprocessableEntity,
+		"invalid_arguments", "unknown parameter (allowed: q, empty)")
+	if len(calls) != 1 {
+		t.Fatal("provider should only receive the valid call")
+	}
+}
+
 func TestToolCallOmitsContentTypeAndStripsLargeQuery(t *testing.T) {
 	// The Laravel test client's recorder commits headers before it sees the body.
 	// Use a real server to exercise net/http's response sniffing.

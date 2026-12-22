@@ -168,3 +168,19 @@ func BenchmarkKeyScrubber(b *testing.B) {
 		})
 	}
 }
+
+// Two secrets that overlap are removed as one span: the old single scan kept
+// the end of the second one.
+func TestScrubbersRemoveOverlappingSecrets(t *testing.T) {
+	all := scrubbers{keyScrubber([]byte("abcdefgh")), keyScrubber([]byte("efghijkl"))}
+	for input, want := range map[string]string{
+		"xxabcdefghijklyy":   "xx[REDACTED]yy",
+		"xxefghijklabcdefgh": "xx[REDACTED][REDACTED]",
+		"abcdefgh efghijkl":  "[REDACTED] [REDACTED]",
+		"nothing here":       "nothing here",
+	} {
+		if got := all.header(input); got != want {
+			t.Errorf("header(%q) = %q, want %q", input, got, want)
+		}
+	}
+}

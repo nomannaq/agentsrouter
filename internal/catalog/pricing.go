@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -31,8 +32,18 @@ func ActualCharge(lines []PriceLine, args Args, response []byte) (money.Micro, e
 		}
 		var node any = root
 		for key := range strings.SplitSeq(path, ".") {
-			object, _ := node.(map[string]any)
-			node = object[key]
+			switch current := node.(type) {
+			case map[string]any:
+				node = current[key]
+			case []any:
+				index, err := strconv.Atoi(key)
+				if err != nil || index < 0 || index >= len(current) {
+					return 0, fmt.Errorf("%w: missing array entry at %s", ErrUnpriceable, path)
+				}
+				node = current[index]
+			default:
+				return 0, fmt.Errorf("%w: invalid path %s", ErrUnpriceable, path)
+			}
 		}
 		items, ok := node.([]any)
 		if !ok {

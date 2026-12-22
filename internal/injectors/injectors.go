@@ -32,6 +32,12 @@ func Apply(req *http.Request, p catalog.Provider, secret []byte) error {
 		req.Header.Set("Authorization", "Bearer "+key)
 	case catalog.AuthHeader:
 		req.Header.Set(p.Auth.Name, key)
+	case catalog.AuthBasic:
+		username, password, ok := p.Auth.BasicCredentials(key)
+		if !ok {
+			return fmt.Errorf("injectors: apply %s: %w", p.ID, ErrBadSecret)
+		}
+		req.SetBasicAuth(username, password)
 	case catalog.AuthQuery:
 		// ParseQuery, not URL.Query: that one silently drops pairs it can't parse.
 		q, err := url.ParseQuery(req.URL.RawQuery)

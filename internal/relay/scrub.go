@@ -2,9 +2,12 @@ package relay
 
 import (
 	"bytes"
+	"cmp"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -63,15 +66,79 @@ func keyScrubber(secret []byte) *scrubber {
 	return s
 }
 
-func (s *scrubber) body(input []byte) []byte {
-	switch {
-	case s.slow != nil:
-		return s.slow.ReplaceAll(input, []byte(redactedKey))
-	case s.forms == nil:
+// requestScrubber removes the stored key and, for HTTP Basic, the forms a
+// provider may echo on their own: the password, and the base64 credentials.
+// The username alone is not secret (Twilio echoes the Account SID).
+func requestScrubber(req *http.Request, secret []byte) scrubbers {
+	all := scrubbers{keyScrubber(secret)}
+	username, password, ok := req.BasicAuth()
+	if !ok {
+		return all
+	}
+	pair := []byte(username + ":" + password)
+	defer clear(pair)
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.URLEncoding, base64.RawStdEncoding, base64.RawURLEncoding} {
+		all = append(all, keyScrubber([]byte(enc.EncodeToString(pair))))
+	}
+	// A password under 8 bytes could match ordinary words in the response.
+	// It is still removed as part of the stored key and the base64 credentials.
+	if username != "" && len(password) >= 8 {
+		all = append(all, keyScrubber([]byte(password)))
+	}
+	return all
+}
+
+// scrubbers removes several secrets. Each finds its matches in the original
+// input, and the union of them all is replaced, so where two overlap no part
+// of either survives.
+type scrubbers []*scrubber
+
+func (all scrubbers) body(input []byte) []byte {
+	var spans [][2]int
+	for _, s := range all {
+		spans = append(spans, s.spans(input)...)
+	}
+	if len(spans) == 0 {
 		return input
 	}
-	var out []byte
+	slices.SortFunc(spans, func(a, b [2]int) int { return cmp.Compare(a[0], b[0]) })
+	out := make([]byte, 0, len(input))
 	copied := 0
+	for i := 0; i < len(spans); {
+		start, end := spans[i][0], spans[i][1]
+		for i++; i < len(spans) && spans[i][0] < end; i++ {
+			end = max(end, spans[i][1])
+		}
+		out = append(append(out, input[copied:start]...), redactedKey...)
+		copied = end
+	}
+	return append(out, input[copied:]...)
+}
+
+func (all scrubbers) header(input string) string {
+	return string(all.body([]byte(input)))
+}
+
+func (s *scrubber) body(input []byte) []byte {
+	return scrubbers{s}.body(input)
+}
+
+func (s *scrubber) header(input string) string {
+	return scrubbers{s}.header(input)
+}
+
+// spans returns where the key matches in input: left to right, not overlapping.
+func (s *scrubber) spans(input []byte) [][2]int {
+	var spans [][2]int
+	if s.slow != nil {
+		for _, match := range s.slow.FindAllIndex(input, -1) {
+			spans = append(spans, [2]int{match[0], match[1]})
+		}
+		return spans
+	}
+	if s.forms == nil {
+		return nil
+	}
 	for pos := 0; pos < len(input); pos++ {
 		if !s.start[input[pos]] {
 			continue
@@ -80,21 +147,10 @@ func (s *scrubber) body(input []byte) []byte {
 		if end < 0 {
 			continue
 		}
-		if out == nil {
-			out = make([]byte, 0, len(input))
-		}
-		out = append(append(out, input[copied:pos]...), redactedKey...)
-		copied = end
+		spans = append(spans, [2]int{pos, end})
 		pos = end - 1
 	}
-	if out == nil {
-		return input
-	}
-	return append(out, input[copied:]...)
-}
-
-func (s *scrubber) header(input string) string {
-	return string(s.body([]byte(input)))
+	return spans
 }
 
 // matchAt returns where a match starting at pos ends, or -1.
@@ -159,7 +215,7 @@ func keyRegexp(secret []byte) *regexp.Regexp {
 	return regexp.MustCompile(pattern.String())
 }
 
-func responseHeaders(headers http.Header, scrub *scrubber) http.Header {
+func responseHeaders(headers http.Header, scrub scrubbers) http.Header {
 	drop := map[string]bool{
 		"connection": true, "keep-alive": true, "proxy-authenticate": true,
 		"proxy-authorization": true, "proxy-connection": true, "te": true,

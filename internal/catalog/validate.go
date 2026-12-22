@@ -13,8 +13,9 @@ import (
 )
 
 var (
-	idPattern       = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
-	responsePattern = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*(\.[a-zA-Z_][a-zA-Z_0-9]*)*$`)
+	idPattern           = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
+	responsePattern     = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*(\.[a-zA-Z_][a-zA-Z_0-9]*)*$`)
+	unitResponsePattern = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*(\.([a-zA-Z_][a-zA-Z_0-9]*|0|[1-9][0-9]*))*$`)
 )
 
 type problems struct {
@@ -50,8 +51,24 @@ func validate(file string, p Provider, now time.Time) []error {
 		if !queryPattern.MatchString(p.Auth.Name) {
 			v.add("auth.name must be a query parameter name")
 		}
+	case AuthBasic:
+		if p.Auth.Name != "" {
+			v.add("basic forbids auth.name")
+		}
+		switch p.Auth.Secret {
+		case BasicPair:
+			if blank(p.KeyHint) {
+				v.add("key_hint required for basic pair")
+			}
+		case BasicUsername, BasicPassword:
+		default:
+			v.add("basic requires a valid auth.secret")
+		}
 	default:
 		v.add("unknown auth.type")
+	}
+	if p.Auth.Type != AuthBasic && p.Auth.Secret != "" {
+		v.add("auth.secret requires basic auth")
 	}
 	switch p.DataRegion {
 	case RegionEU, RegionUS, RegionGlobal:
@@ -77,6 +94,7 @@ func validate(file string, p Provider, now time.Time) []error {
 		}
 		seen[t.ID] = true
 		v.tool(t, now)
+		v.fixedRequest(t, p.Auth)
 		// A parameter named like the key would let a caller send a second value.
 		if p.Auth.Type == AuthQuery && slices.ContainsFunc(t.Params, func(q Param) bool { return q.Name == p.Auth.Name }) {
 			v.add("param %q is the auth query name", p.Auth.Name)
@@ -172,6 +190,35 @@ func sameSite(a, b string) bool {
 }
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }
+
+func (v *problems) fixedRequest(t Tool, auth Auth) {
+	seen := make(map[string]bool, len(t.Headers))
+	for name, value := range t.Headers {
+		lower := strings.ToLower(name)
+		if !headerPattern.MatchString(name) || reservedHeader(name) || lower == "authorization" ||
+			strings.HasPrefix(lower, "proxy-") || (auth.Type == AuthHeader && strings.EqualFold(name, auth.Name)) {
+			v.add("invalid fixed header name %q", name)
+		}
+		if seen[lower] {
+			v.add("duplicate fixed header name %q", name)
+		}
+		seen[lower] = true
+		if len(value) == 0 || len(value) > 1024 || strings.IndexFunc(value, func(r rune) bool { return r < ' ' || r > '~' }) >= 0 {
+			v.add("invalid fixed header value for %q", name)
+		}
+	}
+	for name, value := range t.Fixed {
+		if blank(name) || (auth.Type == AuthQuery && name == auth.Name) || strings.Contains(t.Path, "{"+name+"}") ||
+			slices.ContainsFunc(t.Params, func(param Param) bool { return param.Name == name }) {
+			v.add("invalid fixed parameter name %q", name)
+		}
+		switch value.(type) {
+		case string, int64, bool:
+		default:
+			v.add("invalid fixed parameter value for %q", name)
+		}
+	}
+}
 
 var (
 	// headerPattern is an RFC 9110 token.
@@ -405,7 +452,7 @@ func (v *problems) line(kind string, line PriceLine, params map[string]Param) {
 	if u == nil {
 		return
 	}
-	if !validUnits(params[u.Param]) || !responsePattern.MatchString(u.Response) || u.Free < 0 || u.Per < 1 {
+	if !validUnits(params[u.Param]) || !unitResponsePattern.MatchString(u.Response) || u.Free < 0 || u.Per < 1 {
 		v.add("%s %s: invalid units", kind, line.Name)
 	}
 }

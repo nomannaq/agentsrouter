@@ -12,12 +12,12 @@ what we read on the date in the heading; check again before adding.
 Every provider we looked at and did not add, by reason. Details are in the sections below.
 
 - **Async (submit, then poll):** dropcontact, enrow, most of icypeas, wiza, lusha waterfall, enrichlayer
-  work email, bounceban, sumble people, apify actors, dataforseo standard tasks, outscraper by default,
+  work email, bounceban, sumble people, apify actors, dataforseo standard tasks,
   fullenrich enrich, aiark email finder, ocean.io reveals, sixtyfour people intelligence, fiber AI batch,
   forager bulk.
   These wait for the async runtime.
 - **No public or readable price:** apollo, crunchbase, kickbox, neverbounce,
-  prospeo, serper, finnhub, moz, pappers, tikhub, serpstat, ahrefs, semrush, data365, kaspr, contactout,
+  prospeo, finnhub, moz, pappers, tikhub, serpstat, ahrefs, semrush, data365, kaspr, contactout,
   adyntel, qwant (no public API), opencorporates (from £225 a month for 500 calls), creditsafe,
   companies house (free; Basic auth), crustdata (credits known, USD on request), aviato, fiber AI (credits
   known, USD not found), ocean.io (credits known, pricing page 403), blitzapi (per-record price not shown),
@@ -50,9 +50,8 @@ Every provider we looked at and did not add, by reason. Details are in the secti
   credits instead of 1; Starter $50 for 25,000), urlbox (each 30 s of render time and each 5 MB is another render), spider (bandwidth plus compute), jina (tokens), crawlbase (site
   difficulty), scrapfly (bandwidth), firecrawl scrape (PDF pages), marketstack (per symbol), datagma
   phone search.
-- **Format or relay feature missing:** google-places, jina (fixed headers); outscraper (fixed `async=false`);
-  forager (account ID in the path); foursquare (fixed `X-Places-Api-Version`);
-  tomba, predictleads, se ranking, wikimedia, dataforseo, oxylabs, zyte, twilio lookup, voilanorbert, snov.io (auth shapes); dataforseo, thecompaniesapi (body shapes); openweather,
+- **Format or relay feature missing:** forager (account ID in the path);
+  tomba, predictleads, se ranking, wikimedia, snov.io (auth shapes); dataforseo, thecompaniesapi (body shapes); openweather,
   exa contents, decodo headless (parameter types); mojeek (GBP); brightdata (per-account zone).
 - **Closed to new customers:** google programmable search (JSON API closed; existing users move by 2027-01-01).
 - **Licence forbids reselling the API:** builtwith, wappalyzer, google maps platform (see Licensing).
@@ -65,8 +64,7 @@ Every provider we looked at and did not add, by reason. Details are in the secti
 - **Not found:** scrapingfish (DNS fails), mails.so (pricing and docs 404), truemail (redirects to
   getprospect.com), leadsforge, getleads.io, dropleads, leadocean, millionphones, datalegion (no official
   site reached; need URLs), jobspipe (domain parked).
-- **Endpoints not read yet:** tinyfish fetch, keenable fetch, mojeek (docs site down), serper
-  (pricing read: $50 for 50,000 credits; API docs not linked from serper.dev), scrape.do and scrapingant
+- **Endpoints not read yet:** tinyfish fetch, keenable fetch, mojeek (docs site down), scrape.do and scrapingant
   option costs, newsapi.ai (Event Registry, Slovenia; tokens $18 per 1,000 on the 5K plan, article search
   1 token; endpoint table in https://eventregistry.org/static/api.yaml not read).
 
@@ -98,14 +96,11 @@ The relay holds a reservation while a provider works, polls or receives a webhoo
 
 ### Fixed request headers and parameters set by the catalog
 
-A tool declares headers or parameters the relay always sends (never from the caller).
-
-- **outscraper**: Google Maps search is async by default; `async=false` makes it answer inline. $3 per
-  1,000 places after the first 500 free; `limit` up to 500 places per query, results at `data[]`
-  (https://docs.outscraper.com/endpoints/google-maps-search/). Header `X-API-KEY`.
+The format supports headers and scalar parameters the relay always sends. The providers below are still pending.
 
 - **google-places** (Places API New): `X-Goog-FieldMask` is required and picks the SKU (Pro $32,
   Enterprise $35, Enterprise + Atmosphere $40 per 1,000 Text Search calls). We would fix the mask per tool.
+  Google approval is needed even for customer-owned keys.
 - **jina**: `X-Token-Budget` would cap token billing, making reader and search cappable.
 - **foursquare**: Places API needs `X-Places-Api-Version: 2025-06-17` next to bearer auth. Pro $15,
   Premium $18.75 per 1,000 calls on the first paid tier (https://foursquare.com/pricing/).
@@ -123,13 +118,12 @@ A tool declares headers or parameters the relay always sends (never from the cal
 - **API key in the JSON body**: scrapeowl (`api_key` field; $29 a month for 250,000 credits, 1 credit
   without JS, 5 with `render_js`, 10 or 25 with premium proxies).
 - **Expiring tokens from a login**: wikimedia enterprise (24-hour bearer from username and password).
-- **HTTP Basic** (`user:password` or `key:`): dataforseo, oxylabs, zyte, verifalia, vonage, twilio,
-  voilanorbert (any username, token as password; domain search 1 credit per found email, Valet $39 a month
-  annual for 1,000 leads).
-  Twilio Lookup v2 is a good candidate: line type intelligence $0.008, caller name $0.01, identity match
-  $0.10 per request, chosen by the `Fields` parameter; an Ireland (IE1) endpoint exists,
-  https://lookups.dublin.ie1.twilio.com, though Twilio "does not guarantee that all data will remain
-  within your selected Region".
+
+### HTTP Basic
+
+The format supports paired credentials, username-only and password-only credentials. DataForSEO, Oxylabs,
+Zyte, Verifalia, Vonage and VoilaNorbert are still pending. VoilaNorbert domain search costs one credit per
+email found (Valet $39 a month billed annually for 1,000 leads).
 
 ### OAuth client credentials
 
@@ -153,8 +147,7 @@ A tool declares headers or parameters the relay always sends (never from the cal
 - **`when` on an absent parameter**: decodo `headless` (setting it at all turns on JS rendering:
   $0.75 instead of $0.50 per 1,000 standard).
 - **Price per item in a comma-separated string**: marketstack (per symbol), builtwith (per domain).
-- **Counting a root JSON array or nested arrays**: captaindata people and company search (1 credit per
-  request plus 1 per result, root array), outscraper (places grouped per query inside `data`).
+- **Counting a root JSON array**: captaindata people and company search (1 credit per request plus 1 per result).
 - **Settling per page fetched**: traject `max_page`; rainforest search + product adds a credit per product.
 - **`when` on a string being present**: tavily map with `instructions` costs 2 credits per 10 URLs, not 1.
 - **Unstructured query bodies**: coresignal jobs search (Elasticsearch DSL; preview 20 credits).
@@ -224,7 +217,7 @@ our key needs commercial or redistribution plans; a customer's own key avoids it
   data365 (sales-gated), kaspr (API on request), contactout (API pages 404), adyntel (pricing 404),
   qwant (no public API).
 - Pages the fetcher could not read: prospeo pricing (credits known: 1 per email found, 10 per mobile,
-  none on no match; credit price unknown), mojeek docs (HTTP 500), serper, finnhub, moz, pappers, kickbox, neverbounce,
+  none on no match; credit price unknown), mojeek docs (HTTP 500), finnhub, moz, pappers, kickbox, neverbounce,
   tikhub (prices only in the logged-in marketplace), serpstat (pricing 404).
 - Prices read, endpoints not read yet: tinyfish fetch, keenable fetch.
 

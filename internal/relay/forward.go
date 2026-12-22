@@ -337,6 +337,7 @@ func buildRequest(ctx context.Context, provider catalog.Provider, tool catalog.T
 	if err != nil {
 		return nil, errors.New("invalid provider URL")
 	}
+	var req *http.Request
 	switch tool.Method {
 	case catalog.MethodGET:
 		query, err := tool.RequestQuery(args)
@@ -344,25 +345,27 @@ func buildRequest(ctx context.Context, provider catalog.Provider, tool catalog.T
 			return nil, err
 		}
 		u.RawQuery = query.Encode()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+		req, err = http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 		if err != nil {
 			return nil, errors.New("invalid GET request")
 		}
-		return req, nil
 	case catalog.MethodPOST:
 		body, err := tool.RequestBody(args)
 		if err != nil {
 			return nil, err
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(body))
+		req, err = http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(body))
 		if err != nil {
 			return nil, errors.New("invalid POST request")
 		}
 		req.Header.Set("Content-Type", "application/json")
-		return req, nil
 	default:
 		return nil, errors.New("unsupported provider method")
 	}
+	for name, value := range tool.Headers {
+		req.Header.Set(name, value)
+	}
+	return req, nil
 }
 
 func (s *Service) roundTrip(ctx context.Context, req *http.Request, timeout time.Duration, providerID string, secret []byte) (ForwardResponse, outcome, error) {
@@ -396,7 +399,7 @@ func (s *Service) roundTrip(ctx context.Context, req *http.Request, timeout time
 		}
 	}
 
-	scrub := keyScrubber(secret)
+	scrub := requestScrubber(req, secret)
 	resp.Body = scrub.body(body)
 	resp.Header = responseHeaders(upstream.Header, scrub)
 	resp.Header.Set("X-AR-Credential", string(credentialOwn))

@@ -13,6 +13,15 @@ const (
 	AuthBearer AuthType = "bearer"
 	AuthHeader AuthType = "header"
 	AuthQuery  AuthType = "query"
+	AuthBasic  AuthType = "basic"
+)
+
+type BasicSecret string
+
+const (
+	BasicPair     BasicSecret = "pair"
+	BasicUsername BasicSecret = "username"
+	BasicPassword BasicSecret = "password"
 )
 
 type Region string
@@ -116,6 +125,7 @@ type Provider struct {
 	ID               string
 	Name             string
 	Homepage         string
+	KeyHint          string    `yaml:"key_hint" json:"key_hint,omitempty"`
 	BaseURL          string    `yaml:"base_url"`
 	Auth             Auth      `json:"-"`
 	DataRegion       Region    `yaml:"data_region"`
@@ -158,8 +168,9 @@ func (p Provider) OurKeyAllowed() bool {
 }
 
 type Auth struct {
-	Type AuthType `json:"-"`
-	Name string   `json:"-"`
+	Type   AuthType    `json:"-"`
+	Name   string      `json:"-"`
+	Secret BasicSecret `json:"-"`
 }
 
 type Tool struct {
@@ -172,6 +183,8 @@ type Tool struct {
 	Path        string
 	Timeout     time.Duration
 	Guard       Guard
+	Headers     map[string]string `yaml:"headers" json:"-"`
+	Fixed       map[string]any    `yaml:"fixed" json:"-"`
 	Params      []Param
 	Example     map[string]any
 	Pricing     Pricing

@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -39,6 +40,104 @@ tools:
 
 func fixture(data string) fstest.MapFS {
 	return fstest.MapFS{"demo.yaml": {Data: []byte(data)}}
+}
+
+func TestFixedRequestValidation(t *testing.T) {
+	withTool := func(content string) string {
+		return strings.Replace(valid, "    params:", "    "+content+"\n    params:", 1)
+	}
+	for _, name := range []string{
+		"Authorization", "Proxy-Authorization", "Host", "Cookie", "Content-Length", "Content-Type",
+		"Content-Encoding", "Transfer-Encoding", "Connection", "Keep-Alive", "TE", "Trailer", "Upgrade",
+		"Proxy-Custom", "x-ar-any", "bad name",
+	} {
+		if _, err := load(fixture(withTool("headers: {'" + name + "': example}"))); err == nil {
+			t.Errorf("accepted header %q", name)
+		}
+	}
+	for _, content := range []string{
+		"headers: {X-Example: a, x-example: b}",
+		"headers: {X-Example: ''}",
+		`headers: {X-Example: "a\r\nb"}`,
+		"headers: {X-Example: 'café'}",
+		"headers: {X-Example: true}",
+		"headers: {X-Example: " + strings.Repeat("x", 1025) + "}",
+		"fixed: {q: example}",
+		"fixed: {n: 2}",
+		"fixed: {async: [false]}",
+		"fixed: {async: {enabled: false}}",
+		"fixed: {async: null}",
+		"fixed: {async: 1.5}",
+	} {
+		if _, err := load(fixture(withTool(content))); err == nil {
+			t.Errorf("accepted invalid fixed request: %.100s", content)
+		}
+	}
+	for _, tc := range []struct{ auth, content string }{
+		{"type: header, name: X-Example", "headers: {x-example: value}"},
+		{"type: query, name: token", "fixed: {token: value}"},
+	} {
+		data := strings.Replace(withTool(tc.content), "type: bearer", tc.auth, 1)
+		if _, err := load(fixture(data)); err == nil {
+			t.Errorf("accepted credential collision for %s", tc.auth)
+		}
+	}
+	for _, field := range []string{"mode", "n"} {
+		data := strings.Replace(withTool("fixed: {custom: a}"), "param: "+field+",", "param: custom,", 1)
+		if _, err := load(fixture(data)); err == nil {
+			t.Errorf("accepted pricing against fixed parameter in place of %s", field)
+		}
+	}
+	placeholder := strings.Replace(withTool("fixed: {q: example}"), "path: /find", "path: /find/{q}", 1)
+	if _, err := load(fixture(placeholder)); err == nil {
+		t.Error("accepted a fixed parameter for a path placeholder")
+	}
+	c, err := load(fixture(withTool("headers: {X-Example: value}\n    fixed: {async: false, count: 3, format: json}")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, tool, _ := c.Tool("demo", "find")
+	public, err := json.Marshal(provider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(public), "X-Example") || strings.Contains(string(public), `"async"`) {
+		t.Fatal("public catalog exposed fixed values")
+	}
+	if tool.Fixed["count"] != int64(3) {
+		t.Fatal("fixed integer was not normalized")
+	}
+	tool.Headers["X-Example"] = "modified"
+	tool.Fixed["count"] = int64(9)
+	_, again, _ := c.Tool("demo", "find")
+	if again.Headers["X-Example"] != "value" || again.Fixed["count"] != int64(3) {
+		t.Fatal("fixed catalog values were mutable through a returned tool")
+	}
+}
+
+func TestBasicAuthValidation(t *testing.T) {
+	for _, tc := range []struct {
+		auth, hint string
+		valid      bool
+	}{
+		{"type: basic, secret: pair", "\nkey_hint: Enter username and password", true},
+		{"type: basic, secret: username", "", true},
+		{"type: basic, secret: password", "", true},
+		{"type: basic, secret: pair", "", false},
+		{"type: basic", "", false},
+		{"type: basic, secret: unsupported", "", false},
+		{"type: basic, secret: username, name: Authorization", "", false},
+		{"type: basic, secret: username, name: ''", "", false},
+		{"type: bearer, secret: username", "", false},
+		{"type: bearer, secret: ''", "", false},
+	} {
+		t.Run(tc.auth+tc.hint, func(t *testing.T) {
+			data := strings.Replace(valid, "auth: {type: bearer}", "auth: {"+tc.auth+"}"+tc.hint, 1)
+			if _, err := load(fixture(data)); (err == nil) != tc.valid {
+				t.Fatalf("valid = %t, error = %v", tc.valid, err)
+			}
+		})
+	}
 }
 
 func TestValidation(t *testing.T) {

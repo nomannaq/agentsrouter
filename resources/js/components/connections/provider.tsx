@@ -13,6 +13,7 @@ export type Provider = {
     id: string;
     name: string;
     homepage: string;
+    key_hint?: string;
     data_region: string;
     tool_count: number;
     categories: { value: string; label: string }[];

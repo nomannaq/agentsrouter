@@ -77,6 +77,27 @@ func readProvider(fsys fs.FS, name string) (Provider, error) {
 	if err := dec.Decode(new(any)); !errors.Is(err, io.EOF) {
 		return Provider{}, errors.New("expected a single YAML document")
 	}
+	// Check the original YAML types and field presence before string coercion.
+	var raw struct {
+		Auth  map[string]any
+		Tools []struct{ Headers map[string]any }
+	}
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return Provider{}, err
+	}
+	if _, present := raw.Auth["secret"]; present && p.Auth.Type != AuthBasic {
+		return Provider{}, errors.New("auth.secret requires basic auth")
+	}
+	if _, present := raw.Auth["name"]; present && p.Auth.Type == AuthBasic {
+		return Provider{}, errors.New("basic forbids auth.name")
+	}
+	for i, tool := range raw.Tools {
+		for name, value := range tool.Headers {
+			if _, ok := value.(string); !ok {
+				return Provider{}, fmt.Errorf("tool %q: fixed header %q must be a YAML string", p.Tools[i].ID, name)
+			}
+		}
+	}
 	return p, nil
 }
 
@@ -90,6 +111,9 @@ func normalize(p *Provider) {
 	for i := range p.Tools {
 		p.Tools[i].ProviderID = p.ID
 		normalizeParams(p.Tools[i].Params)
+		for name, value := range p.Tools[i].Fixed {
+			p.Tools[i].Fixed[name] = normalizeValue(value)
+		}
 	}
 }
 
@@ -177,6 +201,8 @@ func clonePtr[T any](p *T) *T {
 }
 
 func (t Tool) clone() Tool {
+	t.Headers = maps.Clone(t.Headers)
+	t.Fixed = maps.Clone(t.Fixed)
 	if t.Example != nil {
 		t.Example = cloneValue(t.Example).(map[string]any)
 	}

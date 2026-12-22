@@ -71,7 +71,7 @@ internal/
   relay/            provider key checks, BYOK forwarding and call records
   billing/          budgets and reservations (reserve / settle / release / expire); (planned) balance, ledger, Stripe top-ups
   security/         (planned) prompt-injection screening of tool results
-  injectors/        credential shapes (header, query param, bearer, OAuth refresh), chosen per catalog entry
+  injectors/        credential shapes (header, query param, bearer, HTTP Basic, OAuth refresh), chosen per catalog entry
 ```
 
 Add `internal/adapters/` (providers the generic relay can't handle) only when needed.
@@ -122,7 +122,7 @@ These apply to `internal/`. Elsewhere, follow Laravel Go's own style first.
 - Guard clauses and early returns. No `else` after a `return`, no deep nesting; split the function instead.
 - Logging: `log/slog` with `org_id`, `key_id`, `request_id` where known. Never log secrets, vendor keys or scanned content.
 - HTTP clients to providers: one `http.Transport` per provider (a slow provider must not starve the others), explicit timeouts from the catalog, always close bodies, always pass ctx. Never follow redirects (Go sends custom key headers such as `X-Api-Key` on to another host), set `Proxy: nil`, and pass every `Client.Do` error through `injectors.Redact` (its text carries the URL, and query keys with it).
-- The relay is a faithful proxy: it changes only hop-by-hop headers, our control headers, the injected credential, the request arguments (it forwards the validated, defaulted `catalog.Args`, never the caller's raw bytes), and the response body (with its length and encoding headers) when the guard redacts, annotates or blocks. Our own auth header is stripped before forwarding.
+- The relay is a faithful proxy: it changes only hop-by-hop headers, our control headers, the injected credential, the fixed catalog headers and parameters it adds, the request arguments (it forwards the validated, defaulted `catalog.Args`, never the caller's raw bytes), and the response body (with its length and encoding headers) when the guard redacts, annotates or blocks. Our own auth header is stripped before forwarding.
 
 ## State machines
 
