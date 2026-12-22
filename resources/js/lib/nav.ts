@@ -5,6 +5,7 @@ import {
     LayersIcon,
     CardIcon,
     KeyIcon,
+    PlugIcon,
     WidgetIcon,
     ClipboardListIcon,
     SettingsIcon,
@@ -23,7 +24,10 @@ export const nav: NavGroup[] = [
     },
     {
         label: 'Build',
-        items: [{ title: 'Tools', url: '/tools', icon: LayersIcon }],
+        items: [
+            { title: 'Tools', url: '/tools', icon: LayersIcon },
+            { title: 'Connections', url: '/connections', icon: PlugIcon },
+        ],
     },
     {
         label: 'Monitor',

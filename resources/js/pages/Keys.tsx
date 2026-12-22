@@ -40,15 +40,6 @@ type KeyRow = {
     revoked_at: string | null;
 };
 
-type AppRow = {
-    id: number;
-    name: string;
-    host: string;
-    owner_name: string | null;
-    created_at: string;
-    last_used_at: string | null;
-};
-
 type IssuedKey = {
     id: number;
     name: string;
@@ -57,7 +48,6 @@ type IssuedKey = {
 
 type Props = {
     keys: KeyRow[];
-    apps: AppRow[];
     can_manage: boolean;
     new_key?: IssuedKey | null;
 };
@@ -68,7 +58,7 @@ function formatWhen(value: string) {
     return dateTimeFormat.format(new Date(value));
 }
 
-export default function Keys({ keys, apps, can_manage, new_key }: Props) {
+export default function Keys({ keys, can_manage, new_key }: Props) {
     const [createOpen, setCreateOpen] = useState(false);
     const [revealOpen, setRevealOpen] = useState(new_key != null);
     const [copied, setCopied] = useState(false);
@@ -102,7 +92,8 @@ export default function Keys({ keys, apps, can_manage, new_key }: Props) {
         <>
             <div className="dashboard-toolbar">
                 <p className="max-w-prose text-sm text-muted-foreground">
-                    Keys agents use to call the API. A new key's secret is shown only once.
+                    For your own code, and for apps that can't sign in. Connect the others in{' '}
+                    <TextLink href="/connections">Connections</TextLink>. A new key is shown only once.
                 </p>
                 {can_manage && (
                     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -209,7 +200,6 @@ export default function Keys({ keys, apps, can_manage, new_key }: Props) {
                     </TableBody>
                 </Table>
             )}
-            {apps.length > 0 && <Apps apps={apps} can_manage={can_manage} />}
             <Dialog
                 open={revealOpen && new_key != null}
                 onOpenChange={(open) => {
@@ -241,77 +231,5 @@ export default function Keys({ keys, apps, can_manage, new_key }: Props) {
                 </DialogContent>
             </Dialog>
         </>
-    );
-}
-
-function Apps({ apps, can_manage }: { apps: AppRow[]; can_manage: boolean }) {
-    return (
-        <section className="grid gap-2">
-            <h2 className="text-sm font-medium">Connected apps</h2>
-            <p className="max-w-prose text-sm text-muted-foreground">
-                Apps that people here connected by signing in. Limit what one can spend in{' '}
-                <TextLink href="/billing">Billing</TextLink>.
-            </p>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>From</TableHead>
-                        <TableHead>Connected by</TableHead>
-                        <TableHead>Connected</TableHead>
-                        <TableHead>Last used</TableHead>
-                        {can_manage && (
-                            <TableHead>
-                                <span className="sr-only">Disconnect</span>
-                            </TableHead>
-                        )}
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {apps.map((app) => (
-                        <TableRow key={app.id}>
-                            <TableCell>{app.name}</TableCell>
-                            <TableCell>{app.host}</TableCell>
-                            <TableCell>{app.owner_name}</TableCell>
-                            <TableCell>{formatWhen(app.created_at)}</TableCell>
-                            <TableCell>{app.last_used_at ? formatWhen(app.last_used_at) : 'Never'}</TableCell>
-                            {can_manage && (
-                                <TableCell className="text-right">
-                                    <Disconnect app={app} />
-                                </TableCell>
-                            )}
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </section>
-    );
-}
-
-function Disconnect({ app }: { app: AppRow }) {
-    return (
-        <AlertDialog>
-            <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>Disconnect</AlertDialogTrigger>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Disconnect {app.name}?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        It will stop working immediately, on every device where {app.owner_name ?? 'its owner'} signed
-                        in.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <Form action={`/apps/${app.id}`} method="delete">
-                        {({ processing }) => (
-                            <AlertDialogAction type="submit" variant="destructive" disabled={processing}>
-                                {processing && <Spinner data-icon="inline-start" />}
-                                Disconnect
-                            </AlertDialogAction>
-                        )}
-                    </Form>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
     );
 }

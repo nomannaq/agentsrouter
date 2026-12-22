@@ -1,0 +1,115 @@
+// Package connections shows how to connect an app such as Claude, and lists and
+// disconnects the ones people connected by signing in. The authorizations
+// package connects them.
+package connections
+
+import (
+	"errors"
+	"net/http"
+	"net/url"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/handlers/api"
+	"app/handlers/orgs"
+	"app/internal/accounts"
+	"app/models"
+	"app/policies"
+	"app/services"
+)
+
+// listedApp is one row of the connected apps table.
+type listedApp struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Host is where the app is from. It can't be made up, unlike the name.
+	Host       string     `json:"host"`
+	OwnerName  *string    `json:"owner_name"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+}
+
+func Index(r *web.Request) *web.Response {
+	can, err := auth.Can(r, policies.ManageKeys())
+	if err != nil {
+		return web.Fail(err)
+	}
+	props, err := Props(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props["can_manage"] = can
+
+	return inertia.Render("Connections", props)
+}
+
+// Props is what a page needs to help someone connect an app: the address to
+// give it, and the apps connected so far. The last onboarding step uses it too.
+func Props(r *web.Request) (inertia.Props, error) {
+	orgID, _ := orgs.Current(r)
+	rows, err := services.From(r).Accounts.Keys(r, orgID)
+	if err != nil {
+		return nil, err
+	}
+	mcpURL, err := api.URL(r, "api.mcp")
+	if err != nil {
+		return nil, err
+	}
+
+	return inertia.Props{"apps": list(rows), "mcp_url": mcpURL}, nil
+}
+
+func Destroy(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, policies.ManageKeys()); err != nil {
+		return web.Fail(err)
+	}
+
+	id, err := r.PathInt("id")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	orgID, _ := orgs.Current(r)
+	err = services.From(r).Accounts.RevokeKey(r, orgID, models.CurrentUser(r).ID, id)
+	if errors.Is(err, accounts.ErrKeyNotFound) {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "status", "App disconnected.")
+
+	return web.RedirectRoute("connections")
+}
+
+// list returns the apps that are connected now. The audit log has the others.
+func list(rows []accounts.Key) []listedApp {
+	apps := []listedApp{}
+	for _, row := range rows {
+		if row.Kind != accounts.KindApp || row.RevokedAt != nil {
+			continue
+		}
+		apps = append(apps, listedApp{
+			ID: row.ID, Name: row.Name, Host: host(row.ClientID), OwnerName: row.CreatedByName,
+			CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt,
+		})
+	}
+
+	return apps
+}
+
+func host(clientID *string) string {
+	if clientID == nil {
+		return ""
+	}
+	address, err := url.Parse(*clientID)
+	if err != nil {
+		return ""
+	}
+
+	return address.Host
+}

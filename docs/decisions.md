@@ -8,6 +8,7 @@ the linked plans.
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-23 | **“Connections” are the apps people connect; provider keys are the Providers tab of Tools.** Tools and the old Connections page repeated each other, and people look for “how do I use this in Claude” under Connections. API keys stay a page of their own, for code and for apps that can't sign in. | Dashboard menu |
 | 2026-12-22 | **We are our own OAuth server for connected apps,** with the authorization code flow and PKCE only. Laravel Go has none; `ory/fosite` had its last release in December 2024 and lacks Client ID Metadata Documents; `zitadel/oidc` is built for full OpenID Connect; an outside service would hold our customers' sign-ins. | `internal/accounts/oauth.go` |
 | 2026-12-22 | **A connected app is a row in `api_keys`,** so budgets, limits and call records need no second kind of caller. The same person connecting the same app again keeps the row and its budget. | `api_keys.kind` |
 | 2026-12-22 | **A replaced refresh token works for one more minute.** One lost answer, or two windows refreshing at once, would otherwise sign the app out. The cost: a thief who uses a stolen token within that minute isn't noticed. | `internal/accounts/oauth.go` |

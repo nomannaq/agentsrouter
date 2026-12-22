@@ -11,10 +11,10 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
-	"app/handlers/apps"
 	"app/handlers/audit"
 	"app/handlers/authorizations"
 	"app/handlers/budgets"
+	"app/handlers/connections"
 	"app/handlers/invitations"
 	"app/handlers/keys"
 	"app/handlers/members"
@@ -110,7 +110,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/onboarding/invite", invitations.StoreOnboarding).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("invite"))
 		route.Get("/onboarding/key", keys.Onboarding).Name("onboarding.key").
-			WithHead(head.Head{Title: "Create an API key"})
+			WithHead(head.Head{Title: "Connect your first app"})
 		route.Post("/onboarding/key", keys.StoreOnboarding).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Get("/tools", tools.Index).Name("tools").WithHead(head.Head{Title: "Tools"})
@@ -124,13 +124,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 		route.Post("/provider-requests", providerrequests.Store).
 			Middleware(middleware.ThrottlePerMinute(5).WithBucket("request-provider"))
+		route.Get("/connections", connections.Index).Name("connections").WithHead(head.Head{Title: "Connections"})
+		route.Delete("/connections/{id}", connections.Destroy).Where("id", routing.Number)
 		route.Get("/activity", page("Activity")).Name("activity").WithHead(head.Head{Title: "Activity"})
 		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
 		route.Get("/keys", keys.Index).Name("keys").WithHead(head.Head{Title: "API keys"})
 		route.Post("/keys", keys.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Delete("/keys/{id}", keys.Destroy)
-		route.Delete("/apps/{id}", apps.Destroy).Where("id", routing.Number)
 		route.Get("/members", members.Index).Name("members").WithHead(head.Head{Title: "Members"})
 		route.Patch("/members/{user}", members.Update).Where("user", routing.Number)
 		route.Delete("/members/{user}", members.Destroy).Where("user", routing.Number)
