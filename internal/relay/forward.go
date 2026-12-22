@@ -46,7 +46,8 @@ type ForwardResponse struct {
 // ErrCredentialRequired, ErrBudgetExceeded, ErrProviderTimeout, ErrCanceled,
 // ErrProviderUnreachable, ErrResponseTooLarge, or ErrResponseUndecodable.
 // ErrBusy means the slot, the credential lookup or the budget check timed out
-// before contacting the provider.
+// before contacting the provider. ErrTooManyCalls means the org already runs its
+// share of calls.
 func (s *Service) Forward(ctx context.Context, req ForwardRequest) (ForwardResponse, error) {
 	provider := s.providers[req.ProviderID]
 	tool, ok := s.tools[toolKey{req.ProviderID, req.ToolID}]
@@ -306,6 +307,8 @@ func (s *Service) acquireSlots(ctx context.Context, req ForwardRequest) (release
 		if ctx.Err() != nil {
 			return nil, ErrCanceled
 		}
+		slog.InfoContext(ctx, "org at its call limit", "org_id", req.OrgID, "key_id", req.APIKeyID,
+			"provider_id", req.ProviderID, "tool_id", req.ToolID, "limit", s.orgCalls)
 		return nil, ErrTooManyCalls
 	}
 	if !acquire(ctx, s.slots, timer) {
