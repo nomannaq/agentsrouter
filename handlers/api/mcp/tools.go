@@ -33,7 +33,7 @@ const (
 
 // addTools registers the three tools. Agents and saved setups rely on their
 // names and inputs: only add optional inputs, and give a breaking change a new
-// name. testdata/tools.json holds what clients see.
+// name. tests/feature/testdata/mcp_tools.json holds what clients see.
 func addTools(server *mcp.Server) {
 	closed, open := new(false), new(true)
 	toolName := catalog.Schema{Type: "string", Description: "The tool's name as search_tools returns it, such as exa/search."}
@@ -90,8 +90,8 @@ func names[T ~string](values []T) []string {
 	return out
 }
 
-// handle decodes a tool's input as strictly as the API does. A mistake goes
-// back as a tool error, which the agent sees and can correct. An unexpected
+// handle decodes a tool's input and refuses unknown fields. A mistake goes back
+// as a tool error, which the agent sees and can correct. An unexpected
 // error is reported to us and hidden from the agent.
 func handle[In any](tool func(context.Context, In) (*mcp.CallToolResult, error)) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {

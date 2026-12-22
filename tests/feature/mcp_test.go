@@ -443,29 +443,36 @@ func TestMCPCallErrors(t *testing.T) {
 	}
 }
 
-func TestMCPHangingUpCancelsTheCall(t *testing.T) {
-	f := newToolFixture(t)
-	ctx, hangUp := context.WithCancel(t.Context())
-	defer hangUp()
-	cancelled := make(chan bool, 1)
-	upstream := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		_, _ = io.Copy(io.Discard, r.Body) // The server only notices a hang-up once the body is read.
-		hangUp()
-		select {
-		case <-r.Context().Done():
-			cancelled <- true
-		case <-time.After(5 * time.Second):
-			cancelled <- false
-		}
-	}))
-	defer upstream.Close()
-	p := toolProvider()
-	p.Tools[0].Timeout = 10 * time.Second
-	f.useProvider(p, upstream, toolCredentials(f.credential))
-	f.client.Do(mcpRequest(ctx, f.token, newestMCP, "tools/call", "call_tool",
-		mcpMessage(t, newestMCP, 1, "tools/call", map[string]any{"name": "call_tool", "arguments": map[string]any{"tool": "demo/search"}})))
-	if !<-cancelled {
-		t.Error("the provider call went on after the client hung up")
+// Before 2026-07-28 the spec says that a lost connection doesn't cancel a call.
+func TestMCPHangingUp(t *testing.T) {
+	for _, tc := range []struct {
+		version, outcome string
+		answersAfter     time.Duration
+	}{
+		{"2025-11-25", "completed", 200 * time.Millisecond},
+		{newestMCP, "canceled", 5 * time.Second},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			f := newToolFixture(t)
+			ctx, hangUp := context.WithCancel(t.Context())
+			defer hangUp()
+			upstream := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(io.Discard, r.Body) // The server only notices a hang-up once the body is read.
+				hangUp()
+				select {
+				case <-r.Context().Done():
+				case <-time.After(tc.answersAfter):
+				}
+			}))
+			defer upstream.Close()
+			p := toolProvider()
+			p.Tools[0].Timeout = 10 * time.Second
+			f.useProvider(p, upstream, toolCredentials(f.credential))
+			f.client.Do(mcpRequest(ctx, f.token, tc.version, "tools/call", "call_tool",
+				mcpMessage(t, tc.version, 1, "tools/call", map[string]any{"name": "call_tool", "arguments": map[string]any{"tool": "demo/search"}})))
+			tests.InOrg(t, f.client.Context(), f.orgID)
+			f.client.AssertDatabaseHas("calls", db.Values{"org_id": f.orgID, "outcome": tc.outcome})
+		})
 	}
 }
 

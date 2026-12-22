@@ -57,7 +57,9 @@ func Handler(timeout time.Duration) http.Handler {
 	server.AddReceivingMiddleware(guard(timeout))
 
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
-		Stateless:                    true,
+		Stateless: true,
+		// Only from 2026-07-28 on. Before that, the spec says that a lost
+		// connection doesn't cancel the call.
 		PropagateRequestCancellation: true,
 		MaxRequestBodyBytes:          maxRequestBody,
 		StreamKeepAlive:              keepAlive,
