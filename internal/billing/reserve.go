@@ -36,8 +36,10 @@ type ReserveRequest struct {
 }
 
 // Reserve holds a call's maximum price against the key's budget and the
-// workspace's, or holds nothing and returns an *ExceededError. Every
-// reservation must end in Settle or Release; the sweep ends the others.
+// workspace's, or holds nothing and returns an *ExceededError. After any other
+// error the commit may still have gone through; the same request again returns
+// that reservation. Every reservation must end in Settle or Release; the sweep
+// ends the others.
 func (s *Service) Reserve(ctx context.Context, req ReserveRequest) (int64, error) {
 	now := date.Now(ctx).UTC()
 	period := periodStart(now)
@@ -92,7 +94,8 @@ func openReservation(ctx context.Context, req ReserveRequest) (int64, error) {
 
 // hold adds the maximum charge to one usage row if that row's budget allows it.
 // keyID 0 is the workspace. The month's first call inserts the row, so both
-// halves of the statement check the limit.
+// halves of the statement check the limit. A call that costs nothing always
+// fits, even when a limit was lowered below what is spent.
 func hold(ctx context.Context, req ReserveRequest, keyID int64, period date.Date) error {
 	result, err := db.Exec(ctx, `
 		insert into budget_usage as usage (org_id, api_key_id, currency, period_start, reserved_micro)
@@ -111,6 +114,7 @@ func hold(ctx context.Context, req ReserveRequest, keyID int64, period date.Date
 			select from budgets
 			where budgets.org_id = usage.org_id and budgets.currency = usage.currency
 				and budgets.api_key_id is not distinct from usage.api_key_id
+				and excluded.reserved_micro > 0
 				and budgets.limit_micro < usage.spent_micro + usage.reserved_micro + excluded.reserved_micro
 		)`,
 		req.OrgID, keyID, req.Currency, period, req.MaxCharge)

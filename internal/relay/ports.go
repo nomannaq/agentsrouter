@@ -40,7 +40,8 @@ type ReserveRequest struct {
 }
 
 // Reserver holds a call's maximum price and returns the reservation's ID, or
-// holds nothing and returns a *BudgetExceededError.
+// holds nothing and returns a *BudgetExceededError. After any other error it
+// may have held the price. Repeating the same request returns that reservation.
 type Reserver interface {
 	Reserve(ctx context.Context, req ReserveRequest) (int64, error)
 }

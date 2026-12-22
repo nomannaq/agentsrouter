@@ -306,3 +306,76 @@ func TestForwardSendsOnceOverHTTP2(t *testing.T) {
 	}
 	wantUsed(t, client, req.OrgID, 0, 50)
 }
+
+// A deadline or a hang-up during the commit: Reserve fails, but the reservation
+// was saved. The provider is never called, so nothing may stay held or counted.
+func TestForwardUndoesAReservationItLost(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		hangUp bool
+		saved  bool
+		want   error
+	}{
+		{name: "deadline, saved", saved: true, want: relay.ErrBusy},
+		{name: "deadline, not saved", want: relay.ErrBusy},
+		{name: "hang-up, saved", hangUp: true, saved: true, want: relay.ErrCanceled},
+		{name: "hang-up, not saved", hangUp: true, want: relay.ErrCanceled},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, req, cred := fixture(t)
+			ctx, cancel := context.WithCancel(client.Context())
+			defer cancel()
+			real := tests.RelayBudgets(t)
+			attempts := 0
+			budgets := stubBudgets{Budgets: real}
+			budgets.reserve = func(ctx context.Context, request relay.ReserveRequest) (int64, error) {
+				attempts++
+				if attempts > 1 {
+					return real.Reserve(ctx, request)
+				}
+				if tc.saved {
+					if _, err := real.Reserve(context.WithoutCancel(ctx), request); err != nil {
+						t.Error(err)
+					}
+				}
+				if tc.hangUp {
+					cancel()
+				}
+				<-ctx.Done()
+				return 0, ctx.Err()
+			}
+			svc, _ := serverWithBudgets(t, provider(), cred, budgets, 1, func(http.ResponseWriter, *http.Request) {
+				t.Error("provider called without a reservation")
+			})
+			svc.SetTestTimeouts(250*time.Millisecond, 500*time.Millisecond)
+
+			if _, err := svc.Forward(ctx, req); !errors.Is(err, tc.want) {
+				t.Errorf("error = %v, want %v", err, tc.want)
+			}
+			wantUsed(t, client, req.OrgID, 0, 0)
+			if n, err := tests.Billing(t).ExpireReservations(client.Context()); err != nil || n != 0 {
+				t.Errorf("the sweep found %d reservations, %v, want none", n, err)
+			}
+			wantUsed(t, client, req.OrgID, 0, 0)
+		})
+	}
+}
+
+// The caller leaves between the reservation and the request: nothing was sent.
+func TestForwardReleasesWhenTheCallerLeavesBeforeSending(t *testing.T) {
+	client, req, cred := fixture(t)
+	ctx, cancel := context.WithCancel(client.Context())
+	defer cancel()
+	budgets := stubBudgets{Budgets: tests.RelayBudgets(t)}
+	budgets.reserve = func(ctx context.Context, request relay.ReserveRequest) (int64, error) {
+		defer cancel()
+		return budgets.Budgets.Reserve(ctx, request)
+	}
+	svc, _ := serverWithBudgets(t, provider(), cred, budgets, 1, func(http.ResponseWriter, *http.Request) {
+		t.Error("provider called after the caller left")
+	})
+	if _, err := svc.Forward(ctx, req); !errors.Is(err, relay.ErrCanceled) {
+		t.Errorf("error = %v, want ErrCanceled", err)
+	}
+	wantUsed(t, client, req.OrgID, 0, 0)
+}

@@ -169,10 +169,26 @@ func TestLimits(t *testing.T) {
 	f.limit(t, 0, money.USD, 100)
 	_, err = f.Reserve(f.ctx, f.request(other, 1))
 	wantExceeded(t, err, 0, 100)
+	if _, err := f.Reserve(f.ctx, f.request(other, 0)); err != nil {
+		t.Errorf("a free call over the limit: %v", err)
+	}
 	budgets, err := f.KeyBudgets(f.ctx, f.org, other)
 	if err != nil || len(budgets) != 1 || *budgets[0].Remaining() != 0 {
 		t.Errorf("budgets of the other key = %+v, %v, want the workspace's with 0 left", budgets, err)
 	}
+}
+
+func TestKeyRevokedDuringACall(t *testing.T) {
+	_, f := setup(t)
+	id := f.reserve(t, f.key, 1000)
+	if err := tests.Accounts(t).RevokeKey(f.ctx, f.org, f.user, f.key); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Settle(f.ctx, f.org, id, 300); err != nil {
+		t.Fatal(err)
+	}
+	f.wantUsed(t, f.key, 0, 300)
+	f.wantUsed(t, 0, 0, 300)
 }
 
 func TestLimitOfZeroBlocksPaidCalls(t *testing.T) {

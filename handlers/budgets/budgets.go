@@ -44,15 +44,16 @@ type keyOption struct {
 }
 
 type storeBudget struct {
-	// APIKeyID is 0 for the workspace.
-	APIKeyID int64  `json:"api_key_id"`
+	// APIKeyID is 0 for the workspace. A form without it is refused, so it
+	// can't change the workspace's budget by accident.
+	APIKeyID *int64 `json:"api_key_id"`
 	Currency string `json:"currency"`
 	Limit    string `json:"limit"`
 }
 
 func (f *storeBudget) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.APIKeyID, rule.Min(0)),
+		rule.Field(&f.APIKeyID, rule.Required, rule.Min(0)),
 		rule.Field(&f.Currency, rule.Required, rule.In(string(money.USD), string(money.EUR))),
 		rule.Field(&f.Limit, rule.Required, rule.Max(20)),
 	)
@@ -103,7 +104,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	orgID, _ := orgs.Current(r)
-	err = services.From(r).Billing.SetBudget(r, orgID, models.CurrentUser(r).ID, form.APIKeyID, money.Currency(form.Currency), limit)
+	err = services.From(r).Billing.SetBudget(r, orgID, models.CurrentUser(r).ID, *form.APIKeyID, money.Currency(form.Currency), limit)
 	switch {
 	case errors.Is(err, billing.ErrInvalidLimit):
 		return web.Invalid("limit", "The highest budget is 1,000,000.00.")

@@ -10,6 +10,8 @@ the linked plans.
 |---|---|---|
 | 2026-12-22 | **Budgets are monthly caps per currency**, for the workspace and for each API key, resetting at 00:00 UTC on the 1st. A call that doesn't fit gets `402 budget_exceeded` before the provider is called. | [Budgets plan](plans/budgets.md), billing |
 | 2026-12-22 | **A call with no usable answer counts its maximum price if it was sent, and nothing if it wasn't.** The same goes for a call lost in a crash: its reservation ends as `expired`. | Relay, billing |
+| 2026-12-22 | **"Sent" means the request had a connection.** If a caller hangs up in that instant, a call that never arrived may count its maximum. The other way round, a call the provider got could count as nothing. | `traceSent` in relay |
+| 2026-12-22 | **A failed reserve is undone by reserving again under the same key, then releasing.** A deadline can pass while the database is still committing, and an update by key would not see that reservation yet. | `undoReserve` in relay |
 | 2026-12-22 | **A 401, 403, 429 or 503 costs nothing**, because the provider did no work. Documented by Exa (503), Scrape.do (401, 429) and Coresignal (charges only on 200); SerpApi and Scrapingdog don't say. | Relay |
 | 2026-12-22 | **We don't stop Go from resending a GET.** It only does so on reused HTTP/1 connections, and every approved provider with GET tools speaks HTTP/2 (checked 2026-12-22). A test covers HTTP/2. Check this when approving a provider. | Relay, catalog |
 | 2026-12-22 | **A stopping server waits 140 s for running calls**, just above the longest call. The host's kill delay must be longer. | `bootstrap/app.go`, deploy |
@@ -47,3 +49,5 @@ the linked plans.
 ### Legal and product
 8. **Customer terms, privacy policy and DPA** before launch: we hold customers' provider keys and relay their data. Who drafts them, and do they list providers as sub-processors?
 9. **Should "Request a provider" notify someone** (email or Slack), or is the SQL query enough for now?
+10. **How long to keep `calls` and `reservations`?** Both get a row per call and nothing removes them yet.
+11. **Who is told when the queue or the scheduler stops?** The sweep for lost calls then stops too, so their held amounts stay and budgets fill early. Needs monitoring before launch.

@@ -26,7 +26,7 @@ What changed while building:
 - One busy workspace handled about **2,100 calls a second**, with no deadlocks or drift. Real servers have slower disks, but there's plenty of room, so no sharding or Redis.
 
 - **Second round, sweep against live calls:** a sweep that handles reservations one by one deadlocked with settles (10 deadlocks, and almost no calls got through). Updating all key rows first, then all workspace rows, had none, and the totals matched exactly.
-- Also held: the same reservation sent twice counts once, and a call waiting while an admin lowers the cap is checked against the new cap.
+- Also held: the same reservation sent twice counts once. A call already waiting while an admin lowers the cap may still be checked against the old one, as if it had come a moment earlier.
 
 ## Money and currency (added after checking our conventions)
 - **Store micro-units, never cents.** Amounts are an `int64` in millionths of a unit: 1.00 is 1,000,000 and one cent is 10,000. Cents can't work here: 127 of our 167 catalog price lines aren't whole cents, and the cheapest is $0.000116.

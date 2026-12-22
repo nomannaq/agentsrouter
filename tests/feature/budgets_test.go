@@ -169,6 +169,7 @@ func TestInvalidBudgetsAreRejected(t *testing.T) {
 		{budgetForm(0, "USD", "1e3"), "limit"},
 		{budgetForm(0, "USD", "25,50"), "limit"},
 		{budgetForm(0, "USD", "1000000.01"), "limit"},
+		{url.Values{"currency": {"USD"}, "limit": {"1"}}, "api_key_id"},
 		{budgetForm(0, "GBP", "1"), "currency"},
 		{budgetForm(-1, "USD", "1"), "api_key_id"},
 		{budgetForm(foreignKey, "USD", "1"), "api_key_id"},

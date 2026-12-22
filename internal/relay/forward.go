@@ -146,23 +146,55 @@ func (s *Service) reserve(ctx context.Context, req ForwardRequest, tool catalog.
 	}
 	queryCtx, cancel := context.WithTimeout(ctx, s.queryTimeout)
 	defer cancel()
-	id, err := s.budgets.Reserve(queryCtx, ReserveRequest{
+	reservation := ReserveRequest{
 		OrgID: req.OrgID, APIKeyID: req.APIKeyID, IdempotencyKey: rand.Text(),
 		Currency: tool.Pricing.Currency, MaxCharge: maximum, Timeout: tool.Timeout,
-	})
+	}
+	id, err := s.budgets.Reserve(queryCtx, reservation)
 	if err == nil {
 		return id, nil
 	}
-	if ctx.Err() == nil && queryCtx.Err() != nil {
+	if errors.Is(err, ErrBudgetExceeded) {
+		return 0, err
+	}
+
+	timedOut := queryCtx.Err() != nil
+	s.undoReserve(ctx, reservation)
+	if ctx.Err() != nil {
+		return 0, ErrCanceled
+	}
+	if timedOut {
 		return 0, busy(ctx, req, "budget_reserve")
 	}
 	return 0, err
 }
 
-// traceSent sets sent once the request's headers are written. Before that the
-// provider can't have done any work.
+// undoReserve gives back what a failed Reserve may still have saved: when the
+// deadline or a hang-up hits during the commit, the database can finish it
+// after we stopped waiting. Reserving again under the same key waits for that
+// commit and returns its reservation. An update by key would not see it yet.
+// If this fails too, the sweep counts the call at its maximum.
+func (s *Service) undoReserve(ctx context.Context, reservation ReserveRequest) {
+	undoCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.queryTimeout)
+	defer cancel()
+	id, err := s.budgets.Reserve(undoCtx, reservation)
+	if errors.Is(err, ErrBudgetExceeded) {
+		return // The first attempt saved nothing.
+	}
+	if err == nil {
+		err = s.budgets.Release(undoCtx, reservation.OrgID, id)
+	}
+	if err != nil {
+		slog.WarnContext(undoCtx, "undo budget reservation", "org_id", reservation.OrgID, "key_id", reservation.APIKeyID, "error", err)
+	}
+}
+
+// traceSent sets sent once the request has a connection, just before it is
+// written. Before that the provider can't have done any work. WroteHeaders would
+// be more exact, but over HTTP/2 it can come after Do has returned to a caller
+// who hung up, and a call the provider got would count as nothing.
 func traceSent(ctx context.Context, sent *atomic.Bool) context.Context {
-	return httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteHeaders: func() { sent.Store(true) }})
+	return httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { sent.Store(true) }})
 }
 
 // actualCharge is what the call cost, or nil when the answer doesn't say.
