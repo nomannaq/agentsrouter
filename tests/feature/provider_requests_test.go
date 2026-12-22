@@ -19,11 +19,12 @@ func TestMemberCanRequestProvider(t *testing.T) {
 	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
 	client = client.ActingAs(&member).WithoutRedirects()
 
-	client.Post("/provider-requests", url.Values{
+	// The button is on both tabs, and people stay where they were.
+	client.From("/tools").Post("/provider-requests", url.Values{
 		"provider_name": {"  Example provider  "},
 		"use_case":      {"  Research  "},
-	}).AssertRedirectToRoute("connections")
-	client.Get("/connections").AssertInertia("Connections").
+	}).AssertRedirect("/tools")
+	client.Get("/tools").AssertInertia("Tools").
 		AssertFlash("status", "Request sent. Thanks for telling us.")
 
 	tests.InOrg(t, client.Context(), orgID)
@@ -43,7 +44,7 @@ func TestProviderRequestRequiresValidName(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			client := tests.New(t)
 			user, orgID := tests.VerifiedUser(t, client)
-			client.ActingAs(&user).From("/connections").WithoutRedirects().
+			client.ActingAs(&user).From("/tools/providers").WithoutRedirects().
 				Post("/provider-requests", tc.form).AssertRedirectBack().AssertInvalid("provider_name")
 
 			tests.InOrg(t, client.Context(), orgID)

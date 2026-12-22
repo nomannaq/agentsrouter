@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 
-export type Connection = {
+/** The workspace's saved key for one provider. */
+export type ProviderKey = {
     id: number;
     provider_id: string;
     provider_name: string;

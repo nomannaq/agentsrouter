@@ -32,6 +32,7 @@ func TestDashboardPages(t *testing.T) {
 		"/overview":         "Overview",
 		"/tools":            "Tools",
 		"/tools/exa/search": "Tool",
+		"/tools/providers":  "Providers",
 		"/connections":      "Connections",
 		"/activity":         "Activity",
 		"/security":         "Security",

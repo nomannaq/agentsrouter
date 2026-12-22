@@ -1,0 +1,101 @@
+import { PlugIcon } from '@solar-icons/react/linear';
+
+import { CopyCode } from '@/components/copy-code';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
+
+import { type Guide, guides, type Logo } from './guides';
+
+/** An app someone connected by signing in. */
+export type ConnectedApp = {
+    id: number;
+    name: string;
+    host: string;
+    owner_name: string | null;
+    created_at: string;
+    last_used_at: string | null;
+};
+
+// Works before any provider is connected.
+const firstPrompt = 'Use AgentsRouter to find a tool that searches the web, and tell me what it costs.';
+
+/** The apps we have steps for, each with a button that shows them. */
+export function ConnectApp({ url, className }: { url: string; className?: string }) {
+    return (
+        <div className="grid gap-2">
+            <ul className={cn('grid gap-3', className)}>
+                {guides.map((guide) => (
+                    <li key={guide.name} className="surface-frame flex min-w-0 items-center gap-3 bg-card p-3">
+                        <AppLogo logo={guide.logo} />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium">{guide.name}</p>
+                            <p className="text-xs text-muted-foreground">{guide.kind}</p>
+                        </div>
+                        <Steps guide={guide} url={url} />
+                    </li>
+                ))}
+            </ul>
+            <p className="text-xs text-muted-foreground">
+                Names and logos belong to their owners. We are not affiliated with them.
+            </p>
+        </div>
+    );
+}
+
+function AppLogo({ logo }: { logo?: Logo }) {
+    if (!logo) {
+        return (
+            <span className="grid size-10 shrink-0 place-items-center text-muted-foreground">
+                <PlugIcon aria-hidden className="size-6" />
+            </span>
+        );
+    }
+    // A spaced file is drawn larger, so that its logo is as big as the others. The space
+    // reaches into the row's padding and gap, which are wider, so it stays empty.
+    const size = logo.spaced ? 'size-14 -m-2 max-w-none shrink-0' : 'size-8 m-1 shrink-0';
+
+    return (
+        <>
+            <img src={logo.src} alt="" className={cn(size, logo.dark && 'dark:hidden')} />
+            {logo.dark && <img src={logo.dark} alt="" className={cn(size, 'hidden dark:block')} />}
+        </>
+    );
+}
+
+function Steps({ guide, url }: { guide: Guide; url: string }) {
+    return (
+        <Dialog>
+            <DialogTrigger render={<Button variant="outline" size="sm" aria-label={`Connect ${guide.name}`} />}>
+                Connect
+            </DialogTrigger>
+            <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Connect {guide.name}</DialogTitle>
+                    {guide.note && <DialogDescription>{guide.note}</DialogDescription>}
+                </DialogHeader>
+                <ol className="grid min-w-0 list-decimal gap-4 ps-5 text-sm marker:text-muted-foreground">
+                    {guide.steps(url).map((step, index) => (
+                        <li key={index} className="ps-1">
+                            <div className="grid min-w-0 gap-2">
+                                <p>{step.text}</p>
+                                {step.code && <CopyCode code={step.code} label={step.label ?? 'code'} />}
+                            </div>
+                        </li>
+                    ))}
+                </ol>
+                <div className="grid min-w-0 gap-2 border-t border-dashed pt-4 text-sm">
+                    <p className="text-muted-foreground">Then try asking:</p>
+                    <CopyCode code={firstPrompt} label="question" />
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}

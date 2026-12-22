@@ -8,6 +8,7 @@ the linked plans.
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-23 | **“Connections” are the apps people connect; provider keys are the Providers tab of Tools.** Tools and the old Connections page repeated each other, and people look for “how do I use this in Claude” under Connections. API keys stay a page of their own, for code and for apps that can't sign in. | Dashboard menu |
 | 2026-12-22 | **We are our own OAuth server for connected apps,** with the authorization code flow and PKCE only. Laravel Go has none; `ory/fosite` had its last release in December 2024 and lacks Client ID Metadata Documents; `zitadel/oidc` is built for full OpenID Connect; an outside service would hold our customers' sign-ins. | `internal/accounts/oauth.go` |
 | 2026-12-22 | **A connected app is a row in `api_keys`,** so budgets, limits and call records need no second kind of caller. The same person connecting the same app again keeps the row and its budget. | `api_keys.kind` |
 | 2026-12-22 | **A replaced refresh token works for one more minute.** One lost answer, or two windows refreshing at once, would otherwise sign the app out. The cost: a thief who uses a stolen token within that minute isn't noticed. | `internal/accounts/oauth.go` |
@@ -38,7 +39,7 @@ the linked plans.
 | 2026-12-20 | **Fallback to our key is opt-in per org**, off by default. It only applies to tools approved for resale, so it does nothing until one is. | BYOK plan, relay |
 | 2026-12-20 | **Hosting in the EU, likely Laravel Cloud or UpCloud.** | KMS choice, deploy |
 | 2026-12-20 | **The relay is built on its own branch**, after the open relay questions below are answered. | Relay |
-| 2026-12-20 | "Request a provider" requests go to the `provider_requests` table and are read with SQL. | Connections page |
+| 2026-12-20 | "Request a provider" requests go to the `provider_requests` table and are read with SQL. | Tools page |
 | Earlier | Prices stay in the provider's currency (`USD`, `EUR`); multi-currency settles through Stripe later. Never add amounts of different currencies. | AGENTS.md, catalog |
 | Earlier | We charge every call, even when a provider charges only for results. Since 2026-12-22, except a 401, 403, 429 or 503. | AGENTS.md, catalog |
 | Earlier | We'll support however a tool works (async jobs, other auth shapes); until then it waits in the [catalog backlog](catalog-backlog.md). | Catalog, relay |

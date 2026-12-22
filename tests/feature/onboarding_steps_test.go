@@ -40,7 +40,7 @@ func TestTheKeyStepShowsTheKeyOnce(t *testing.T) {
 	owner, _ := tests.VerifiedUser(t, client)
 	as := client.ActingAs(&owner)
 
-	as.Get("/onboarding/key").AssertOK().AssertInertia("onboarding/Key").AssertPropMissing("new_key")
+	as.Get("/onboarding/key").AssertOK().AssertInertia("onboarding/Key").AssertPropMissing("new_key").AssertPropCount("apps", 0)
 
 	created := as.Post("/onboarding/key", url.Values{"name": {"Default key"}}).AssertOK().
 		AssertInertia("onboarding/Key").
@@ -79,7 +79,7 @@ func TestTheChecklistFollowsWhatExists(t *testing.T) {
 	as.Get("/overview").AssertOK().
 		AssertProp("setup.0.href", "/members").
 		AssertProp("setup.0.done", false).
-		AssertProp("setup.1.href", "/keys").
+		AssertProp("setup.1.href", "/connections").
 		AssertProp("setup.1.done", false)
 
 	as.Post("/onboarding/invite", url.Values{"email": {"new@example.com"}, "role": {"member"}})

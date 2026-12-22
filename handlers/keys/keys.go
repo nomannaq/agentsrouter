@@ -4,7 +4,6 @@ package keys
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"time"
 
 	"go.laravel.com/auth"
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/api"
+	"app/handlers/connections"
 	"app/handlers/orgs"
 	"app/internal/accounts"
 	"app/models"
@@ -29,17 +29,6 @@ type listedKey struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	LastUsedAt    *time.Time `json:"last_used_at"`
 	RevokedAt     *time.Time `json:"revoked_at"`
-}
-
-// listedApp is one row of the connected apps table.
-type listedApp struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	// Host is where the app is from. It can't be made up, unlike the name.
-	Host       string     `json:"host"`
-	OwnerName  *string    `json:"owner_name"`
-	CreatedAt  time.Time  `json:"created_at"`
-	LastUsedAt *time.Time `json:"last_used_at"`
 }
 
 // issuedKey is a key just created. Key is the secret, and this response is the only place it is sent.
@@ -73,8 +62,8 @@ func Store(r *web.Request) *web.Response {
 	return render(r, issued).WithHeader("Cache-Control", "no-store")
 }
 
-// Onboarding is the optional key step, the last one after creating an org.
-// Someone who can't create keys goes to the dashboard.
+// Onboarding is the optional last step after creating an org: connect an app,
+// or create an API key. Someone who may do neither goes to the dashboard.
 func Onboarding(r *web.Request) *web.Response {
 	can, err := auth.Can(r, policies.ManageKeys())
 	if err != nil {
@@ -84,7 +73,12 @@ func Onboarding(r *web.Request) *web.Response {
 		return web.RedirectRoute("dashboard")
 	}
 
-	return inertia.Render("onboarding/Key", inertia.Props{})
+	props, err := connections.Props(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("onboarding/Key", props)
 }
 
 // StoreOnboarding is Store for the onboarding step: it shows the new key on that
@@ -163,7 +157,6 @@ func render(r *web.Request, issued *issuedKey) *web.Response {
 
 	props := inertia.Props{
 		"keys":       listKeys(rows),
-		"apps":       listApps(rows),
 		"can_manage": can,
 	}
 	if issued != nil {
@@ -190,32 +183,4 @@ func listKeys(rows []accounts.Key) []listedKey {
 	}
 
 	return listed
-}
-
-// listApps returns the apps that are connected now. The audit log has the others.
-func listApps(rows []accounts.Key) []listedApp {
-	listed := []listedApp{}
-	for _, row := range rows {
-		if row.Kind != accounts.KindApp || row.RevokedAt != nil {
-			continue
-		}
-		listed = append(listed, listedApp{
-			ID: row.ID, Name: row.Name, Host: appHost(row.ClientID), OwnerName: row.CreatedByName,
-			CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt,
-		})
-	}
-
-	return listed
-}
-
-func appHost(clientID *string) string {
-	if clientID == nil {
-		return ""
-	}
-	address, err := url.Parse(*clientID)
-	if err != nil {
-		return ""
-	}
-
-	return address.Host
 }

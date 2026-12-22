@@ -21,7 +21,7 @@ func TestToolsPageListsAndFiltersTools(t *testing.T) {
 	owner, orgID := tests.VerifiedUser(t, client)
 	svc := services.From(client.Context())
 	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
-	if _, err := svc.Accounts.PutProviderKey(client.Context(), orgID, actor, "exa", []byte(connectionFixture)); err != nil {
+	if _, err := svc.Accounts.PutProviderKey(client.Context(), orgID, actor, "exa", []byte(providerKeyFixture)); err != nil {
 		t.Fatal(err)
 	}
 	client = client.ActingAs(&owner)
@@ -33,7 +33,7 @@ func TestToolsPageListsAndFiltersTools(t *testing.T) {
 		AssertPropCount("tools", all).AssertProp("total", all).AssertProp("can_manage", true).
 		AssertProp("categories.0.value", "search").AssertProp("categories.0.count", count(catalog.Filter{Category: catalog.CategorySearch})).
 		AssertProp("providers.exa.connected", true).AssertProp("providers.hunter.connected", false).
-		AssertDontSee(connectionFixture)
+		AssertDontSee(providerKeyFixture)
 	client.Get("/tools?q=google+maps").AssertProp("tools.0.category.value", "location").AssertProp("filters.q", "google maps")
 	// The other categories keep their counts when one is chosen.
 	client.Get("/tools?category=people").AssertPropCount("tools", people).AssertProp("total", all)
@@ -95,16 +95,16 @@ func TestAKeySavedFromTheToolsPageReturnsThere(t *testing.T) {
 	member := client.Create(factories.User)
 	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
 	const page = "/tools?category=search"
-	form := url.Values{"provider_id": {"exa"}, "key": {connectionFixture}}
+	form := url.Values{"provider_id": {"exa"}, "key": {providerKeyFixture}}
 
 	client.ActingAs(&member).Get(page).AssertProp("can_manage", false)
-	client.ActingAs(&member).From(page).Post("/connections", form).AssertForbidden()
+	client.ActingAs(&member).From(page).Post("/tools/providers", form).AssertForbidden()
 
 	client = client.ActingAs(&owner)
-	client.WithoutRedirects().From(page).Post("/connections", form).AssertRedirect(page)
+	client.WithoutRedirects().From(page).Post("/tools/providers", form).AssertRedirect(page)
 	client.Get(page).AssertProp("providers.exa.connected", true).AssertFlash("status", "Key saved.")
 	// A page on another site can't be the way back.
-	client.WithoutRedirects().WithHeader("Referer", "https://evil.example/tools").Post("/connections", form).AssertRedirect(page)
+	client.WithoutRedirects().WithHeader("Referer", "https://evil.example/tools").Post("/tools/providers", form).AssertRedirect(page)
 }
 
 func TestToolsPageShowsEachKeyState(t *testing.T) {
@@ -112,7 +112,7 @@ func TestToolsPageShowsEachKeyState(t *testing.T) {
 	owner, orgID := tests.VerifiedUser(t, client)
 	svc := services.From(client.Context()).Accounts
 	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
-	id, err := svc.PutProviderKey(client.Context(), orgID, actor, "exa", []byte(connectionFixture))
+	id, err := svc.PutProviderKey(client.Context(), orgID, actor, "exa", []byte(providerKeyFixture))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,20 +194,20 @@ func TestAKeyIsNotSavedInAWorkspaceTheFormDidNotShow(t *testing.T) {
 		}
 		return len(keys)
 	}
-	form := url.Values{"provider_id": {"exa"}, "key": {connectionFixture}}
+	form := url.Values{"provider_id": {"exa"}, "key": {providerKeyFixture}}
 
 	client.Get(page).AssertProp("current_org_id", first)
 	client.Post(fmt.Sprintf("/orgs/%d/switch", second), nil).AssertSessionHas("org_id", second)
 	// The first tab still shows the first workspace.
 	stale := client.WithHeader("X-Workspace", strconv.FormatInt(first, 10))
-	stale.From(page).Post("/connections", form).AssertRedirect(page).
+	stale.From(page).Post("/tools/providers", form).AssertRedirect(page).
 		AssertFlash("status", "Nothing was changed, because this page was showing another workspace. It now shows your current one.")
 	if saved(first) != 0 || saved(second) != 0 {
 		t.Fatal("a key was saved from a page showing another workspace")
 	}
 	stale.Get(page).AssertOK().AssertProp("current_org_id", second)
 
-	client.WithHeader("X-Workspace", strconv.FormatInt(second, 10)).WithoutRedirects().From(page).Post("/connections", form).AssertRedirect(page)
+	client.WithHeader("X-Workspace", strconv.FormatInt(second, 10)).WithoutRedirects().From(page).Post("/tools/providers", form).AssertRedirect(page)
 	if saved(first) != 0 || saved(second) != 1 {
 		t.Error("the key wasn't saved in the workspace the page showed")
 	}

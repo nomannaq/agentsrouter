@@ -3,9 +3,9 @@ import type { ComponentType } from 'react';
 import {
     PulseIcon,
     LayersIcon,
-    PlugIcon,
     CardIcon,
     KeyIcon,
+    PlugIcon,
     WidgetIcon,
     ClipboardListIcon,
     SettingsIcon,

@@ -58,7 +58,7 @@ func Index(r *web.Request) *web.Response {
 		for _, key := range keys {
 			active = active || key.RevokedAt == nil
 		}
-		steps = append(steps, setupStep{Title: "Create an API key or connect an app", Href: "/keys", Done: active})
+		steps = append(steps, setupStep{Title: "Connect an app or create an API key", Href: "/connections", Done: active})
 	}
 
 	return inertia.Render("Overview", inertia.Props{"setup": steps})

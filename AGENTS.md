@@ -17,13 +17,14 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`, or do both over MCP at `/v1/mcp`, with an API key or by signing in (OAuth); people browse them and connect providers on the Tools page. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`, or do both over MCP at `/v1/mcp`, with an API key or by signing in (OAuth); people browse them and connect providers on the Tools page, and find out how to connect an app on Connections. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
 - **Workspace:** the customer-facing name for an org. Use “workspace” in product copy.
 - **Provider:** the outside company (Exa). Not "vendor".
-- **Tool:** one thing a provider offers. **Catalog:** the whole collection. Use “Tools” for it in product copy: the page is Tools, at `/tools`.
+- **Tool:** one thing a provider offers. **Catalog:** the whole collection. Use “Tools” for it in product copy: the page is Tools, at `/tools`, with a tab for the providers and the workspace's keys for them, at `/tools/providers`.
+- **Provider key:** the workspace's own key for a provider. In code too, not "connection": that word is for connected apps (Claude, ChatGPT).
 - **Call:** one request and one answer. v1 has only calls; the dashboard lists them under Activity.
 - **Run** (later): a label grouping the calls of one agent task. **Job** (later): background work you start and check on. **Session** (later): a browser or sandbox that stays open.
 - Say "login session" for a person being signed in.
@@ -145,7 +146,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Routes in `routes/web.go` are in three groups: guests only, logged in, and the dashboard (logged in with a verified email). Every new dashboard page goes in the third.
 - Emails are lowercased with `transform:"lowercase"` on every form that takes one, because Postgres compares text exactly.
 - `share()` in `bootstrap/app.go` sends only the user's name and email to the browser. Forms that can be abused have a throttle with its own bucket.
-- Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation. After it come optional invite and API key steps; skipped steps stay on the Overview checklist, which is worked out from what exists, never from an "onboarded" flag.
+- Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation. After it come two optional steps, inviting people and connecting an app (or creating an API key); skipped steps stay on the Overview checklist, which is worked out from what exists, never from an "onboarded" flag.
 - Agents use our API keys (`ar_live_` + random + checksum): store the display prefix and an HMAC-SHA256 hash keyed with `API_KEY_SECRET`, never the key. The app refuses to start without that secret.
 - A connected app (OAuth) is a row in `api_keys` with `kind = 'app'` and no key, so budgets, limits, calls and removing a member treat it like a key. `internal/accounts/oauth.go` owns its sign-ins, codes and tokens, stored as hashes like keys. A code works once within a minute, an access token for an hour, and a refresh token until it is replaced or unused for 30 days. Using a code or a replaced refresh token again ends that sign-in, except a refresh token in its first minute. Its access tokens work only on `/v1/mcp`.
 - Apps sign people in on the dashboard's host (`api.Issuer`, from `APP_URL`), because the login session is there: the consent page is `handlers/authorizations`, the endpoints for apps `handlers/api/oauth`. The issuer and the MCP address are compared letter by letter by the apps, so always build them with `api.Issuer` and `api.URL`. An app's ID is the address of its public details, which `internal/oauth` reads from public addresses only (never fetch an address someone gave us with another client). Send a person or a code only to a return address that `oauth.Client.Allows`; show a page for everything else.
@@ -254,14 +255,16 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - The menu is `lib/nav.ts`. The top bar shows the page title from it as the `h1`, so pages don't repeat it. The browser title is set in `routes/web.go` with `WithHead`.
 - Every empty state uses `components/empty-state.tsx` (box with a dotted border, no fill): an empty page, list or table, or a placeholder for something not built yet. Don't make another one. Don't use it for loading (`Skeleton`) or errors.
 - Money is formatted from micro-unit integers and their currency in `lib/money.ts`; never do arithmetic on floats.
+- Dates with a time use `formatWhen` in `lib/dates.ts`. Anything to copy uses `components/copy-button.tsx`, or `copy-code.tsx` with the text in a box.
 - Live data uses Inertia polling every few seconds. No Reverb in v1.
-- Whether a provider is connected, and the button to connect it, comes from `components/connections/provider-access.tsx`. Saving a key returns to the page the form was on.
+- Whether a provider is connected, and the button to connect it, comes from `components/providers/provider-access.tsx`. Saving a key returns to the page the form was on.
 - Follow [Design.MD](Design.MD) for theme tokens, corners, frames, navigation, form dialogs, and motion. Apply shared visual changes in `resources/css/design.css` through `data-slot` selectors and keep the design reference in step with the implementation.
 
 ## Adding things
 
 - **A provider or tool:** add or edit `internal/catalog/tools/<provider>.yaml` (endpoints, params, prices, injector, `guard`), run the catalog tests. That's normally all. Write an adapter only if the YAML can't express the provider, and explain why in the PR. Relay and billing should not change.
 - **A dashboard page:** component in `resources/js/pages/`, route in `routes/web.go`, entry in `lib/nav.ts`, and a line in `tests/feature/pages_test.go`. Give it a package in `handlers/` once it has data.
+- **An app people can connect:** the Connections page and the last sign-up step show the same list, `resources/js/components/connections/guides.tsx`. Take the steps from the app's own documentation, put the page and the date in the comment there, and try the commands. Say so when an app can't sign in and needs an API key.
 - **Something agents can do over MCP:** the MCP server has three tools (`search_tools`, `describe_tool`, `call_tool`) that share their code and error texts with `handlers/api/tools`; new catalog tools need nothing here. Agents rely on the three tools' names and inputs: only add optional inputs, and give a breaking change a new tool name. `testdata/mcp_tools.json` holds what clients see; `go test ./tests/feature -run MCPTools -args -update-mcp` and then `npm run check:fix` save a wanted change. The server keeps nothing between requests. The MCP library handles messages in its own goroutines, so anything that must hold for every message (time limit, panics, counting) goes in `guard`. Keep the library updated: it has had security fixes.
 - **An endpoint for agents:** edit `api/openapi.yaml` → add the route in `routes/api.go` and a handler in `handlers/api/<resource>` → call a domain → add a test in `tests/feature/`.
 - **A job:** `laravel make:job <Name>`, with a `Handle` that calls one domain method. It must be safe to lose and safe to run twice.

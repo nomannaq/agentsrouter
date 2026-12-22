@@ -466,10 +466,11 @@ func TestConnectedApps(t *testing.T) {
 	callMCP(t, client, tokens.AccessToken).AssertOK()
 
 	as := client.ActingAs(&owner)
-	page := as.Get("/keys").AssertOK().
-		AssertPropCount("keys", 1).AssertProp("keys.0.name", "ci").
+	as.Get("/keys").AssertOK().AssertPropCount("keys", 1).AssertProp("keys.0.name", "ci")
+	page := as.Get("/connections").AssertOK().
+		AssertProp("can_manage", true).AssertProp("mcp_url", testAPIURL+"/v1/mcp").
 		AssertPropCount("apps", 1).AssertProp("apps.0.name", "Claude").AssertProp("apps.0.host", "claude.example.com").AssertProp("apps.0.owner_name", owner.Name)
-	path := fmt.Sprintf("/apps/%d", page.Prop[int64]("apps.0.id"))
+	path := fmt.Sprintf("/connections/%d", page.Prop[int64]("apps.0.id"))
 	if page.Prop[*string]("apps.0.last_used_at") == nil {
 		t.Error("the app was used, but the page says never")
 	}
@@ -477,13 +478,17 @@ func TestConnectedApps(t *testing.T) {
 
 	member := client.Create(factories.User)
 	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
+	client.NewBrowser().ActingAs(&member).Get("/connections").AssertOK().
+		AssertProp("can_manage", false).AssertPropCount("apps", 1)
 	client.NewBrowser().ActingAs(&member).Delete(path).AssertForbidden()
 	stranger, _ := tests.VerifiedUser(t, client)
+	client.NewBrowser().ActingAs(&stranger).Get("/connections").AssertOK().AssertPropCount("apps", 0)
 	client.NewBrowser().ActingAs(&stranger).Delete(path).AssertNotFound()
 	callMCP(t, client, tokens.AccessToken).AssertOK()
 
-	as.Delete(path).AssertRedirect("/keys").AssertFlash("status", "App disconnected.").
-		AssertPropCount("apps", 0).AssertPropCount("keys", 1)
+	as.Get("/onboarding/key").AssertOK().AssertPropCount("apps", 1)
+	as.Delete(path).AssertRedirect("/connections").AssertFlash("status", "App disconnected.").AssertPropCount("apps", 0)
+	as.Get("/keys").AssertOK().AssertPropCount("keys", 1)
 	callMCP(t, client, tokens.AccessToken).AssertUnauthorized()
 	postForm(client, "/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {tokens.RefreshToken}}).
 		AssertBadRequest().AssertJSONPath("error", "invalid_grant")

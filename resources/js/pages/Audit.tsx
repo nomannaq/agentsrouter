@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/empty-state';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { type Currency, formatMoney } from '@/lib/money';
 import { roleLabel } from '@/lib/roles';
+import { formatWhen } from '@/lib/dates';
 
 type BudgetChange = {
     /** 0 for the workspace. */
@@ -26,12 +27,6 @@ type AuditEvent = {
 type Props = {
     events: AuditEvent[];
 };
-
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-function formatWhen(value: string) {
-    return dateTimeFormat.format(new Date(value));
-}
 
 function named(label: string | null, missing: string) {
     if (label == null) {
@@ -107,11 +102,11 @@ function describe(event: AuditEvent): ReactNode {
         case 'provider_key.replaced':
             return <>replaced the {named(event.target_label, 'provider')} key</>;
         case 'provider_key.disabled':
-            return <>disabled the {named(event.target_label, 'provider')} connection</>;
+            return <>disabled the {named(event.target_label, 'provider')} key</>;
         case 'provider_key.enabled':
-            return <>enabled the {named(event.target_label, 'provider')} connection</>;
+            return <>enabled the {named(event.target_label, 'provider')} key</>;
         case 'provider_key.deleted':
-            return <>deleted the {named(event.target_label, 'provider')} connection</>;
+            return <>deleted the {named(event.target_label, 'provider')} key</>;
         case 'budget.set':
         case 'budget.removed':
             return event.budget ? describeBudget(event.budget, event.target_label) : event.action;
