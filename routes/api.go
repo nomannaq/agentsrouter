@@ -9,6 +9,7 @@ import (
 
 	"app/handlers/api"
 	"app/handlers/api/keys"
+	"app/handlers/api/mcp"
 	"app/handlers/api/tools"
 )
 
@@ -17,7 +18,8 @@ import (
 const ToolCallTimeout = 2*time.Minute + 15*time.Second
 
 // API holds the endpoints for agents, under /v1. api/openapi.yaml is their
-// public contract: change both together.
+// public contract: change both together. MCP isn't in it, because an MCP server
+// describes itself to its clients.
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/health", health)
 
@@ -27,6 +29,8 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/tools/{provider}/{tool}", tools.Show).Name("api.tools.show")
 		route.Post("/tools/{provider}/{tool}", tools.Call).Middleware(web.MiddlewareFunc(tools.RawInput)).
 			Name("api.tools.call").Timeout(ToolCallTimeout)
+		// Every method, so that the ones MCP dropped get a 405 and not a 404.
+		route.Handle("/mcp", mcp.Handler(ToolCallTimeout)).Name("api.mcp")
 	})
 }
 

@@ -17,7 +17,7 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`; people browse them and connect providers on the Tools page. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`, or do both over MCP at `/v1/mcp`; people browse them and connect providers on the Tools page. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -208,7 +208,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Expand, then contract: add columns nullable or with a default; drop old columns in a later release.
 - Start migrations that change existing tables with `db.Exec(ctx, "set local lock_timeout = '2s'")`. Plain `set` would leak into later migrations on the same connection.
 - Don't use `.Online()` indexes yet: up to Laravel Go v0.5.0 they make `laravel migrate` wait forever, because the transaction holding its migration lock keeps an old snapshot. On a small table, build the index normally under the lock timeout. On a large one, create it by hand with `create index concurrently` first, and use `if not exists` in the migration.
-- The relay caps concurrent calls per process and waits up to 250 ms for a slot before returning 503 `busy`. One org gets at most a quarter of the slots, then 429 `too_many_calls`. An API key can send 120 requests a minute (`requestsPerMinute` in `handlers/api/key.go`). Its database operations have a 2 s deadline. See [docs/decisions.md](docs/decisions.md).
+- The relay caps concurrent calls per process and waits up to 250 ms for a slot before returning 503 `busy`. One org gets at most a quarter of the slots, then 429 `too_many_calls`. An API key can send 120 requests a minute (`RequestsPerMinute` in `handlers/api/key.go`). Its database operations have a 2 s deadline. See [docs/decisions.md](docs/decisions.md).
 - Large backfills run as batched jobs, not inside a migration.
 
 ## Database access
@@ -235,7 +235,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 - It is in beta and pinned in `go.mod`. Don't guess its API from PHP Laravel: use the skills in `.agents/skills/`, which find the docs for the installed version.
 - Every job and command must be listed in its package's `All`, or it never runs.
-- One handler package per resource, with standard actions (`Index`, `Show`, `Store`, `Update`, `Destroy`). Dashboard pages go in `handlers/<resource>`, JSON for programs in `handlers/api/<resource>`, the MCP server in `handlers/api/mcp` *(planned)*. No `v1/` folder: `/v1` comes from `APIPrefix` in `bootstrap/app.go`.
+- One handler package per resource, with standard actions (`Index`, `Show`, `Store`, `Update`, `Destroy`). Dashboard pages go in `handlers/<resource>`, JSON for programs in `handlers/api/<resource>`, the MCP server in `handlers/api/mcp`. No `v1/` folder: `/v1` comes from `APIPrefix` in `bootstrap/app.go`.
 - There is no `middleware/` folder. Check first whether Laravel already has the middleware you need. Our own goes in the handler package of its feature, such as `api.Key` in `handlers/api/key.go` and `orgs.Member` in `handlers/orgs/member.go`, never in `internal/`: domains don't know about web requests. Keep it as thin as a handler: read the request, ask a domain, continue or refuse.
 - Add middleware to a group in `routes/*.go`, or in `bootstrap/app.go` when every web or API route needs it.
 - `TRUSTED_PROXIES` lists every proxy in front of the app (Cloudflare's ranges and the load balancer's network), so `r.IP()` is the visitor. Throttles count by `r.IPNetwork()`, which takes an IPv6 /64 as one visitor; use it in our own limits too. Never set it to `*` behind a CDN.
@@ -258,6 +258,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 - **A provider or tool:** add or edit `internal/catalog/tools/<provider>.yaml` (endpoints, params, prices, injector, `guard`), run the catalog tests. That's normally all. Write an adapter only if the YAML can't express the provider, and explain why in the PR. Relay and billing should not change.
 - **A dashboard page:** component in `resources/js/pages/`, route in `routes/web.go`, entry in `lib/nav.ts`, and a line in `tests/feature/pages_test.go`. Give it a package in `handlers/` once it has data.
+- **Something agents can do over MCP:** the MCP server has three tools (`search_tools`, `describe_tool`, `call_tool`) that share their code and error texts with `handlers/api/tools`; new catalog tools need nothing here. Agents rely on the three tools' names and inputs: only add optional inputs, and give a breaking change a new tool name. `testdata/mcp_tools.json` holds what clients see; `go test ./tests/feature -run MCPTools -args -update-mcp` and then `npm run check:fix` save a wanted change. The server keeps nothing between requests. The MCP library handles messages in its own goroutines, so anything that must hold for every message (time limit, panics, counting) goes in `guard`. Keep the library updated: it has had security fixes.
 - **An endpoint for agents:** edit `api/openapi.yaml` → add the route in `routes/api.go` and a handler in `handlers/api/<resource>` → call a domain → add a test in `tests/feature/`.
 - **A job:** `laravel make:job <Name>`, with a `Handle` that calls one domain method. It must be safe to lose and safe to run twice.
 

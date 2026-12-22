@@ -22,7 +22,7 @@ Green is built, grey is planned, orange is an open decision. The source is an Er
 
 ## One call
 
-1. The agent sends a request to `/v1`. Cloudflare passes it on.
+1. The agent sends a request to `/v1`, over REST or MCP. Cloudflare passes it on.
 2. `api.Key` finds the org for the key, and the throttle counts it.
 3. The handler calls `relay.Forward`.
 4. `relay` resolves the tool in the catalog, reserves the maximum price in `billing`, picks a credential from `accounts`, and has `injectors` add it.
