@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/database/factories"
@@ -34,6 +35,10 @@ func TestCatalogListsAndFiltersTools(t *testing.T) {
 	client.Get("/catalog?category=people").AssertPropCount("tools", people).AssertProp("total", all)
 	client.Get("/catalog?connected=true").AssertPropCount("tools", exa).AssertProp("total", exa)
 	client.Get("/catalog?q=xylophone").AssertPropCount("tools", 0).AssertPropCount("categories", 0)
+	// A search that can't be one is ignored, like other filters that don't fit.
+	for _, q := range []string{"%ff", strings.Repeat("a", 201)} {
+		client.Get("/catalog?q="+q).AssertOK().AssertPropCount("tools", all).AssertProp("filters.q", "")
+	}
 	// An old bookmark shows everything instead of failing.
 	client.Get("/catalog?category=gone&connected=maybe").AssertOK().AssertPropCount("tools", all).AssertProp("filters.category", "")
 }

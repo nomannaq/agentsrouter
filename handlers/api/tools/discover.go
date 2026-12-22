@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"unicode/utf8"
 
 	"go.laravel.com/config"
 	"go.laravel.com/web"
@@ -16,9 +15,6 @@ import (
 	"app/internal/money"
 	"app/services"
 )
-
-// maxQuery is the longest search text, in characters.
-const maxQuery = 200
 
 type toolJSON struct {
 	Provider     string           `json:"provider"`
@@ -165,8 +161,8 @@ func parseQuery(raw string) (query toolQuery, problem string) {
 		value := values.Get(name)
 		switch name {
 		case "q":
-			if !utf8.ValidString(value) || utf8.RuneCountInString(value) > maxQuery {
-				return toolQuery{}, fmt.Sprintf("q can have at most %d characters.", maxQuery)
+			if !catalog.ValidQuery(value) {
+				return toolQuery{}, fmt.Sprintf("q must be valid UTF-8 of at most %d characters.", catalog.MaxQuery)
 			}
 			query.filter.Query = value
 		case "category":

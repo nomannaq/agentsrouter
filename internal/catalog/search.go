@@ -15,6 +15,14 @@ type Filter struct {
 	ProviderID string
 }
 
+// MaxQuery is the longest search text, in characters. Search takes longer the more words it gets.
+const MaxQuery = 200
+
+// ValidQuery reports whether text from outside can be searched for.
+func ValidQuery(q string) bool {
+	return utf8.ValidString(q) && utf8.RuneCountInString(q) <= MaxQuery
+}
+
 // Match is a tool and the provider offering it.
 type Match struct {
 	Provider Provider
@@ -159,17 +167,18 @@ func words(text string) []string {
 	return out
 }
 
-// sameWord also accepts other forms of a word: "scrape" and "scraping", or
-// "verify" and "verification". They share at least four letters, and all but
-// the last one of the shorter word.
-func sameWord(a, b string) bool {
-	if a == b {
+// sameWord also accepts the start of a word, because people see results while
+// they type, and other forms of it: "scrape" and "scraping", or "verify" and
+// "verification". Those share at least four letters, and all but the last one
+// of the shorter word.
+func sameWord(word, query string) bool {
+	if strings.HasPrefix(word, query) {
 		return true
 	}
 	shared := 0
-	for shared < min(len(a), len(b)) && a[shared] == b[shared] {
+	for shared < min(len(word), len(query)) && word[shared] == query[shared] {
 		shared++
 	}
 
-	return shared >= max(4, min(len(a), len(b))-1)
+	return shared >= max(4, min(len(word), len(query))-1)
 }

@@ -99,8 +99,8 @@ func TestUnknownToolFiltersAreRefused(t *testing.T) {
 		"?connected=yes":                 "connected must be true or false.",
 		"?q=a&q=b":                       "Give each filter once.",
 		"?q=%zz":                         "The query string is malformed.",
-		"?q=%ff":                         "q can have at most 200 characters.",
-		"?q=" + strings.Repeat("a", 201): "q can have at most 200 characters.",
+		"?q=%ff":                         "q must be valid UTF-8 of at most 200 characters.",
+		"?q=" + strings.Repeat("a", 201): "q must be valid UTF-8 of at most 200 characters.",
 	} {
 		f.client.WithToken(f.token).GetJSON("/v1/tools" + query).AssertStatus(http.StatusUnprocessableEntity).
 			AssertExactJSON(map[string]any{"error": map[string]string{"code": "invalid_query", "message": message}})

@@ -96,6 +96,9 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if !catalog.ValidQuery(form.Query) {
+		form.Query = ""
+	}
 	if catalog.Category(form.Category).Label() == "" {
 		form.Category = ""
 	}

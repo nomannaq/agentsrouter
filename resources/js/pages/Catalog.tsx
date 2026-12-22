@@ -39,13 +39,15 @@ type Props = {
 function visit({ q, category, connected }: Filters) {
     router.get(
         '/catalog',
-        { ...(q.trim() && { q }), ...(category && { category }), ...(connected && { connected: 'true' }) },
+        // Shorter words are never searched for, so show everything until there are three letters.
+        { ...(q.trim().length > 2 && { q }), ...(category && { category }), ...(connected && { connected: 'true' }) },
         { preserveState: true, preserveScroll: true, replace: true, only: ['tools', 'total', 'categories', 'filters'] },
     );
 }
 
 export default function Catalog({ tools, total, categories, providers, filters, can_manage }: Props) {
-    const [query, setQuery] = useState(filters.q);
+    // What was chosen last. The props lag behind it until the server answers.
+    const [chosen, setChosen] = useState(filters);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(timer.current), []);
     useKeyCheckPoll(
@@ -53,15 +55,11 @@ export default function Catalog({ tools, total, categories, providers, filters, 
         'providers',
     );
 
-    function change(next: Partial<Filters>) {
+    function change(next: Partial<Filters>, delay = 0) {
+        const all = { ...chosen, ...next };
+        setChosen(all);
         clearTimeout(timer.current);
-        visit({ ...filters, q: query, ...next });
-    }
-
-    function search(q: string) {
-        setQuery(q);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => visit({ ...filters, q }), 250);
+        timer.current = setTimeout(() => visit(all), delay);
     }
 
     // A search is one list, best match first. Headings would break that order.
@@ -70,7 +68,7 @@ export default function Catalog({ tools, total, categories, providers, filters, 
     return (
         <>
             <div className="dashboard-toolbar">
-                <p className="max-w-prose text-sm text-muted-foreground">
+                <p className="max-w-md text-sm text-muted-foreground">
                     Calls use your own provider keys, so each provider bills you. The prices here count against your
                     budgets.{!can_manage && ' Ask an owner or admin of this workspace to connect a provider.'}
                 </p>
@@ -80,14 +78,14 @@ export default function Catalog({ tools, total, categories, providers, filters, 
                         aria-label="Search tools"
                         placeholder="What should the tool do?"
                         maxLength={200}
-                        value={query}
-                        onChange={(event) => search(event.target.value)}
+                        value={chosen.q}
+                        onChange={(event) => change({ q: event.target.value }, 250)}
                         className="w-full sm:w-64"
                     />
                     <Button
-                        variant={filters.connected ? 'secondary' : 'outline'}
-                        aria-pressed={filters.connected}
-                        onClick={() => change({ connected: !filters.connected })}
+                        variant={chosen.connected ? 'secondary' : 'outline'}
+                        aria-pressed={chosen.connected}
+                        onClick={() => change({ connected: !chosen.connected })}
                     >
                         Connected only
                     </Button>
@@ -98,7 +96,7 @@ export default function Catalog({ tools, total, categories, providers, filters, 
                 <CategoryFilter
                     categories={categories}
                     total={total}
-                    selected={filters.category}
+                    selected={chosen.category}
                     onSelect={(category) => change({ category })}
                 />
             )}
@@ -127,11 +125,11 @@ export default function Catalog({ tools, total, categories, providers, filters, 
     );
 }
 
-function NoTools({ filters: { q, connected } }: { filters: Filters }) {
+function NoTools({ filters: { q, category, connected } }: { filters: Filters }) {
     if (connected && !q.trim()) {
         return (
             <EmptyState
-                title="No connected tools"
+                title={category ? 'No connected tools in this category' : 'No connected tools'}
                 description="Connect a provider with your own key, and its tools appear here."
             />
         );
@@ -139,7 +137,11 @@ function NoTools({ filters: { q, connected } }: { filters: Filters }) {
 
     return (
         <EmptyState
-            title={q.trim() ? `No tools match “${q.trim()}”` : 'No tools in this category yet'}
+            title={
+                q.trim()
+                    ? `No tools match “${q.trim()}”${category || connected ? ' with these filters' : ''}`
+                    : 'No tools in this category yet'
+            }
             description="Try other words, or tell us which provider you need."
         >
             <RequestProvider />

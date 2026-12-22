@@ -112,7 +112,6 @@ func TestSameWord(t *testing.T) {
 		{"verify", "verifier", true},
 		{"find", "finder", true},
 		{"company", "companie", true},
-		{"web", "webpage", false},
 		{"people", "person", false},
 		{"search", "serp", false},
 		{"data", "date", false},
@@ -120,6 +119,10 @@ func TestSameWord(t *testing.T) {
 		if sameWord(tc.a, tc.b) != tc.want || sameWord(tc.b, tc.a) != tc.want {
 			t.Errorf("sameWord(%q, %q) = %v, want %v", tc.a, tc.b, !tc.want, tc.want)
 		}
+	}
+	// The start of a word finds the word, not the other way round.
+	if !sameWord("webpage", "web") || sameWord("web", "webpage") {
+		t.Error(`"web" must find "webpage", and "webpage" must not find "web"`)
 	}
 }
 
@@ -148,5 +151,14 @@ func TestRareWordsCountMore(t *testing.T) {
 	linkedin, tiktok := slices.Index(got, "aiark/export-person"), slices.Index(got, "scrapecreators/tiktok-profile")
 	if linkedin < 0 || tiktok < 0 || linkedin > tiktok {
 		t.Errorf("results %v, want aiark/export-person before scrapecreators/tiktok-profile", got)
+	}
+}
+
+func TestSearchFindsAWordWhileItIsTyped(t *testing.T) {
+	c := embedded(t)
+	for _, q := range []string{"goo", "goog", "googl", "google"} {
+		if got := ids(c.Search(Filter{Query: q})); !slices.Contains(got, "serpapi/google-search") {
+			t.Errorf("%q found %v, want serpapi/google-search among them", q, got)
+		}
 	}
 }
