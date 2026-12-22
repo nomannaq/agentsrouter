@@ -41,14 +41,14 @@ type Props = {
 // The filters live in the URL, so a view can be shared and survives a reload.
 function visit({ q, category, connected }: Filters) {
     router.get(
-        '/catalog',
+        '/tools',
         // Shorter words are never searched for, so show everything until there are three letters.
         { ...(q.trim().length > 2 && { q }), ...(category && { category }), ...(connected && { connected: 'true' }) },
         { preserveState: true, preserveScroll: true, replace: true, only: ['tools', 'total', 'categories', 'filters'] },
     );
 }
 
-export default function Catalog({ tools, total, categories, providers, filters, can_manage }: Props) {
+export default function Tools({ tools, total, categories, providers, filters, can_manage }: Props) {
     // What was chosen last. The props lag behind it until the server answers.
     const [chosen, setChosen] = useState(filters);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -227,7 +227,7 @@ function ToolRow({
                 <div className="grid min-w-0 gap-0.5">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <Link
-                            href={`/catalog/${provider.id}/${tool.id}`}
+                            href={`/tools/${provider.id}/${tool.id}`}
                             className="text-sm font-medium after:absolute after:inset-0"
                         >
                             {tool.name}

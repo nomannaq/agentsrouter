@@ -7,7 +7,7 @@ Instructions for anyone, human or agent, writing code in this repo. Keep this fi
 agentsrouter.io is one API for agent tools: a catalog of hundreds of third-party tools (search, scraping, enrichment, data APIs and more) that agents or humans call with one key and one prepaid balance, paying per call. It is a Treg-style relay with one addition at its core: **every tool result can be screened for prompt injection before it reaches the agent.**
 
 What v1 does:
-- **Catalog:** tools, endpoints, prices and auth described as data (`internal/catalog/providers/*.yaml`), not code.
+- **Catalog:** tools, endpoints, prices and auth described as data (`internal/catalog/tools/*.yaml`), not code.
 - **Relay:** resolves the tool, picks a credential (customer's own key first, then ours), injects it server-side, forwards the call, meters it.
 - **Billing:** prepaid balance in micro-units (millionths of the currency), reserve before the call, settle after. Top-ups and budgets (spending limits).
 - **Security:** prompt-injection screening of tool results (monitor, annotate, redact or block per org).
@@ -17,13 +17,13 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`; people browse them and connect providers on the Catalog page. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`; people browse them and connect providers on the Tools page. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
 - **Workspace:** the customer-facing name for an org. Use “workspace” in product copy.
 - **Provider:** the outside company (Exa). Not "vendor".
-- **Tool:** one thing a provider offers. **Catalog:** the whole collection.
+- **Tool:** one thing a provider offers. **Catalog:** the whole collection. Use “Tools” for it in product copy: the page is Tools, at `/tools`.
 - **Call:** one request and one answer. v1 has only calls; the dashboard lists them under Activity.
 - **Run** (later): a label grouping the calls of one agent task. **Job** (later): background work you start and check on. **Session** (later): a browser or sandbox that stays open.
 - Say "login session" for a person being signed in.
@@ -64,7 +64,7 @@ resources/views/    the root HTML page
 tests/              feature tests
 internal/
   catalog/          loads and validates catalog YAML; tool lookup, search, prices
-    providers/      one YAML file per provider. Data, reviewed in PRs.
+    tools/          one YAML file per provider. Data, reviewed in PRs.
   money/            the amount type (`Micro`) and `Currency`, shared by every domain
   orgdb/            runs a domain's queries as one org, under row-level security
   accounts/         orgs, members, roles, API keys, stored provider keys
@@ -169,7 +169,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Catalog rules
 
-- One file per provider, `internal/catalog/providers/<provider>.yaml`, validated strictly by the test and again at startup, in `services.New`. `exa.yaml` is the reference example.
+- One file per provider, `internal/catalog/tools/<provider>.yaml`, validated strictly by the test and again at startup, in `services.New`. `exa.yaml` is the reference example.
 - Each tool has one `category`, chosen by what the tool does, from the list in `catalog.go` (`Category.Label` names each one). A provider's categories are those of its tools. Add a category only when no existing one fits a tool.
 - `key_check` is a call the provider documents as free that tells a working key from a bad one (`KeyCheck.Result`). Cite that page in `source` and require an account-specific JSON field on HTTP 200. For any provider, a completed call answered with 2xx marks an unverified key verified. A 401 marks a usable key rejected. List it in `TestKeyChecks`.
 - Each provider's `approval` says whether we may serve it on our key (`resale`) and with a customer's own key (`byok`). Both are off unless set, with evidence and `reviewed_at`; `TestApprovals` lists every approved provider.
@@ -255,7 +255,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Adding things
 
-- **A provider or tool:** add or edit `internal/catalog/providers/<provider>.yaml` (endpoints, params, prices, injector, `guard`), run the catalog tests. That's normally all. Write an adapter only if the YAML can't express the provider, and explain why in the PR. Relay and billing should not change.
+- **A provider or tool:** add or edit `internal/catalog/tools/<provider>.yaml` (endpoints, params, prices, injector, `guard`), run the catalog tests. That's normally all. Write an adapter only if the YAML can't express the provider, and explain why in the PR. Relay and billing should not change.
 - **A dashboard page:** component in `resources/js/pages/`, route in `routes/web.go`, entry in `lib/nav.ts`, and a line in `tests/feature/pages_test.go`. Give it a package in `handlers/` once it has data.
 - **An endpoint for agents:** edit `api/openapi.yaml` → add the route in `routes/api.go` and a handler in `handlers/api/<resource>` → call a domain → add a test in `tests/feature/`.
 - **A job:** `laravel make:job <Name>`, with a `Handle` that calls one domain method. It must be safe to lose and safe to run twice.

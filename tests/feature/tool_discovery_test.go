@@ -57,7 +57,7 @@ func TestToolsAreListed(t *testing.T) {
 		switch {
 		case tool.Connected && tool.ConnectURL != nil:
 			t.Errorf("%s is connected but has a connect_url", tool.id())
-		case !tool.Connected && (tool.ConnectURL == nil || *tool.ConnectURL != "http://localhost/catalog/"+tool.id()):
+		case !tool.Connected && (tool.ConnectURL == nil || *tool.ConnectURL != "http://localhost/tools/"+tool.id()):
 			t.Errorf("%s: connect_url = %v", tool.id(), tool.ConnectURL)
 		}
 	}
@@ -247,7 +247,7 @@ func TestConnectedFollowsTheKeysStateAndWorkspace(t *testing.T) {
 // The API has its own host, so a link built from the request would point there.
 func TestConnectURLIgnoresTheRequestsHost(t *testing.T) {
 	f := newToolFixture(t, laraveltest.Env(map[string]string{"APP_URL": "https://app.example.test/"}))
-	const want = "https://app.example.test/catalog/hunter/email-finder"
+	const want = "https://app.example.test/tools/hunter/email-finder"
 	client := f.client.WithToken(f.token)
 
 	client.GetJSON("http://api.example.test/v1/tools/hunter/email-finder").AssertOK().

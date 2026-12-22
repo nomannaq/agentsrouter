@@ -124,7 +124,7 @@ func describe(r *web.Request, match catalog.Match, connected bool) (toolJSON, er
 // connectURL is the tool's page in the dashboard. It is built from APP_URL and
 // not from the request, whose host is the API's.
 func connectURL(r *web.Request, provider, tool string) string {
-	return config.From(r).App.URL + "/catalog/" + url.PathEscape(provider) + "/" + url.PathEscape(tool)
+	return config.From(r).App.URL + "/tools/" + url.PathEscape(provider) + "/" + url.PathEscape(tool)
 }
 
 func connectedProviders(r *web.Request) (map[string]bool, error) {

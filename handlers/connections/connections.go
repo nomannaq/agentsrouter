@@ -153,7 +153,7 @@ func Checking(provider catalog.Provider, key accounts.ProviderKey, now time.Time
 }
 
 // Store saves a provider key and returns to the page the form was on, because
-// people connect from the Catalog too.
+// people connect from the Tools page too.
 func Store(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, policies.ManageConnections()); err != nil {
 		return web.Fail(err)

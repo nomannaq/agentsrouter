@@ -376,7 +376,7 @@ func TestToolCallRelayErrors(t *testing.T) {
 		{
 			status:  http.StatusForbidden,
 			code:    "credential_required",
-			message: "Someone in the workspace must connect this provider first: http://localhost/catalog/demo/search",
+			message: "Someone in the workspace must connect this provider first: http://localhost/tools/demo/search",
 			setup: func(s *relaySetup) {
 				s.credentials = toolCredentials(func(context.Context, int64, string) (relay.Credential, error) {
 					return relay.Credential{}, relay.ErrNoCredential

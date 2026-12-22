@@ -127,7 +127,7 @@ func Index(r *web.Request) *web.Response {
 		tools = append(tools, tool)
 	}
 
-	return inertia.Render("Catalog", inertia.Props{
+	return inertia.Render("Tools", inertia.Props{
 		"tools":      tools,
 		"total":      len(found),
 		"categories": countCategories(found),

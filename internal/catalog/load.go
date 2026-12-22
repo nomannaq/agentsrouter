@@ -18,12 +18,12 @@ type Catalog struct {
 	providers map[string]Provider
 }
 
-//go:embed providers/*.yaml
+//go:embed tools/*.yaml
 var files embed.FS
 
 // Load returns the read-only catalog of the providers built into the program.
 func Load() (*Catalog, error) {
-	providers, err := fs.Sub(files, "providers")
+	providers, err := fs.Sub(files, "tools")
 	if err != nil {
 		return nil, fmt.Errorf("catalog: open providers: %w", err)
 	}

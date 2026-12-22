@@ -8,7 +8,7 @@ import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatMoney } from '@/lib/money';
-import type { ListedTool } from '@/pages/Catalog';
+import type { ListedTool } from '@/pages/Tools';
 
 type PriceLine = {
     name: string;
@@ -49,7 +49,7 @@ export default function Tool({ tool, provider, can_manage }: Props) {
 
     return (
         <>
-            <TextLink href="/catalog" className="w-fit text-sm">
+            <TextLink href="/tools" className="w-fit text-sm">
                 All tools
             </TextLink>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">

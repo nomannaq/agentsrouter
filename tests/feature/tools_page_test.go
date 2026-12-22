@@ -12,7 +12,7 @@ import (
 	"app/tests"
 )
 
-func TestCatalogListsAndFiltersTools(t *testing.T) {
+func TestToolsPageListsAndFiltersTools(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	svc := services.From(client.Context())
@@ -25,37 +25,37 @@ func TestCatalogListsAndFiltersTools(t *testing.T) {
 	all, people := count(catalog.Filter{}), count(catalog.Filter{Category: catalog.CategoryPeople})
 	exa := count(catalog.Filter{ProviderID: "exa"})
 
-	client.Get("/catalog").AssertOK().AssertInertia("Catalog").
+	client.Get("/tools").AssertOK().AssertInertia("Tools").
 		AssertPropCount("tools", all).AssertProp("total", all).AssertProp("can_manage", true).
 		AssertProp("categories.0.value", "search").AssertProp("categories.0.count", count(catalog.Filter{Category: catalog.CategorySearch})).
 		AssertProp("providers.exa.connected", true).AssertProp("providers.hunter.connected", false).
 		AssertDontSee(connectionFixture)
-	client.Get("/catalog?q=google+maps").AssertProp("tools.0.category.value", "location").AssertProp("filters.q", "google maps")
+	client.Get("/tools?q=google+maps").AssertProp("tools.0.category.value", "location").AssertProp("filters.q", "google maps")
 	// The other categories keep their counts when one is chosen.
-	client.Get("/catalog?category=people").AssertPropCount("tools", people).AssertProp("total", all)
-	client.Get("/catalog?connected=true").AssertPropCount("tools", exa).AssertProp("total", exa)
-	client.Get("/catalog?q=xylophone").AssertPropCount("tools", 0).AssertPropCount("categories", 0)
+	client.Get("/tools?category=people").AssertPropCount("tools", people).AssertProp("total", all)
+	client.Get("/tools?connected=true").AssertPropCount("tools", exa).AssertProp("total", exa)
+	client.Get("/tools?q=xylophone").AssertPropCount("tools", 0).AssertPropCount("categories", 0)
 	// A search that can't be one is ignored, like other filters that don't fit.
 	for _, q := range []string{"%ff", strings.Repeat("a", 201)} {
-		client.Get("/catalog?q="+q).AssertOK().AssertPropCount("tools", all).AssertProp("filters.q", "")
+		client.Get("/tools?q="+q).AssertOK().AssertPropCount("tools", all).AssertProp("filters.q", "")
 	}
 	// An old bookmark shows everything instead of failing.
-	client.Get("/catalog?category=gone&connected=maybe").AssertOK().AssertPropCount("tools", all).AssertProp("filters.category", "")
+	client.Get("/tools?category=gone&connected=maybe").AssertOK().AssertPropCount("tools", all).AssertProp("filters.category", "")
 }
 
-func TestCatalogShowsATool(t *testing.T) {
+func TestToolsPageShowsATool(t *testing.T) {
 	client := tests.New(t)
 	owner, _ := tests.VerifiedUser(t, client)
 
-	client.Get("/catalog/exa/search").AssertRedirect("/login")
+	client.Get("/tools/exa/search").AssertRedirect("/login")
 	client = client.ActingAs(&owner)
-	client.Get("/catalog/exa/search").AssertOK().AssertInertia("Tool").AssertSee("Web search by Exa").
+	client.Get("/tools/exa/search").AssertOK().AssertInertia("Tool").AssertSee("Web search by Exa").
 		AssertProp("tool.params.0.name", "query").AssertProp("tool.params.0.required", true).
 		AssertProp("tool.example_charge_micro", 7000).AssertProp("tool.fixed_price", false).
 		AssertProp("tool.call_url", "http://example.com/v1/tools/exa/search").
 		AssertProp("provider.connected", false).AssertProp("provider.key_state", "").
 		AssertPropMissing("tool.cost").AssertPropMissing("provider.auth").AssertDontSee("api.exa.ai")
-	for _, path := range []string{"/catalog/exa/nothing", "/catalog/nobody/search", "/catalog/decodo/scrape"} {
+	for _, path := range []string{"/tools/exa/nothing", "/tools/nobody/search", "/tools/decodo/scrape"} {
 		client.Get(path).AssertNotFound()
 	}
 }
@@ -65,17 +65,17 @@ func TestToolParametersIncludeNestedOnes(t *testing.T) {
 	owner, _ := tests.VerifiedUser(t, client)
 	client = client.ActingAs(&owner)
 
-	client.Get("/catalog/valyu/contents").AssertOK().
+	client.Get("/tools/valyu/contents").AssertOK().
 		AssertProp("tool.params.0.name", "urls").AssertProp("tool.params.0.type", "array").
 		AssertProp("tool.params.1.name", "urls[]").AssertProp("tool.params.1.type", "string")
 }
 
-func TestAKeySavedFromTheCatalogReturnsThere(t *testing.T) {
+func TestAKeySavedFromTheToolsPageReturnsThere(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	member := client.Create(factories.User)
 	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
-	const page = "/catalog?category=search"
+	const page = "/tools?category=search"
 	form := url.Values{"provider_id": {"exa"}, "key": {connectionFixture}}
 
 	client.ActingAs(&member).Get(page).AssertProp("can_manage", false)
@@ -85,10 +85,10 @@ func TestAKeySavedFromTheCatalogReturnsThere(t *testing.T) {
 	client.WithoutRedirects().From(page).Post("/connections", form).AssertRedirect(page)
 	client.Get(page).AssertProp("providers.exa.connected", true).AssertFlash("status", "Key saved.")
 	// A page on another site can't be the way back.
-	client.WithoutRedirects().WithHeader("Referer", "https://evil.example/catalog").Post("/connections", form).AssertRedirect(page)
+	client.WithoutRedirects().WithHeader("Referer", "https://evil.example/tools").Post("/connections", form).AssertRedirect(page)
 }
 
-func TestCatalogShowsEachKeyState(t *testing.T) {
+func TestToolsPageShowsEachKeyState(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	svc := services.From(client.Context()).Accounts
@@ -100,7 +100,7 @@ func TestCatalogShowsEachKeyState(t *testing.T) {
 	client = client.ActingAs(&owner)
 	shows := func(state string, connected bool) {
 		t.Helper()
-		client.Get("/catalog/exa/search").AssertProp("provider.key_state", state).AssertProp("provider.connected", connected)
+		client.Get("/tools/exa/search").AssertProp("provider.key_state", state).AssertProp("provider.connected", connected)
 	}
 
 	shows("unverified", true)
