@@ -9,6 +9,7 @@ import (
 
 	"app/handlers/api"
 	"app/handlers/api/keys"
+	"app/handlers/api/mcp"
 	"app/handlers/api/tools"
 )
 
@@ -27,6 +28,8 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/tools/{provider}/{tool}", tools.Show).Name("api.tools.show")
 		route.Post("/tools/{provider}/{tool}", tools.Call).Middleware(web.MiddlewareFunc(tools.RawInput)).
 			Name("api.tools.call").Timeout(ToolCallTimeout)
+		// Every method, so that the ones MCP dropped get a 405 and not a 404.
+		route.Handle("/mcp", mcp.Handler(ToolCallTimeout)).Name("api.mcp")
 	})
 }
 

@@ -2,6 +2,7 @@
 package tools
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -69,48 +70,70 @@ func Call(r *web.Request) *web.Response {
 }
 
 func callError(r *web.Request, err error) *web.Response {
+	problem, ok := CallProblem(r, err, r.PathValue("provider"), r.PathValue("tool"))
+	if !ok {
+		return web.Fail(err)
+	}
+	response := api.ErrorResponse(problem.Status, problem.Code, problem.Message)
+	if problem.RetryAfter != "" {
+		response.WithHeader("Retry-After", problem.RetryAfter)
+	}
+	return response
+}
+
+// Problem is a failed call in words an agent can act on. RetryAfter is in
+// seconds, and empty when waiting doesn't help.
+type Problem struct {
+	Status                    int
+	Code, Message, RetryAfter string
+}
+
+// CallProblem explains an error from relay.Forward. It is false for an error
+// that agents must not see.
+func CallProblem(ctx context.Context, err error, provider, tool string) (Problem, bool) {
 	switch {
 	case errors.Is(err, relay.ErrToolNotFound):
-		return toolNotFound()
+		return Problem{Status: http.StatusNotFound, Code: "tool_not_found", Message: noSuchTool}, true
 	case errors.Is(err, relay.ErrInvalidArgs):
 		message := "Invalid arguments."
 		var invalid *relay.InvalidArgsError
 		if errors.As(err, &invalid) {
-			message = truncateDetail(invalid.Detail)
+			message = Truncate(invalid.Detail, 300)
 		}
-		return api.ErrorResponse(http.StatusUnprocessableEntity, "invalid_arguments", message)
+		return Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_arguments", Message: message}, true
 	case errors.Is(err, relay.ErrUnpriced):
-		return api.ErrorResponse(http.StatusServiceUnavailable, "tool_unavailable", "This tool can't be called right now.")
+		return Problem{Status: http.StatusServiceUnavailable, Code: "tool_unavailable", Message: "This tool can't be called right now."}, true
 	case errors.Is(err, relay.ErrBusy):
-		return api.ErrorResponse(http.StatusServiceUnavailable, "busy", "Too many calls right now. Retry shortly.").
-			WithHeader("Retry-After", "1")
+		return Problem{http.StatusServiceUnavailable, "busy", "Too many calls right now. Retry shortly.", "1"}, true
 	case errors.Is(err, relay.ErrTooManyCalls):
-		return api.ErrorResponse(http.StatusTooManyRequests, "too_many_calls",
-			"This workspace has too many calls running. Retry when one of them finishes.").
-			WithHeader("Retry-After", "1")
+		return Problem{http.StatusTooManyRequests, "too_many_calls",
+			"This workspace has too many calls running. Retry when one of them finishes.", "1"}, true
 	case errors.Is(err, relay.ErrCredentialRequired):
-		return api.ErrorResponse(http.StatusForbidden, "credential_required", "Someone in the workspace must connect this provider first: "+
-			connectURL(r, r.PathValue("provider"), r.PathValue("tool")))
+		return Problem{Status: http.StatusForbidden, Code: "credential_required",
+			Message: "Someone in the workspace must connect this provider first: " + connectURL(ctx, provider, tool)}, true
 	case errors.Is(err, relay.ErrBudgetExceeded):
-		return api.ErrorResponse(http.StatusPaymentRequired, "budget_exceeded", budgetMessage(err))
+		return Problem{Status: http.StatusPaymentRequired, Code: "budget_exceeded", Message: budgetMessage(err)}, true
 	case errors.Is(err, relay.ErrProviderTimeout):
-		return api.ErrorResponse(http.StatusGatewayTimeout, "provider_timeout", "The provider didn't answer in time.")
+		return Problem{Status: http.StatusGatewayTimeout, Code: "provider_timeout", Message: "The provider didn't answer in time."}, true
 	case errors.Is(err, relay.ErrProviderUnreachable):
-		return api.ErrorResponse(http.StatusBadGateway, "provider_unreachable", "The provider couldn't be reached.")
+		return Problem{Status: http.StatusBadGateway, Code: "provider_unreachable", Message: "The provider couldn't be reached."}, true
 	case errors.Is(err, relay.ErrResponseTooLarge):
-		return api.ErrorResponse(http.StatusBadGateway, "provider_response_too_large", "The provider's answer was too large.")
+		return Problem{Status: http.StatusBadGateway, Code: "provider_response_too_large", Message: "The provider's answer was too large."}, true
 	case errors.Is(err, relay.ErrResponseUndecodable):
-		return api.ErrorResponse(http.StatusBadGateway, "provider_response_unreadable", "The provider's answer was in an encoding we can't read.")
+		return Problem{Status: http.StatusBadGateway, Code: "provider_response_unreadable",
+			Message: "The provider's answer was in an encoding we can't read."}, true
 	case errors.Is(err, relay.ErrCanceled):
 		const statusClientClosedRequest = 499
-		return api.ErrorResponse(statusClientClosedRequest, "canceled", "The request was canceled.")
+		return Problem{Status: statusClientClosedRequest, Code: "canceled", Message: "The request was canceled."}, true
 	default:
-		return web.Fail(err)
+		return Problem{}, false
 	}
 }
 
+const noSuchTool = "No such tool."
+
 func toolNotFound() *web.Response {
-	return api.ErrorResponse(http.StatusNotFound, "tool_not_found", "No such tool.")
+	return api.ErrorResponse(http.StatusNotFound, "tool_not_found", noSuchTool)
 }
 
 // budgetMessage names the budget, because an agent can't fix it but must tell someone who can.
@@ -127,14 +150,13 @@ func budgetMessage(err error) string {
 		owner, exceeded.Limit.Decimal(), exceeded.Currency, exceeded.ResetsAt.UTC().Format(time.RFC3339))
 }
 
-func truncateDetail(message string) string {
-	const maxDetail = 300
-	if len(message) <= maxDetail {
-		return message
+// Truncate cuts text to at most limit bytes, between two characters.
+func Truncate(text string, limit int) string {
+	if len(text) <= limit {
+		return text
 	}
-	end := maxDetail
-	for !utf8.RuneStart(message[end]) {
-		end--
+	for !utf8.RuneStart(text[limit]) {
+		limit--
 	}
-	return message[:end]
+	return text[:limit]
 }

@@ -67,11 +67,25 @@ func (Key) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 
-	if _, err := rate.Attempt(r, requestsKey+strconv.FormatInt(keyID, 10), rate.PerMinute(requestsPerMinute)); err != nil {
-		return rateLimited(err, fmt.Sprintf("Too many requests. An API key can send %d a minute.", requestsPerMinute))
+	r = withCredential(r, orgID, keyID)
+	if err := CountRequest(r); err != nil {
+		return rateLimited(err, TooManyRequests)
 	}
 
-	return next(withCredential(r, orgID, keyID))
+	return next(r)
+}
+
+// TooManyRequests tells an agent why CountRequest refused it.
+var TooManyRequests = fmt.Sprintf("Too many requests. An API key can send %d a minute.", requestsPerMinute)
+
+// CountRequest counts one more request for the current API key. It returns a
+// *rate.TooManyAttemptsError when the key is over its limit. Key counts every
+// HTTP request; only one that carries several requests has to count the rest.
+func CountRequest(ctx context.Context) error {
+	_, keyID := Current(ctx)
+	_, err := rate.Attempt(ctx, requestsKey+strconv.FormatInt(keyID, 10), rate.PerMinute(requestsPerMinute))
+
+	return err
 }
 
 // rateLimited says when to retry, or fails the request when err isn't a limit.
