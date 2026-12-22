@@ -1,3 +1,5 @@
+import { PlugIcon } from '@solar-icons/react/linear';
+
 import { CopyCode } from '@/components/copy-code';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
-import { type Guide, guides } from './guides';
+import { type Guide, guides, type Logo } from './guides';
 
 /** An app someone connected by signing in. */
 export type ConnectedApp = {
@@ -28,18 +30,43 @@ const firstPrompt = 'Use AgentsRouter to find a tool that searches the web, and 
 /** The apps we have steps for, each with a button that shows them. */
 export function ConnectApp({ url, className }: { url: string; className?: string }) {
     return (
-        <ul className={cn('grid gap-3', className)}>
-            {guides.map((guide) => (
-                <li key={guide.name} className="surface-frame flex min-w-0 items-center gap-3 bg-card p-3">
-                    <guide.icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium">{guide.name}</p>
-                        <p className="text-xs text-muted-foreground">{guide.kind}</p>
-                    </div>
-                    <Steps guide={guide} url={url} />
-                </li>
-            ))}
-        </ul>
+        <div className="grid gap-2">
+            <ul className={cn('grid gap-3', className)}>
+                {guides.map((guide) => (
+                    <li key={guide.name} className="surface-frame flex min-w-0 items-center gap-3 bg-card p-3">
+                        <AppLogo logo={guide.logo} />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium">{guide.name}</p>
+                            <p className="text-xs text-muted-foreground">{guide.kind}</p>
+                        </div>
+                        <Steps guide={guide} url={url} />
+                    </li>
+                ))}
+            </ul>
+            <p className="text-xs text-muted-foreground">
+                Names and logos belong to their owners. We are not affiliated with them.
+            </p>
+        </div>
+    );
+}
+
+function AppLogo({ logo }: { logo?: Logo }) {
+    if (!logo) {
+        return (
+            <span className="grid size-10 shrink-0 place-items-center text-muted-foreground">
+                <PlugIcon aria-hidden className="size-6" />
+            </span>
+        );
+    }
+    // A spaced file is drawn larger, so that its logo is as big as the others. The space
+    // reaches into the row's padding and gap, which are wider, so it stays empty.
+    const size = logo.spaced ? 'size-14 -m-2 max-w-none shrink-0' : 'size-8 m-1 shrink-0';
+
+    return (
+        <>
+            <img src={logo.src} alt="" className={cn(size, logo.dark && 'dark:hidden')} />
+            {logo.dark && <img src={logo.dark} alt="" className={cn(size, 'hidden dark:block')} />}
+        </>
     );
 }
 

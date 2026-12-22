@@ -1,15 +1,29 @@
-import type { IconProps } from '@solar-icons/react/lib/types';
-import { ChatRoundDotsIcon, CodeIcon, CommandIcon, PlugIcon } from '@solar-icons/react/linear';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { TextLink } from '@/components/text-link';
 
+import claude from '../../../images/apps/claude.svg';
+import claudeCode from '../../../images/apps/claude-code.svg';
+import grokBuild from '../../../images/apps/grok-build.svg';
+import openaiBlack from '../../../images/apps/openai-black.svg';
+import openaiWhite from '../../../images/apps/openai-white.svg';
+import vscode from '../../../images/apps/vscode.svg';
+
 export type Step = { text: ReactNode; code?: string; label?: string };
+
+export type Logo = {
+    src: string;
+    /** The file for the dark theme, when the other one would disappear in it. */
+    dark?: string;
+    /** The file has empty space around the logo, half its width in all. */
+    spaced?: boolean;
+};
 
 export type Guide = {
     name: string;
     kind: string;
-    icon: ComponentType<IconProps>;
+    /** Where the files are from, and the owners' rules: resources/images/apps/SOURCES.md. */
+    logo?: Logo;
     /** Who can do this, or what comes with it. */
     note?: string;
     steps: (url: string) => Step[];
@@ -28,6 +42,8 @@ function External({ href, children }: { href: string; children: ReactNode }) {
     );
 }
 
+const openai: Logo = { src: openaiBlack, dark: openaiWhite, spaced: true };
+
 const allow = 'Your browser opens. Log in here if it asks, and choose Allow.';
 
 // From each app's own documentation, read on 2026-12-23. Check again when someone says a step is wrong:
@@ -42,7 +58,7 @@ export const guides: Guide[] = [
     {
         name: 'Claude',
         kind: 'Chat app',
-        icon: ChatRoundDotsIcon,
+        logo: { src: claude },
         note: 'On a Team or Enterprise plan, an owner of the organization adds it once. Everyone else then finds it under Connectors and chooses Connect.',
         steps: (url) => [
             {
@@ -64,7 +80,7 @@ export const guides: Guide[] = [
     {
         name: 'Claude Code',
         kind: 'Terminal',
-        icon: CommandIcon,
+        logo: { src: claudeCode },
         steps: (url) => [
             {
                 text: 'Run this in your terminal. It works in all your projects.',
@@ -77,7 +93,7 @@ export const guides: Guide[] = [
     {
         name: 'ChatGPT',
         kind: 'Chat app',
-        icon: ChatRoundDotsIcon,
+        logo: openai,
         note: 'OpenAI offers this on Business, Enterprise and Edu plans, on the web. Your ChatGPT workspace may only let admins add it.',
         steps: (url) => [
             {
@@ -100,7 +116,7 @@ export const guides: Guide[] = [
     {
         name: 'Codex',
         kind: 'Terminal',
-        icon: CommandIcon,
+        logo: openai,
         note: 'The Codex app and editor extension share this setup. Restart them to see it.',
         steps: (url) => [
             {
@@ -116,9 +132,9 @@ export const guides: Guide[] = [
         ],
     },
     {
-        name: 'VS Code',
+        name: 'Visual Studio Code',
         kind: 'Code editor',
-        icon: CodeIcon,
+        logo: { src: vscode },
         steps: (url) => [
             { text: 'Open the Command Palette, run “MCP: Add Server” and choose HTTP.' },
             { text: 'Paste this address, and name it agentsrouter.', code: url, label: 'address' },
@@ -128,7 +144,7 @@ export const guides: Guide[] = [
     {
         name: 'Grok Build',
         kind: 'Formerly Cursor',
-        icon: CodeIcon,
+        logo: { src: grokBuild },
         note: 'It can’t sign in to AgentsRouter yet, so it uses an API key.',
         steps: (url) => [
             {
@@ -158,7 +174,6 @@ export const guides: Guide[] = [
     {
         name: 'Another app',
         kind: 'Anything that supports MCP',
-        icon: PlugIcon,
         steps: (url) => [
             { text: 'Add a remote MCP server with this address.', code: url, label: 'address' },
             {
