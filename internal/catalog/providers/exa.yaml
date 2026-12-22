@@ -11,7 +11,7 @@ approval:
 tools:
   - id: search
     name: Web search
-    description: Search the web with Exa.
+    description: Ranked web pages with their titles and links. Lite mode is faster and costs less.
     category: search
     method: POST
     path: /search

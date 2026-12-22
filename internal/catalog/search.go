@@ -170,7 +170,8 @@ func words(text string) []string {
 // sameWord also accepts the start of a word, because people see results while
 // they type, and other forms of it: "scrape" and "scraping", or "verify" and
 // "verification". Those share at least four letters, and all but the last one
-// of the shorter word.
+// of the shorter word. Four aren't enough when the lengths are far apart:
+// "link" isn't "linkedin".
 func sameWord(word, query string) bool {
 	if strings.HasPrefix(word, query) {
 		return true
@@ -178,6 +179,10 @@ func sameWord(word, query string) bool {
 	shared := 0
 	for shared < min(len(word), len(query)) && word[shared] == query[shared] {
 		shared++
+	}
+
+	if shared == 4 && max(len(word), len(query))-min(len(word), len(query)) > 3 {
+		return false
 	}
 
 	return shared >= max(4, min(len(word), len(query))-1)

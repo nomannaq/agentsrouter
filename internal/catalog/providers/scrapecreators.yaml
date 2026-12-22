@@ -16,7 +16,7 @@ approval:
 tools:
   - id: tiktok-profile
     name: TikTok profile
-    description: Public profile and stats of a TikTok account.
+    description: Public profile and stats of a TikTok account, by handle or user ID.
     category: social
     method: GET
     path: /tiktok/profile
@@ -35,7 +35,7 @@ tools:
       price: *scrapecreators_credit
   - id: instagram-profile
     name: Instagram profile
-    description: Public profile and recent posts of an Instagram account.
+    description: Public profile, recent posts and related accounts of an Instagram account.
     category: social
     method: GET
     path: /instagram/profile

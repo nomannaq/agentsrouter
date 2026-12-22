@@ -21,7 +21,7 @@ key_check:
 tools:
   - id: search
     name: Web search
-    description: Search the web with Keenable.
+    description: Search the web by meaning. Returns an excerpt of each page, chosen for your query.
     category: search
     method: POST
     path: /search

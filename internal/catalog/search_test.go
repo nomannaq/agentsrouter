@@ -124,6 +124,9 @@ func TestSameWord(t *testing.T) {
 	if !sameWord("webpage", "web") || sameWord("web", "webpage") {
 		t.Error(`"web" must find "webpage", and "webpage" must not find "web"`)
 	}
+	if !sameWord("linkedin", "link") || sameWord("link", "linkedin") {
+		t.Error(`"link" must find "linkedin", and "linkedin" must not find "link"`)
+	}
 }
 
 func TestExampleCharge(t *testing.T) {
@@ -160,5 +163,19 @@ func TestSearchFindsAWordWhileItIsTyped(t *testing.T) {
 		if got := ids(c.Search(Filter{Query: q})); !slices.Contains(got, "serpapi/google-search") {
 			t.Errorf("%q found %v, want serpapi/google-search among them", q, got)
 		}
+	}
+}
+
+// Several tools share a name, so the description has to tell them apart.
+func TestDescriptionsTellToolsApart(t *testing.T) {
+	seen := map[string]string{}
+	for _, m := range embedded(t).Search(Filter{}) {
+		id := m.Provider.ID + "/" + m.Tool.ID
+		// Without the provider's name, "Search the web with Exa." says what every search tool does.
+		text := strings.ToLower(strings.ReplaceAll(m.Tool.Description, m.Provider.Name, ""))
+		if other, ok := seen[text]; ok {
+			t.Errorf("%s and %s have the same description: %q", other, id, m.Tool.Description)
+		}
+		seen[text] = id
 	}
 }

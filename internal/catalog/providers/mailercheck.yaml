@@ -15,7 +15,7 @@ approval:
 tools:
   - id: verify
     name: Verify an email
-    description: Check whether an email address can receive mail.
+    description: Get one plain status for an email address, such as valid, typo, disposable or catch-all.
     category: email-verification
     method: POST
     path: /check/single

@@ -16,7 +16,7 @@ approval:
 tools:
   - id: google-search
     name: Google search
-    description: Google web results as JSON, up to 10 per call.
+    description: Up to 10 Google results per call, with AI overviews and related questions when Google shows them.
     category: search
     method: GET
     path: /search/

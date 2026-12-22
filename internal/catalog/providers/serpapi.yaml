@@ -17,7 +17,7 @@ key_check:
 tools:
   - id: google-search
     name: Google search
-    description: Search Google and return structured results, including organic and local results.
+    description: Google results with local places, knowledge panels and related questions, for a location you choose.
     category: search
     method: GET
     path: /search

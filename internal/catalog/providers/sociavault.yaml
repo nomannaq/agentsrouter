@@ -14,7 +14,7 @@ approval:
 tools:
   - id: tiktok-profile
     name: TikTok profile
-    description: Public profile and stats of a TikTok account.
+    description: Public profile and stats of a TikTok account, by handle.
     category: social
     method: GET
     path: /tiktok/profile
@@ -32,7 +32,7 @@ tools:
       price: *sociavault_credit
   - id: instagram-profile
     name: Instagram profile
-    description: Public profile of an Instagram account.
+    description: Public profile and recent posts of an Instagram account.
     category: social
     method: GET
     path: /instagram/profile
@@ -50,7 +50,7 @@ tools:
       price: *sociavault_credit
   - id: youtube-channel
     name: YouTube channel
-    description: Details of a YouTube channel. Pass one of channelId, handle or url.
+    description: Subscribers, views, description and links of a YouTube channel. Pass one of channelId, handle or url.
     category: social
     method: GET
     path: /youtube/channel
@@ -69,7 +69,7 @@ tools:
       price: *sociavault_credit
   - id: google-search
     name: Google search
-    description: Google web results, one page per call.
+    description: Titles, links and descriptions from one page of Google results, by country or date.
     category: search
     method: GET
     path: /google/search
