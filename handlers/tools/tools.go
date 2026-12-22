@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -19,6 +20,7 @@ import (
 	"app/internal/accounts"
 	"app/internal/catalog"
 	"app/internal/money"
+	"app/models"
 	"app/policies"
 	"app/services"
 )
@@ -87,6 +89,13 @@ type shownParam struct {
 	MaxLength   *int              `json:"max_length"`
 	MinItems    *int              `json:"min_items"`
 	MaxItems    *int              `json:"max_items"`
+}
+
+// linkedWorkspace is the workspace a link was made for, when it isn't the current one.
+type linkedWorkspace struct {
+	// ID and Name are empty when the person isn't in that workspace.
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
 }
 
 // Index lists the tools, narrowed by the filters in the URL. A filter that
@@ -160,6 +169,10 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	linked, err := otherWorkspace(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	head.Merge(r, head.Head{Title: tool.Name + " by " + match.Provider.Name})
 
 	return inertia.Render("Tool", inertia.Props{
@@ -171,9 +184,31 @@ func Show(r *web.Request) *web.Response {
 			Example:        match.Tool.Example,
 			CallURL:        callURL,
 		},
-		"provider":   providers[match.Provider.ID],
-		"can_manage": can,
+		"provider":         providers[match.Provider.ID],
+		"can_manage":       can,
+		"linked_workspace": linked,
 	})
+}
+
+// otherWorkspace returns the workspace named in the link an agent gave the
+// person, or nil when they are in it already. The page asks before switching: a
+// key saved in the wrong workspace wouldn't help the agent.
+func otherWorkspace(r *web.Request) (*linkedWorkspace, error) {
+	id := r.URL.Query().Get("workspace")
+	if current, _ := orgs.Current(r); id == "" || id == strconv.FormatInt(current, 10) {
+		return nil, nil
+	}
+	rows, err := services.From(r).Accounts.Orgs(r, models.CurrentUser(r).ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if strconv.FormatInt(row.ID, 10) == id {
+			return &linkedWorkspace{ID: row.ID, Name: row.Name}, nil
+		}
+	}
+
+	return &linkedWorkspace{}, nil
 }
 
 func list(match catalog.Match) (listedTool, error) {

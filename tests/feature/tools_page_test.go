@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -119,4 +120,31 @@ func TestToolsPageShowsEachKeyState(t *testing.T) {
 		t.Fatal(err)
 	}
 	shows("invalid", false)
+}
+
+func TestAConnectLinkAsksToSwitchWorkspace(t *testing.T) {
+	client := tests.New(t)
+	user, first := tests.VerifiedUser(t, client)
+	second, err := tests.Accounts(t).CreateOrg(client.Context(), user.ID, "Second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, foreign := tests.VerifiedUser(t, client)
+	client = client.ActingAs(&user)
+	link := func(workspace any) string { return fmt.Sprintf("/tools/exa/search?workspace=%v", workspace) }
+
+	for _, path := range []string{"/tools/exa/search", link(first)} {
+		client.Get(path).AssertOK().AssertProp("linked_workspace", nil)
+	}
+	// Opening the link changes nothing yet.
+	client.Get(link(second)).AssertProp("linked_workspace.name", "Second").AssertProp("current_org_id", first)
+	// Another customer's workspace looks the same as one that doesn't exist.
+	for _, workspace := range []any{foreign, 1 << 60, "nope"} {
+		client.Get(link(workspace)).AssertOK().AssertProp("linked_workspace.id", 0).AssertProp("linked_workspace.name", "")
+	}
+
+	client.WithoutRedirects().From(link(second)).Post(fmt.Sprintf("/orgs/%d/switch?back", second), nil).AssertRedirect(link(second))
+	client.Get(link(second)).AssertProp("linked_workspace", nil).AssertProp("current_org_id", second)
+	client.WithoutRedirects().WithHeader("Referer", "https://evil.example/").Post(fmt.Sprintf("/orgs/%d/switch?back", first), nil).
+		AssertRedirect(link(second))
 }

@@ -122,9 +122,12 @@ func describe(r *web.Request, match catalog.Match, connected bool) (toolJSON, er
 }
 
 // connectURL is the tool's page in the dashboard. It is built from APP_URL and
-// not from the request, whose host is the API's.
+// not from the request, whose host is the API's. It names the API key's
+// workspace, because the person may be working in another one.
 func connectURL(r *web.Request, provider, tool string) string {
-	return config.From(r).App.URL + "/tools/" + url.PathEscape(provider) + "/" + url.PathEscape(tool)
+	orgID, _ := api.Current(r)
+
+	return fmt.Sprintf("%s/tools/%s/%s?workspace=%d", config.From(r).App.URL, url.PathEscape(provider), url.PathEscape(tool), orgID)
 }
 
 func connectedProviders(r *web.Request) (map[string]bool, error) {

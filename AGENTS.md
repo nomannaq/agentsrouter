@@ -147,7 +147,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation. After it come optional invite and API key steps; skipped steps stay on the Overview checklist, which is worked out from what exists, never from an "onboarded" flag.
 - Agents use our API keys (`ar_live_` + random + checksum): store the display prefix and an HMAC-SHA256 hash keyed with `API_KEY_SECRET`, never the key. The app refuses to start without that secret.
 - Stored provider keys are sealed with AES-256-GCM using `PROVIDER_KEYS` (never `APP_KEY`), bound to their org, provider and row; the app refuses to start without it.
-- Links to the dashboard in API answers are built from `APP_URL` (`config.From(r).App.URL`): inside a request, Laravel's `urls` uses the request's host, which is the API's.
+- Links to the dashboard in API answers are built from `APP_URL` (`config.From(r).App.URL`): inside a request, Laravel's `urls` uses the request's host, which is the API's. They carry `?workspace=<org id>`, and the page asks before it switches; a link never switches by itself.
 - Every query for customer data is scoped by the `org_id` from the verified credential or login session, never one taken from the request.
 
 ## Money and state rules (do not break)

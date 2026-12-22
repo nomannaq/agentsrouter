@@ -302,6 +302,7 @@ components:
           format: uri
           description: |
             Only when `connected` is false. Give it to a person in the workspace, who can add the key there.
+            It names your API key's workspace, so someone in several is asked to switch to the right one.
             Never ask for the key itself.
     ToolDetail:
       allOf:

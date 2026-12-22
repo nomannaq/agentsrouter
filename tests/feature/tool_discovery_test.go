@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -57,7 +58,7 @@ func TestToolsAreListed(t *testing.T) {
 		switch {
 		case tool.Connected && tool.ConnectURL != nil:
 			t.Errorf("%s is connected but has a connect_url", tool.id())
-		case !tool.Connected && (tool.ConnectURL == nil || *tool.ConnectURL != "http://localhost/tools/"+tool.id()):
+		case !tool.Connected && (tool.ConnectURL == nil || *tool.ConnectURL != fmt.Sprintf("http://localhost/tools/%s?workspace=%d", tool.id(), f.orgID)):
 			t.Errorf("%s: connect_url = %v", tool.id(), tool.ConnectURL)
 		}
 	}
@@ -247,7 +248,7 @@ func TestConnectedFollowsTheKeysStateAndWorkspace(t *testing.T) {
 // The API has its own host, so a link built from the request would point there.
 func TestConnectURLIgnoresTheRequestsHost(t *testing.T) {
 	f := newToolFixture(t, laraveltest.Env(map[string]string{"APP_URL": "https://app.example.test/"}))
-	const want = "https://app.example.test/tools/hunter/email-finder"
+	want := fmt.Sprintf("https://app.example.test/tools/hunter/email-finder?workspace=%d", f.orgID)
 	client := f.client.WithToken(f.token)
 
 	client.GetJSON("http://api.example.test/v1/tools/hunter/email-finder").AssertOK().
