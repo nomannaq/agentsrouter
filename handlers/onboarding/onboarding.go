@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/handlers/authorizations"
 	"app/handlers/orgs"
 	"app/internal/accounts"
 	"app/models"
@@ -59,7 +60,8 @@ func Show(r *web.Request) *web.Response {
 	})
 }
 
-// Store creates the organisation, switches the dashboard to it, and goes on to the optional steps.
+// Store creates the organisation, switches the dashboard to it, and goes on to the
+// optional steps, or back to the app that someone was connecting.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[orgs.NameForm]()
 	if err != nil {
@@ -73,6 +75,10 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	orgs.SetCurrent(r, id)
+
+	if path, ok := authorizations.PullReturn(r); ok {
+		return web.Redirect(path)
+	}
 
 	return web.RedirectRoute("onboarding.invite")
 }
@@ -100,6 +106,9 @@ func Join(r *web.Request) *web.Response {
 
 	orgs.SetCurrent(r, view.OrgID)
 	inertia.Flash(r, "status", "You joined "+view.OrgName+".")
+	if path, ok := authorizations.PullReturn(r); ok {
+		return web.Redirect(path)
+	}
 
 	return web.RedirectRoute("dashboard")
 }

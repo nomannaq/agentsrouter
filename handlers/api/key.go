@@ -14,14 +14,23 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/accounts"
+	"app/internal/oauth"
 	"app/services"
 )
 
 // failedKeyAttemptsPerMinute is how many invalid keys one network may send
-// before later requests are refused without a lookup.
-const failedKeyAttemptsPerMinute = 10
+// before later requests are refused without a lookup. Apps get more: everyone
+// who uses Claude or ChatGPT reaches us from the same few addresses, and one
+// person's wrong key must not lock out the rest.
+const (
+	failedKeyAttemptsPerMinute = 10
+	failedAppAttemptsPerMinute = 300
+)
 
-const failedKeyAttemptsKey = "api-key-failures:"
+const (
+	failedKeyAttemptsKey = "api-key-failures:"
+	failedAppAttemptsKey = "app-failures:"
+)
 
 // RequestsPerMinute is how many requests one API key may send. It can send them
 // all at once, and then gets one back every half second.
@@ -38,13 +47,20 @@ type credential struct {
 
 // Key requires Authorization: Bearer and puts the org and key IDs on the request.
 // Failed keys are counted per network before the lookup, and requests per valid key after it.
-type Key struct{}
+type Key struct {
+	// Apps also lets in connected apps with an access token, and tells apps
+	// without one where people sign in. Those tokens are for MCP only.
+	Apps bool
+}
 
-func (Key) Handle(r *web.Request, next web.Next) *web.Response {
-	limit := rate.PerMinute(failedKeyAttemptsPerMinute)
+func (k Key) Handle(r *web.Request, next web.Next) *web.Response {
+	limit, failures := rate.PerMinute(failedKeyAttemptsPerMinute), failedKeyAttemptsKey
+	if k.Apps {
+		limit, failures = rate.PerMinute(failedAppAttemptsPerMinute), failedAppAttemptsKey
+	}
 	// The visitor's address once trusted proxies are set, and the socket peer's until then.
 	// An IPv6 visitor counts as a whole /64, because one connection has that many addresses.
-	bucket := failedKeyAttemptsKey + r.IPNetwork()
+	bucket := failures + r.IPNetwork()
 
 	if _, err := rate.Check(r, bucket, limit); err != nil {
 		return rateLimited(err, "Too many failed attempts.")
@@ -52,16 +68,24 @@ func (Key) Handle(r *web.Request, next web.Next) *web.Response {
 
 	key, ok := bearerKey(r.Header.Get("Authorization"))
 	if !ok {
-		return unauthorized("missing_api_key", "Missing API key.")
+		return k.unauthorized(r, "missing_api_key", "Missing API key.")
 	}
 
-	orgID, keyID, err := services.From(r).Accounts.Authenticate(r, key)
-	if errors.Is(err, accounts.ErrInvalidKey) {
+	orgID, keyID, err := k.authenticate(r, key)
+	if errors.Is(err, accounts.ErrTokenEnded) {
+		// Not a failed attempt: every app comes back like this once an hour.
+		return k.unauthorized(r, "invalid_token", "The access token has expired or was revoked.")
+	}
+	if errors.Is(err, accounts.ErrInvalidToken) || errors.Is(err, accounts.ErrInvalidKey) {
 		if hitErr := rate.Hit(r, bucket, limit); hitErr != nil {
 			return web.Fail(hitErr)
 		}
 
-		return unauthorized("invalid_api_key", "Invalid API key.")
+		if errors.Is(err, accounts.ErrInvalidToken) {
+			return k.unauthorized(r, "invalid_token", "Invalid access token.")
+		}
+
+		return k.unauthorized(r, "invalid_api_key", "Invalid API key.")
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -73,6 +97,14 @@ func (Key) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return next(r)
+}
+
+func (k Key) authenticate(r *web.Request, key string) (orgID, keyID int64, err error) {
+	if k.Apps && accounts.IsAccessToken(key) {
+		return services.From(r).Accounts.AuthenticateToken(r, key)
+	}
+
+	return services.From(r).Accounts.Authenticate(r, key)
 }
 
 // TooManyRequests tells an agent why CountRequest refused it.
@@ -123,9 +155,22 @@ func bearerKey(header string) (string, bool) {
 	return key, true
 }
 
-func unauthorized(code, message string) *web.Response {
+func (k Key) unauthorized(r *web.Request, code, message string) *web.Response {
+	challenge := "Bearer"
+	if k.Apps {
+		metadata, err := URL(r, "oauth.resource")
+		if err != nil {
+			return web.Fail(err)
+		}
+		challenge = fmt.Sprintf(`Bearer resource_metadata="%s", scope="%s"`, metadata, oauth.Scope)
+		// RFC 6750: no error code when nothing was sent.
+		if code != "missing_api_key" {
+			challenge += `, error="invalid_token"`
+		}
+	}
+
 	return ErrorResponse(http.StatusUnauthorized, code, message).
-		WithHeader("WWW-Authenticate", "Bearer")
+		WithHeader("WWW-Authenticate", challenge)
 }
 
 // ErrorResponse renders an agentsrouter API error.

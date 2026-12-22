@@ -12,6 +12,7 @@ import (
 	"app/internal/accounts"
 	"app/internal/billing"
 	"app/internal/catalog"
+	"app/internal/oauth"
 	"app/internal/relay"
 )
 
@@ -22,6 +23,7 @@ type Services struct {
 	Accounts *accounts.Service
 	Billing  *billing.Service
 	Relay    *relay.Service
+	OAuth    *oauth.Service
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -61,6 +63,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Accounts: accountsSvc,
 		Billing:  billingSvc,
 		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc), RelayBudgets(billingSvc), relayMaxCalls(env)),
+		OAuth:    oauth.New(),
 	}
 }
 

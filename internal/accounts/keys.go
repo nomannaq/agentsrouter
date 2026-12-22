@@ -39,10 +39,21 @@ type Key struct {
 	Name          string     `db:"name"`
 	DisplayPrefix string     `db:"display_prefix"`
 	CreatedBy     *int64     `db:"created_by"`
+	CreatedByName *string    `db:"created_by_name"`
 	CreatedAt     time.Time  `db:"created_at"`
 	LastUsedAt    *time.Time `db:"last_used_at"`
 	ExpiresAt     *time.Time `db:"expires_at"`
 	RevokedAt     *time.Time `db:"revoked_at"`
+}
+
+// Label tells keys and apps apart in a list. Two people can connect the same
+// app, so an app's label says whose it is.
+func (k Key) Label() string {
+	if k.Kind == KindApp && k.CreatedByName != nil {
+		return k.Name + " (" + *k.CreatedByName + ")"
+	}
+
+	return k.Name
 }
 
 type keyLookup struct {
@@ -96,12 +107,13 @@ func (s *Service) Keys(ctx context.Context, orgID int64) ([]Key, error) {
 	var keys []Key
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		var err error
-		keys, err = db.Table("api_keys").
-			Select("id", "kind", "name", "display_prefix", "created_by", "created_at", "last_used_at", "expires_at", "revoked_at").
-			WhereEq("org_id", orgID).
-			OrderByDesc("created_at").
-			OrderByDesc("id").
-			Get[Key](ctx)
+		keys, err = db.Select[Key](ctx, `
+			select api_keys.id, kind, api_keys.name, display_prefix, created_by, users.name as created_by_name,
+				api_keys.created_at, last_used_at, expires_at, revoked_at
+			from api_keys
+			left join users on users.id = api_keys.created_by
+			where org_id = ?
+			order by api_keys.created_at desc, api_keys.id desc`, orgID)
 
 		return err
 	})

@@ -84,6 +84,14 @@ func (Shown) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
+// Selected is the org the person last used, or 0. It isn't checked: only Member
+// proves a membership. It is for pages outside the dashboard that suggest one.
+func Selected(r *web.Request) int64 {
+	orgID, _ := r.Session().Value[int64](orgSessionKey)
+
+	return orgID
+}
+
 // SetCurrent stores orgID as the org later dashboard requests act in.
 func SetCurrent(r *web.Request, orgID int64) {
 	r.Session().Put(orgSessionKey, orgID)

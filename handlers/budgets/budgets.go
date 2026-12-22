@@ -78,7 +78,7 @@ func Index(r *web.Request) *web.Response {
 	options := make([]keyOption, 0, len(keys))
 	for _, key := range keys {
 		if key.RevokedAt == nil {
-			options = append(options, keyOption{ID: key.ID, Name: key.Name})
+			options = append(options, keyOption{ID: key.ID, Name: key.Label()})
 		}
 	}
 
@@ -155,7 +155,7 @@ func listBudgets(rows []billing.Budget, keys []accounts.Key) []listedBudget {
 		listed = append(listed, listedBudget{
 			ID:             row.ID,
 			APIKeyID:       row.APIKeyID,
-			KeyName:        key.Name,
+			KeyName:        key.Label(),
 			KeyRevoked:     key.RevokedAt != nil,
 			Currency:       row.Currency,
 			LimitMicro:     row.Limit,

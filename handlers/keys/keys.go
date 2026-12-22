@@ -30,6 +30,15 @@ type listedKey struct {
 	RevokedAt     *time.Time `json:"revoked_at"`
 }
 
+// listedApp is one row of the connected apps table.
+type listedApp struct {
+	ID         int64      `json:"id"`
+	Name       string     `json:"name"`
+	OwnerName  *string    `json:"owner_name"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+}
+
 // issuedKey is a key just created. Key is the secret, and this response is the only place it is sent.
 type issuedKey struct {
 	ID   int64  `json:"id"`
@@ -148,6 +157,7 @@ func render(r *web.Request, issued *issuedKey) *web.Response {
 
 	props := inertia.Props{
 		"keys":       listKeys(rows),
+		"apps":       listApps(rows),
 		"can_manage": can,
 	}
 	if issued != nil {
@@ -160,6 +170,9 @@ func render(r *web.Request, issued *issuedKey) *web.Response {
 func listKeys(rows []accounts.Key) []listedKey {
 	listed := make([]listedKey, 0, len(rows))
 	for _, row := range rows {
+		if row.Kind != accounts.KindKey {
+			continue
+		}
 		listed = append(listed, listedKey{
 			ID:            row.ID,
 			Name:          row.Name,
@@ -167,6 +180,21 @@ func listKeys(rows []accounts.Key) []listedKey {
 			CreatedAt:     row.CreatedAt,
 			LastUsedAt:    row.LastUsedAt,
 			RevokedAt:     row.RevokedAt,
+		})
+	}
+
+	return listed
+}
+
+// listApps returns the apps that are connected now. The audit log has the others.
+func listApps(rows []accounts.Key) []listedApp {
+	listed := []listedApp{}
+	for _, row := range rows {
+		if row.Kind != accounts.KindApp || row.RevokedAt != nil {
+			continue
+		}
+		listed = append(listed, listedApp{
+			ID: row.ID, Name: row.Name, OwnerName: row.CreatedByName, CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt,
 		})
 	}
 

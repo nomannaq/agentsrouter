@@ -11,7 +11,9 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/apps"
 	"app/handlers/audit"
+	"app/handlers/authorizations"
 	"app/handlers/budgets"
 	"app/handlers/connections"
 	"app/handlers/invitations"
@@ -77,6 +79,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 			WithHead(head.Head{Title: "Create your workspace"})
 		route.Post("/onboarding", onboarding.Store).
 			Middleware(middleware.ThrottlePerMinute(5).WithBucket("onboarding"))
+		// Someone allows an app to use a workspace, which they pick on the page.
+		// Each request reads the app's details from its own server, so it is limited.
+		route.Get("/oauth/authorize", authorizations.Create).Name("oauth.authorize").
+			WithHead(head.Head{Title: "Connect an app"}).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("authorize"))
+		route.Post("/oauth/authorize", authorizations.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("authorize-allow"))
 		route.Post("/onboarding/invitations/{id}", onboarding.Join).Where("id", routing.Number).
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("invitation-accept"))
 		route.Post("/onboarding/invitations/{id}/decline", onboarding.Decline).Where("id", routing.Number).
@@ -121,6 +130,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/keys", keys.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Delete("/keys/{id}", keys.Destroy)
+		route.Delete("/apps/{id}", apps.Destroy).Where("id", routing.Number)
 		route.Get("/members", members.Index).Name("members").WithHead(head.Head{Title: "Members"})
 		route.Patch("/members/{user}", members.Update).Where("user", routing.Number)
 		route.Delete("/members/{user}", members.Destroy).Where("user", routing.Number)

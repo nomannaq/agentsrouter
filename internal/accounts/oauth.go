@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -224,6 +225,11 @@ func (s *Service) RefreshTokens(ctx context.Context, refresh, clientID string) (
 	}
 
 	return tokens, nil
+}
+
+// IsAccessToken reports whether s looks like a connected app's access token and not an API key.
+func IsAccessToken(s string) bool {
+	return strings.HasPrefix(s, accessPrefix)
 }
 
 // AuthenticateToken returns the org and key IDs for an access token, which stand
