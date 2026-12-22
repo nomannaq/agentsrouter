@@ -18,7 +18,8 @@ import (
 const ToolCallTimeout = 2*time.Minute + 15*time.Second
 
 // API holds the endpoints for agents, under /v1. api/openapi.yaml is their
-// public contract: change both together.
+// public contract: change both together. MCP isn't in it, because an MCP server
+// describes itself to its clients.
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/health", health)
 

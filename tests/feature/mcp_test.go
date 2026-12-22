@@ -286,26 +286,34 @@ func TestMCPSearch(t *testing.T) {
 		t.Errorf("no match = %+v", found)
 	}
 
+	if found := f.mcpSearch(t, json.RawMessage(`{"limit":3.0}`)); len(found.Tools) != 3 {
+		t.Errorf("limit 3.0: %d tools", len(found.Tools))
+	}
+
+	const badLimit = "invalid_query: limit must be a whole number from 1 to 50."
+	f.assertMCPError(t, map[string]any{"limit": 1.5}, "search_tools", badLimit)
 	for want, args := range map[string]map[string]any{
-		"invalid_query: limit must be from 1 to 50.":                          {"limit": 0},
+		badLimit: {"limit": 0},
 		"invalid_query: Unknown data_region. Use eu, us, global or unknown.":  {"data_region": "EU"},
 		"invalid_query: query must be valid UTF-8 of at most 200 characters.": {"query": strings.Repeat("a", 201)},
-		"tool_not_found: " + unknownMCPTool:                                   nil,
 	} {
-		if args == nil {
-			f.assertMCPError(t, map[string]any{"tool": "decodo/scrape"}, "describe_tool", want)
-			continue
-		}
 		f.assertMCPError(t, args, "search_tools", want)
 	}
 	for want, args := range map[string]any{
 		`Invalid input: unknown field "catgory".`: map[string]any{"catgory": "people"},
-		"limit must be a whole number.":           map[string]any{"limit": 1.5},
+		"limit must be a whole number.":           map[string]any{"limit": "many"},
 		"connected must be true or false.":        map[string]any{"connected": "true"},
 		"category must be a string.":              map[string]any{"category": []string{"people"}},
 		"The input must be an object.":            []int{1},
 	} {
 		f.assertMCPError(t, args, "search_tools", "invalid_arguments: "+want)
+	}
+}
+
+func TestMCPDescribesOnlyCallableTools(t *testing.T) {
+	f := newToolFixture(t)
+	for _, tool := range []string{"decodo/scrape", "exa/nothing", "exa", ""} {
+		f.assertMCPError(t, map[string]any{"tool": tool}, "describe_tool", "tool_not_found: "+unknownMCPTool)
 	}
 }
 
@@ -360,9 +368,9 @@ func TestMCPCallShowsWhatTheProviderAnswered(t *testing.T) {
 		want              []string
 	}{
 		{"json", 200, "application/json", `{"n":12345678901234567890}`, false, []string{`{"n":12345678901234567890}`}},
-		{"empty", 204, "", "", false, []string{""}},
+		{"empty", 204, "", "", false, []string{"The provider's answer was empty."}},
 		{"provider error", 422, "application/json", `{"error":"bad q"}`, true, []string{"The provider answered with HTTP 422.", `{"error":"bad q"}`}},
-		{"redirect", 302, "text/plain", "", true, []string{"The provider answered with HTTP 302.", ""}},
+		{"redirect", 302, "text/plain", "", true, []string{"The provider answered with HTTP 302.", "The provider's answer was empty."}},
 		{"long type", 200, "x/" + strings.Repeat("y", 500), "\xff", false, []string{
 			`The provider answered with 1 bytes that aren't text ("x/` + strings.Repeat("y", 98) + `"), which can't be shown here.`,
 		}},
@@ -403,6 +411,10 @@ func TestMCPCallErrors(t *testing.T) {
 		"invalid_arguments: unknown parameter (allowed: q, empty)")
 	f.assertMCPError(t, map[string]any{"tool": "demo/search", "arguments": `{"q":"x"}`}, "call_tool",
 		"invalid_arguments: arguments must be an object, not a string or a list.")
+
+	if got := f.mcpTool(t, newestMCP, "call_tool", map[string]any{"tool": "demo/search", "arguments": nil}); got.IsError || got.text() != "{}" {
+		t.Errorf("null arguments = %+v", got)
+	}
 
 	closed := echoProvider(t)
 	f.useProvider(toolProvider(), closed, toolCredentials(f.credential))

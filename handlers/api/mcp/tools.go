@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -105,7 +106,10 @@ func handle[In any](tool func(context.Context, In) (*mcp.CallToolResult, error))
 
 		result, err := tool(ctx, in)
 		if err != nil {
-			laravel.Report(ctx, fmt.Errorf("mcp: %s: %w", req.Params.Name, err))
+			// A client that hung up isn't a fault, and nobody reads the answer.
+			if !errors.Is(ctx.Err(), context.Canceled) || !errors.Is(err, context.Canceled) {
+				laravel.Report(ctx, fmt.Errorf("mcp: %s: %w", req.Params.Name, err))
+			}
 			return failed("internal_error", internalError), nil
 		}
 
@@ -122,7 +126,7 @@ func inputProblem(err error) string {
 
 	field := wrongType.Field
 	switch wrongType.Type.Kind().String() {
-	case "int":
+	case "float64":
 		return field + " must be a whole number."
 	case "bool":
 		return field + " must be true or false."
@@ -139,16 +143,17 @@ type searchInput struct {
 	DataRegion catalog.Region   `json:"data_region"`
 	Provider   string           `json:"provider"`
 	Connected  *bool            `json:"connected"`
-	Limit      *int             `json:"limit"`
+	// Limit is a float because some clients write 10 as 10.0.
+	Limit *float64 `json:"limit"`
 }
 
 func searchTools(ctx context.Context, in searchInput) (*mcp.CallToolResult, error) {
 	limit := defaultResults
 	if in.Limit != nil {
-		limit = *in.Limit
-	}
-	if limit < 1 || limit > maxResults {
-		return failed("invalid_query", fmt.Sprintf("limit must be from 1 to %d.", maxResults)), nil
+		if *in.Limit < 1 || *in.Limit > maxResults || *in.Limit != math.Trunc(*in.Limit) {
+			return failed("invalid_query", fmt.Sprintf("limit must be a whole number from 1 to %d.", maxResults)), nil
+		}
+		limit = int(*in.Limit)
 	}
 	filter := catalog.Filter{Query: in.Query, Category: in.Category, ProviderID: in.Provider, Region: in.DataRegion}
 	if problem := tools.FilterProblem(filter, "query"); problem != "" {
@@ -230,7 +235,7 @@ func callTool(ctx context.Context, in callInput) (*mcp.CallToolResult, error) {
 	orgID, keyID := api.Current(ctx)
 	provider, id, _ := strings.Cut(in.Tool, "/")
 	args := []byte(in.Arguments)
-	if len(args) == 0 {
+	if len(args) == 0 || string(args) == "null" { // Some clients send null for what they leave out.
 		args = []byte("{}")
 	}
 	if args[0] != '{' {
@@ -260,7 +265,7 @@ func callTool(ctx context.Context, in callInput) (*mcp.CallToolResult, error) {
 }
 
 // providerAnswer hands the provider's answer on as text, with a note of ours
-// after it when the agent doesn't get all of it.
+// after it when the agent doesn't get all of it, or there is nothing to get.
 func providerAnswer(response relay.ForwardResponse) *mcp.CallToolResult {
 	mediaType := response.Header.Get("Content-Type")
 	body, note := string(response.Body), ""
@@ -276,6 +281,10 @@ func providerAnswer(response relay.ForwardResponse) *mcp.CallToolResult {
 		note = fmt.Sprintf("The answer was cut: this is the start of %d bytes. Ask for fewer or smaller results to get all of it.", len(response.Body))
 	}
 
+	if note == "" && strings.TrimSpace(body) == "" {
+		body, note = "", "The provider's answer was empty."
+	}
+
 	result := &mcp.CallToolResult{
 		// A redirect is an error too: we never follow one, so there is no answer.
 		IsError: response.Status >= http.StatusMultipleChoices,
@@ -287,7 +296,7 @@ func providerAnswer(response relay.ForwardResponse) *mcp.CallToolResult {
 	if result.IsError {
 		result.Content = append(result.Content, &mcp.TextContent{Text: fmt.Sprintf("The provider answered with HTTP %d.", response.Status)})
 	}
-	if body != "" || note == "" {
+	if body != "" {
 		result.Content = append(result.Content, &mcp.TextContent{Text: body})
 	}
 	if note != "" {
