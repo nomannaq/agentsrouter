@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -93,6 +94,16 @@ func TestFailedKeyAttemptsAreThrottledPerIP(t *testing.T) {
 	for range 11 {
 		client.WithToken(secret).GetJSON("/v1/key").AssertOK()
 	}
+}
+
+// One IPv6 connection has a whole /64 of addresses to try keys from.
+func TestFailedKeyAttemptsCountAnIPv6NetworkTogether(t *testing.T) {
+	client := tests.New(t)
+	for i := range 10 {
+		client.WithIP(fmt.Sprintf("2001:db8:1:1::%x", i+1)).WithToken("not-a-key").GetJSON("/v1/key").AssertUnauthorized()
+	}
+	client.WithIP("2001:db8:1:1:ffff::1").WithToken("not-a-key").GetJSON("/v1/key").AssertTooManyRequests()
+	client.WithIP("2001:db8:1:2::1").WithToken("not-a-key").GetJSON("/v1/key").AssertUnauthorized()
 }
 
 func TestHealthDoesNotNeedAKey(t *testing.T) {

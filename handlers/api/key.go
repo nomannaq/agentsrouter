@@ -15,7 +15,7 @@ import (
 	"app/services"
 )
 
-// failedKeyAttemptsPerMinute is how many invalid keys one IP may send
+// failedKeyAttemptsPerMinute is how many invalid keys one network may send
 // before later requests are refused without a lookup.
 const failedKeyAttemptsPerMinute = 10
 
@@ -29,13 +29,14 @@ type credential struct {
 }
 
 // Key requires Authorization: Bearer and puts the org and key IDs on the request.
-// Failed keys are counted per IP before the lookup; a valid key is not counted.
+// Failed keys are counted per network before the lookup; a valid key is not counted.
 type Key struct{}
 
 func (Key) Handle(r *web.Request, next web.Next) *web.Response {
 	limit := rate.PerMinute(failedKeyAttemptsPerMinute)
-	// r.IP is the visitor once trusted proxies are set, and the socket peer until then.
-	bucket := failedKeyAttemptsKey + r.IP()
+	// The visitor's address once trusted proxies are set, and the socket peer's until then.
+	// An IPv6 visitor counts as a whole /64, because one connection has that many addresses.
+	bucket := failedKeyAttemptsKey + r.IPNetwork()
 
 	if _, err := rate.Check(r, bucket, limit); err != nil {
 		var tooMany *rate.TooManyAttemptsError

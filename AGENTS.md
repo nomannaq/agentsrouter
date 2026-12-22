@@ -84,7 +84,7 @@ Add `internal/adapters/` (providers the generic relay can't handle) only when ne
 - Domains that do I/O (`accounts`, `relay`, `billing`, `security`) may use Laravel Go's `db` package. `catalog`, `money` and `injectors` never import `go.laravel.com` (linted): they decide, they don't store.
 - The app connects as the ordinary role `app`, and migrations run as the owner through the `owner` connection, which application code never uses. Production gives `DB_OWNER_URL` only to the migrate step, and tests act as `app` with `set local role app` in `tests.New`.
 - Organisations, members and roles all belong to `accounts`, in the same database as `users`, with foreign keys.
-- Laravel pushes a job after the transaction commits, so a crash in between loses it. Never rely on a job alone for money or state: write the state in the transaction, and let a scheduled sweep find unfinished work. Make every job safe to run twice.
+- Laravel pushes a job after the transaction commits, so a crash in between loses it. Never rely on a job alone for money or state: write the state in the transaction, and let a scheduled sweep find unfinished work. Make every job safe to run twice. Give a unique job `UniqueFor`, never `Unique: true`: a lost job would hold that lock forever.
 - Domains never import `handlers`, `routes` or `services`. `money` imports no domain.
 - Only `relay` (through its interfaces), `jobs` and `billing` move money. `catalog`, `injectors`, `adapters` and `security` never touch `billing`.
 - Balance, ledger, budgets and top-ups are one domain, `billing`, because `Reserve` must check the balance and the budgets in one transaction. Budgets refer to orgs and API keys by ID; those stay in `accounts`. The dashboard shows it all on one page, `/billing`.
@@ -207,7 +207,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Never edit a migration that has been merged. Fix forward with a new one.
 - Expand, then contract: add columns nullable or with a default; drop old columns in a later release.
 - Start migrations that change existing tables with `db.Exec(ctx, "set local lock_timeout = '2s'")`. Plain `set` would leak into later migrations on the same connection.
-- Don't use `.Online()` indexes yet: in Laravel Go v0.4.0 they make `laravel migrate` wait forever, because the transaction holding its migration lock keeps an old snapshot. On a small table, build the index normally under the lock timeout. On a large one, create it by hand with `create index concurrently` first, and use `if not exists` in the migration.
+- Don't use `.Online()` indexes yet: up to Laravel Go v0.5.0 they make `laravel migrate` wait forever, because the transaction holding its migration lock keeps an old snapshot. On a small table, build the index normally under the lock timeout. On a large one, create it by hand with `create index concurrently` first, and use `if not exists` in the migration.
 - The relay caps concurrent calls per process and waits up to 250 ms for a slot before returning 503 `busy`. Its database operations have a 2 s deadline. See [docs/decisions.md](docs/decisions.md).
 - Large backfills run as batched jobs, not inside a migration.
 
@@ -218,6 +218,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Money tables (balances, reservations, ledger entries, budgets, top-ups, payment events) have **no model structs**, so nobody can call `model.Save` on one. Only `billing` writes them, with raw SQL. Every balance, budget or state change is a guarded statement, and everything one operation changes is in one transaction.
 - Only `billing` reads them too. It may use the query builder for that, and gives pages and the API methods to call.
 - An architecture test (`internal/billing/architecture_test.go`) fails if a model is declared for a money table, or if code outside `billing` queries one. Add each new money table to it.
+- When the connection drops, Laravel runs a statement outside a transaction once more, and the first one may have gone through. So a write that must not happen twice runs in a transaction or has a unique index.
 - Always use `?` placeholders. Never build SQL by joining strings with user input.
 - Column names are strings, so a typo only shows when the query runs. Every money and state query has a test against a real database, and every money write has a concurrency test: many calls at once on a small balance, then check that the totals are exact.
 
@@ -237,7 +238,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - One handler package per resource, with standard actions (`Index`, `Show`, `Store`, `Update`, `Destroy`). Dashboard pages go in `handlers/<resource>`, JSON for programs in `handlers/api/<resource>`, the MCP server in `handlers/api/mcp` *(planned)*. No `v1/` folder: `/v1` comes from `APIPrefix` in `bootstrap/app.go`.
 - There is no `middleware/` folder. Check first whether Laravel already has the middleware you need. Our own goes in the handler package of its feature, such as `api.Key` in `handlers/api/key.go` and `orgs.Member` in `handlers/orgs/member.go`, never in `internal/`: domains don't know about web requests. Keep it as thin as a handler: read the request, ask a domain, continue or refuse.
 - Add middleware to a group in `routes/*.go`, or in `bootstrap/app.go` when every web or API route needs it.
-- `TRUSTED_PROXIES` lists every proxy in front of the app (Cloudflare's ranges and the load balancer's network), so `r.IP()`, which throttles count by, is the visitor. Never set it to `*` behind a CDN.
+- `TRUSTED_PROXIES` lists every proxy in front of the app (Cloudflare's ranges and the load balancer's network), so `r.IP()` is the visitor. Throttles count by `r.IPNetwork()`, which takes an IPv6 /64 as one visitor; use it in our own limits too. Never set it to `*` behind a CDN.
 
 ## Frontend (resources/js/)
 
