@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { AppSidebar } from '@/components/app-sidebar';
 import { SiteHeader } from '@/components/site-header';
@@ -29,7 +29,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                 {status}
                             </p>
                         )}
-                        {children}
+                        {/* Another workspace starts the page afresh, so no open form carries over to it. */}
+                        <Fragment key={props.current_org_id}>{children}</Fragment>
                     </div>
                 </SidebarInset>
             </div>

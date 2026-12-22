@@ -91,7 +91,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	})
 
 	// The dashboard: logged in, with a verified email
-	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}, orgs.Member{}).Group(func(route *routing.Router) {
+	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}, orgs.Member{}, orgs.Shown{}).Group(func(route *routing.Router) {
 		// Pages without data stay inline. A page moves to handlers/ when it has data.
 		route.Get("/overview", overview.Index).Name("dashboard").WithHead(head.Head{Title: "Overview"})
 		// Optional onboarding steps after creating an org. Skipping them is fine:
@@ -128,15 +128,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("invite"))
 		route.Delete("/members/invitations/{id}", invitations.Destroy).Where("id", routing.Number)
 		route.Get("/audit", audit.Index).Name("audit").WithHead(head.Head{Title: "Audit log"})
-		route.Post("/orgs", orgs.Store).
-			Middleware(middleware.ThrottlePerMinute(5).WithBucket("create-org"))
 		route.Patch("/org", orgs.Update)
-		route.Post("/orgs/{id}/switch", orgs.Switch).Where("id", routing.Number)
 		route.Get("/billing", budgets.Index).Name("billing").WithHead(head.Head{Title: "Billing"})
 		route.Post("/billing/budgets", budgets.Store).
 			Middleware(middleware.ThrottlePerMinute(20).WithBucket("set-budget"))
 		route.Delete("/billing/budgets/{id}", budgets.Destroy).Where("id", routing.Number)
 		route.Get("/settings", settings.Index).Name("settings").WithHead(head.Head{Title: "Settings"})
+	})
+
+	// Creating or switching a workspace doesn't depend on the one the page shows.
+	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}, orgs.Member{}).Group(func(route *routing.Router) {
+		route.Post("/orgs", orgs.Store).
+			Middleware(middleware.ThrottlePerMinute(5).WithBucket("create-org"))
+		route.Post("/orgs/{id}/switch", orgs.Switch).Where("id", routing.Number)
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

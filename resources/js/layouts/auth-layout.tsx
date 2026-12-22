@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { useWorkspaceHeader } from '@/hooks/use-workspace-header';
 
@@ -18,7 +18,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
                     {status}
                 </p>
             )}
-            <div className="surface-frame bg-card p-4 sm:p-5">{children}</div>
+            <div className="surface-frame bg-card p-4 sm:p-5">
+                <Fragment key={props.current_org_id}>{children}</Fragment>
+            </div>
         </main>
     );
 }

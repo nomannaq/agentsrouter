@@ -44,21 +44,25 @@ const (
 func (c *Catalog) Search(f Filter) []Match {
 	var found []Match
 	for _, p := range c.Providers() {
-		if !p.OwnKeyAllowed() || (f.ProviderID != "" && p.ID != f.ProviderID) ||
-			(f.Region != "" && p.DataRegion != f.Region) {
+		if !p.OwnKeyAllowed() {
 			continue
 		}
 		for _, t := range p.Tools {
-			if f.Category == "" || t.Category == f.Category {
-				found = append(found, Match{Provider: p, Tool: t})
-			}
+			found = append(found, Match{Provider: p, Tool: t})
 		}
 	}
-	if strings.TrimSpace(f.Query) == "" {
-		return found
+	// Rank before filtering: how rare a word is must not depend on the filters.
+	if strings.TrimSpace(f.Query) != "" {
+		found = rank(found, queryWords(f.Query))
 	}
 
-	return rank(found, queryWords(f.Query))
+	return slices.DeleteFunc(found, func(m Match) bool { return !f.allows(m) })
+}
+
+func (f Filter) allows(m Match) bool {
+	return (f.Category == "" || m.Tool.Category == f.Category) &&
+		(f.ProviderID == "" || m.Provider.ID == f.ProviderID) &&
+		(f.Region == "" || m.Provider.DataRegion == f.Region)
 }
 
 // Callable returns one tool that customers can call.
@@ -84,12 +88,18 @@ func rank(found []Match, query []string) []Match {
 		// The start of a provider's name counts only when no tool has a word
 		// like it: "hunt" finds Hunter, but "scrape" isn't asking for ScrapeCreators.
 		typed := !slices.ContainsFunc(indexes, func(x wordIndex) bool { return x.hasStart(word) })
+		// Two letters start too many words: the "us" in "us phone number" isn't "user".
+		whole := len(query) > 1 && utf8.RuneCountInString(word) == 2
 		hits := make([]int, len(found))
 		tools := 0
 		for i := range found {
-			hits[i] = indexes[i].weight(word)
-			if typed && indexes[i].providerStarts(word) {
+			switch {
+			case whole:
+				hits[i] = indexes[i].exact(word)
+			case typed && indexes[i].providerStarts(word):
 				hits[i] = nameWeight
+			default:
+				hits[i] = indexes[i].weight(word)
 			}
 			if hits[i] > 0 {
 				tools++
@@ -155,12 +165,18 @@ func (x wordIndex) providerStarts(query string) bool {
 	return slices.ContainsFunc(x.provider, func(word string) bool { return strings.HasPrefix(word, query) })
 }
 
-// weight is how much a query word counts for this tool, or 0.
-func (x wordIndex) weight(query string) int {
+// exact is how much a query word counts when the tool has that very word, or 0.
+func (x wordIndex) exact(query string) int {
 	if slices.Contains(x.provider, query) {
 		return nameWeight
 	}
-	best := 0
+
+	return x.weights[query]
+}
+
+// weight is how much a query word counts for this tool, in any of its forms, or 0.
+func (x wordIndex) weight(query string) int {
+	best := x.exact(query)
 	for word, weight := range x.weights {
 		if weight > best && sameWord(word, query) {
 			best = weight

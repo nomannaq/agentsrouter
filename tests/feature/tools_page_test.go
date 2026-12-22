@@ -201,7 +201,7 @@ func TestAKeyIsNotSavedInAWorkspaceTheFormDidNotShow(t *testing.T) {
 	// The first tab still shows the first workspace.
 	stale := client.WithHeader("X-Workspace", strconv.FormatInt(first, 10))
 	stale.From(page).Post("/connections", form).AssertRedirect(page).
-		AssertFlash("status", "Nothing was changed, because you switched workspace in another tab. This page now shows the current workspace.")
+		AssertFlash("status", "Nothing was changed, because this page was showing another workspace. It now shows your current one.")
 	if saved(first) != 0 || saved(second) != 0 {
 		t.Fatal("a key was saved from a page showing another workspace")
 	}
@@ -211,4 +211,8 @@ func TestAKeyIsNotSavedInAWorkspaceTheFormDidNotShow(t *testing.T) {
 	if saved(first) != 0 || saved(second) != 1 {
 		t.Error("the key wasn't saved in the workspace the page showed")
 	}
+
+	// Switching and creating don't depend on the workspace the page shows.
+	stale.Post("/orgs", url.Values{"name": {"Third"}}).AssertProp("orgs.2.name", "Third")
+	stale.Post(fmt.Sprintf("/orgs/%d/switch", first), nil).AssertSessionHas("org_id", first)
 }

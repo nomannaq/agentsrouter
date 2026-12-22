@@ -195,8 +195,34 @@ func TestSearchByRegion(t *testing.T) {
 
 // "scrape" is a job, not the start of ScrapeCreators' name.
 func TestAToolWordIsNotAProvidersName(t *testing.T) {
-	if got := ids(embedded(t).Search(Filter{Query: "scrape"})); slices.Contains(got, "scrapecreators/tiktok-profile") {
-		t.Errorf("found %v", got)
+	for _, category := range []Category{"", CategorySocial} {
+		if got := ids(embedded(t).Search(Filter{Query: "scrape", Category: category})); slices.Contains(got, "scrapecreators/tiktok-profile") {
+			t.Errorf("%q: found %v", category, got)
+		}
+	}
+}
+
+// The Tools page filters after searching and the API while searching. Both must agree.
+func TestFiltersOnlyRemoveResults(t *testing.T) {
+	c := embedded(t)
+	for _, query := range []string{"", "scrape", "hunt", "find email", "us phone number", "google"} {
+		all := c.Search(Filter{Query: query})
+		for _, category := range Categories() {
+			want := slices.DeleteFunc(slices.Clone(all), func(m Match) bool { return m.Tool.Category != category })
+			if got := c.Search(Filter{Query: query, Category: category}); !slices.Equal(ids(got), ids(want)) {
+				t.Errorf("%q in %s: %v, want %v", query, category, ids(got), ids(want))
+			}
+		}
+	}
+}
+
+func TestTwoLettersAreAWholeWord(t *testing.T) {
+	c := embedded(t)
+	if got := ids(c.Search(Filter{Query: "us phone number"})); slices.Contains(got, "scrapecreators/tiktok-profile") {
+		t.Errorf("\"us\" found \"user\": %v", got)
+	}
+	if got := ids(c.Search(Filter{Query: "ai answer"})); !slices.Contains(got, "serply/google-search") {
+		t.Errorf("\"ai\" didn't find AI overviews: %v", got)
 	}
 }
 

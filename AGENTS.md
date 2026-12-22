@@ -148,7 +148,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Agents use our API keys (`ar_live_` + random + checksum): store the display prefix and an HMAC-SHA256 hash keyed with `API_KEY_SECRET`, never the key. The app refuses to start without that secret.
 - Stored provider keys are sealed with AES-256-GCM using `PROVIDER_KEYS` (never `APP_KEY`), bound to their org, provider and row; the app refuses to start without it.
 - Links to the dashboard in API answers are built from `APP_URL` (`config.From(r).App.URL`): inside a request, Laravel's `urls` uses the request's host, which is the API's. They carry `?workspace=<org id>`, and the page asks before it switches; a link never switches by itself. The other way round, dashboard pages show the API's address with `api.URL`, built from `API_URL` (`APP_URL` when empty).
-- Every query for customer data is scoped by the `org_id` from the verified credential or login session, never one taken from the request. Dashboard pages also send the workspace they show in `X-Workspace`. `orgs.Member` only compares it, and refuses a change when the person has switched in another tab.
+- Every query for customer data is scoped by the `org_id` from the verified credential or login session, never one taken from the request. Dashboard pages also send the workspace they show in `X-Workspace`. `orgs.Shown` only compares it, and refuses a change when the person has switched in another tab.
 
 ## Money and state rules (do not break)
 
