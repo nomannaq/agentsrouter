@@ -98,3 +98,13 @@ func TestProviderKeyTransitions(t *testing.T) {
 		t.Fatal("expected unknown provider key state to fail")
 	}
 }
+
+func TestProviderKeyUsable(t *testing.T) {
+	for state, want := range map[ProviderKeyState]bool{
+		ProviderKeyUnverified: true, ProviderKeyActive: true, ProviderKeyInvalid: false, ProviderKeyDisabled: false, "": false,
+	} {
+		if got := state.Usable(); got != want {
+			t.Errorf("%q usable = %v, want %v", state, got, want)
+		}
+	}
+}

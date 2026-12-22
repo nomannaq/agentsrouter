@@ -46,6 +46,14 @@ func (t Tool) ParseArgs(raw []byte) (Args, error) {
 	return Args{values}, nil
 }
 
+func (t Tool) exampleArgs() (Args, error) {
+	raw, err := json.Marshal(t.Example)
+	if err != nil {
+		return Args{}, err
+	}
+	return t.ParseArgs(raw)
+}
+
 // RequestPath fills the tool's {name} placeholders with values from args.
 // It refuses empty values, leading dots, slashes, backslashes, percent signs,
 // question marks, hashes, and ASCII control characters, so a provider cannot

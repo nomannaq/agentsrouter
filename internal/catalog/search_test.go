@@ -1,0 +1,152 @@
+package catalog
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+func ids(found []Match) []string {
+	out := make([]string, len(found))
+	for i, m := range found {
+		out[i] = m.Provider.ID + "/" + m.Tool.ID
+	}
+	return out
+}
+
+// What an agent might type, and a tool that must be among the first three.
+func TestSearchFindsTheRightTool(t *testing.T) {
+	c := embedded(t)
+	for query, want := range map[string]string{
+		"find email address":                 "airscale/email-finder",
+		"find someone's email from linkedin": "airscale/email-finder",
+		"verify email":                       "hunter/email-verifier",
+		"scrape a webpage":                   "scrapedo/scrape",
+		"company data":                       "coresignal/company",
+		"linkedin profile":                   "icypeas/profile",
+		"google maps":                        "serpapi/google-maps",
+		"search the web":                     "exa/search",
+		"phone number lookup":                "trestle/reverse-phone",
+		"google search results":              "serpapi/google-search",
+		"answer a question":                  "exa/answer",
+		"Instagram":                          "sociavault/instagram-profile",
+		"website content as markdown":        "valyu/contents",
+		"exa":                                "exa/search",
+	} {
+		got := ids(c.Search(Filter{Query: query}))
+		first := got[:min(3, len(got))]
+		if !slices.Contains(first, want) {
+			t.Errorf("%q: first results %v, want %s among them", query, first, want)
+		}
+	}
+}
+
+func TestSearchFilters(t *testing.T) {
+	c := embedded(t)
+	all := c.Search(Filter{})
+	if len(all) == 0 {
+		t.Fatal("no callable tools")
+	}
+	for _, m := range all {
+		if !m.Provider.OwnKeyAllowed() || m.Tool.ProviderID != m.Provider.ID {
+			t.Errorf("%s/%s: approved %v, tool of %s", m.Provider.ID, m.Tool.ID, m.Provider.OwnKeyAllowed(), m.Tool.ProviderID)
+		}
+	}
+	if got := ids(all); !slices.IsSorted(providersOf(got)) {
+		t.Errorf("not ordered by provider: %v", got)
+	}
+	if blankQuery := c.Search(Filter{Query: "  "}); len(blankQuery) != len(all) {
+		t.Errorf("a blank query found %d tools, want all %d", len(blankQuery), len(all))
+	}
+
+	want := 0
+	for _, m := range all {
+		if m.Tool.Category == CategoryPeople && m.Provider.ID == "hunter" {
+			want++
+		}
+	}
+	got := c.Search(Filter{Category: CategoryPeople, ProviderID: "hunter"})
+	if want == 0 || len(got) != want {
+		t.Errorf("hunter's people tools = %v, want %d", ids(got), want)
+	}
+	for name, filter := range map[string]Filter{
+		"no such word":     {Query: "xylophone"},
+		"only short words": {Query: "a to"},
+		"no such provider": {ProviderID: "nobody"},
+		"not approved":     {ProviderID: "decodo"},
+		"none in category": {Category: CategoryScreenshots},
+	} {
+		if got := c.Search(filter); len(got) != 0 {
+			t.Errorf("%s: %v, want nothing", name, ids(got))
+		}
+	}
+}
+
+func providersOf(ids []string) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i], _, _ = strings.Cut(id, "/")
+	}
+	return out
+}
+
+func TestCallable(t *testing.T) {
+	c := embedded(t)
+	if m, ok := c.Callable("exa", "search"); !ok || m.Provider.ID != "exa" || m.Tool.ID != "search" {
+		t.Errorf("exa/search = %+v, %v", m, ok)
+	}
+	for _, id := range [][2]string{{"exa", "nothing"}, {"nobody", "search"}, {"decodo", "scrape"}} {
+		if m, ok := c.Callable(id[0], id[1]); ok || m.Tool.ID != "" {
+			t.Errorf("%v is callable: %+v", id, m)
+		}
+	}
+}
+
+func TestSameWord(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want bool
+	}{
+		{"scrape", "scraping", true},
+		{"verify", "verification", true},
+		{"verify", "verifier", true},
+		{"find", "finder", true},
+		{"company", "companie", true},
+		{"web", "webpage", false},
+		{"people", "person", false},
+		{"search", "serp", false},
+		{"data", "date", false},
+	} {
+		if sameWord(tc.a, tc.b) != tc.want || sameWord(tc.b, tc.a) != tc.want {
+			t.Errorf("sameWord(%q, %q) = %v, want %v", tc.a, tc.b, !tc.want, tc.want)
+		}
+	}
+}
+
+func TestExampleCharge(t *testing.T) {
+	c := embedded(t)
+	for _, m := range c.Search(Filter{}) {
+		amount, err := m.Tool.ExampleCharge()
+		if err != nil || amount <= 0 {
+			t.Errorf("%s/%s: example costs %d, %v", m.Provider.ID, m.Tool.ID, amount, err)
+		}
+		if m.Tool.Pricing.Fixed() && amount != m.Tool.Pricing.Price[0].AmountMicro {
+			t.Errorf("%s/%s: fixed price %d, example costs %d", m.Provider.ID, m.Tool.ID, m.Tool.Pricing.Price[0].AmountMicro, amount)
+		}
+	}
+	search, _ := c.Callable("exa", "search")
+	answer, _ := c.Callable("exa", "answer")
+	if search.Tool.Pricing.Fixed() || !answer.Tool.Pricing.Fixed() {
+		t.Error("exa/search depends on its arguments and exa/answer doesn't")
+	}
+}
+
+// "profile" is in many names and "linkedin" in few, so a tool that only
+// mentions LinkedIn says more than another network's profile.
+func TestRareWordsCountMore(t *testing.T) {
+	got := ids(embedded(t).Search(Filter{Query: "linkedin profile"}))
+	linkedin, tiktok := slices.Index(got, "aiark/export-person"), slices.Index(got, "scrapecreators/tiktok-profile")
+	if linkedin < 0 || tiktok < 0 || linkedin > tiktok {
+		t.Errorf("results %v, want aiark/export-person before scrapecreators/tiktok-profile", got)
+	}
+}

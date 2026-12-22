@@ -269,9 +269,7 @@ func (s *Service) ProviderKeyForCall(ctx context.Context, orgID int64, providerI
 	if err != nil {
 		return ProviderCredential{}, fmt.Errorf("accounts: provider key for call: %w", err)
 	}
-	switch state {
-	case ProviderKeyUnverified, ProviderKeyActive:
-	case ProviderKeyInvalid, ProviderKeyDisabled:
+	if !state.Usable() {
 		return ProviderCredential{}, fmt.Errorf("accounts: provider key for call: %w", ErrProviderKeyUnusable)
 	}
 	secret, err := s.openProviderKey(orgID, providerID, row.Kid, row.KeyVersion, row.Ciphertext)

@@ -84,6 +84,18 @@ func ParseProviderKeyState(s string) (ProviderKeyState, error) {
 	}
 }
 
+// Usable reports whether calls may use a key in this state.
+func (s ProviderKeyState) Usable() bool {
+	switch s {
+	case ProviderKeyUnverified, ProviderKeyActive:
+		return true
+	case ProviderKeyInvalid, ProviderKeyDisabled:
+		return false
+	default:
+		return false
+	}
+}
+
 // providerKeyFrom lists the states that may move to the target state.
 func providerKeyFrom(to ProviderKeyState) []string {
 	var from []string

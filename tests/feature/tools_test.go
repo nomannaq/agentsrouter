@@ -333,9 +333,9 @@ func TestToolCallRejectsOversizedRequest(t *testing.T) {
 	assertToolErrorHeaders(t, f.post(toolPath, strings.Repeat(" ", 2<<20+1)).AssertStatus(http.StatusRequestEntityTooLarge), false)
 }
 
-func TestToolCallRejectsGET(t *testing.T) {
+func TestToolCallRejectsPUT(t *testing.T) {
 	f, _ := invalidToolRequestFixture(t, toolProvider())
-	f.client.WithToken(f.token).Get(toolPath).AssertStatus(http.StatusMethodNotAllowed)
+	f.client.WithToken(f.token).PutJSON(toolPath, nil).AssertStatus(http.StatusMethodNotAllowed)
 }
 
 func TestToolCallRelayErrors(t *testing.T) {
@@ -376,7 +376,7 @@ func TestToolCallRelayErrors(t *testing.T) {
 		{
 			status:  http.StatusForbidden,
 			code:    "credential_required",
-			message: "Add a key for this provider on the Connections page.",
+			message: "Someone in the workspace must connect this provider first: http://localhost/catalog/demo/search",
 			setup: func(s *relaySetup) {
 				s.credentials = toolCredentials(func(context.Context, int64, string) (relay.Credential, error) {
 					return relay.Credential{}, relay.ErrNoCredential

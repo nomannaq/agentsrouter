@@ -35,7 +35,91 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /v1/tools:
+    get:
+      operationId: listTools
+      description: |
+        The tools you can call. With `q`, the best match comes first and a tool needs only one of the
+        words, so the last results can be weak. No match is an empty list.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: q
+          in: query
+          description: What the tool should do, in a few words.
+          schema: { type: string, maxLength: 200 }
+        - name: category
+          in: query
+          schema: { $ref: "#/components/schemas/Category" }
+        - name: provider
+          in: query
+          description: A provider's ID, such as `exa`.
+          schema: { type: string }
+        - name: connected
+          in: query
+          description: Only tools whose provider is connected (true) or isn't (false).
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: The matching tools.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tools]
+                properties:
+                  tools: { type: array, items: { $ref: "#/components/schemas/Tool" } }
+        "401":
+          description: The API key is missing or invalid.
+          headers:
+            WWW-Authenticate: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: An unknown filter or a value it can't have (invalid_query).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: Too many failed API key attempts from this IP.
+          headers:
+            Retry-After: { schema: { type: integer, minimum: 1 } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /v1/tools/{provider}/{tool}:
+    get:
+      operationId: showTool
+      description: One tool, with its parameters, every price line and an example.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string } }
+        - { name: tool, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The tool.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ToolDetail" }
+        "401":
+          description: The API key is missing or invalid.
+          headers:
+            WWW-Authenticate: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such tool, or it can't be called (tool_not_found).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: Too many failed API key attempts from this IP.
+          headers:
+            Retry-After: { schema: { type: integer, minimum: 1 } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
     post:
       operationId: callTool
       description: |
@@ -48,7 +132,7 @@ paths:
         - { name: provider, in: path, required: true, schema: { type: string } }
         - { name: tool, in: path, required: true, schema: { type: string } }
       requestBody:
-        description: The tool's parameters. See the catalog. An empty body means an empty object.
+        description: The tool's parameters, as described by `input_schema` in GET on this path. An empty body means an empty object.
         content:
           application/json:
             schema: { type: object }
@@ -91,7 +175,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "403":
-          description: The workspace needs a usable provider key (credential_required).
+          description: |
+            The workspace needs a usable provider key (credential_required). The message has the link where
+            a person can add it.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -179,6 +265,92 @@ components:
           type: array
           description: Empty when nothing limits the key.
           items: { $ref: "#/components/schemas/Budget" }
+    Category:
+      type: string
+      enum:
+        - search
+        - scraping
+        - screenshots
+        - people
+        - email-verification
+        - phone
+        - companies
+        - ecommerce
+        - social
+        - finance
+        - location
+    Tool:
+      type: object
+      required: [provider, provider_name, tool, name, description, category, data_region, price, connected]
+      properties:
+        provider: { type: string, description: "The provider's ID, for the path of a call." }
+        provider_name: { type: string }
+        tool: { type: string, description: "The tool's ID, for the path of a call." }
+        name: { type: string }
+        description: { type: string }
+        category: { $ref: "#/components/schemas/Category" }
+        data_region:
+          type: string
+          enum: [eu, us, global, unknown]
+          description: Where the provider processes data. `unknown` means it doesn't say.
+        price: { $ref: "#/components/schemas/Price" }
+        connected:
+          type: boolean
+          description: Whether the workspace has a provider key that calls can use. Without one a call answers credential_required.
+        connect_url:
+          type: string
+          format: uri
+          description: |
+            Only when `connected` is false. Give it to a person in the workspace, who can add the key there.
+            Never ask for the key itself.
+    ToolDetail:
+      allOf:
+        - $ref: "#/components/schemas/Tool"
+        - type: object
+          required: [price_lines, timeout_seconds, input_schema, example]
+          properties:
+            price_lines: { type: array, items: { $ref: "#/components/schemas/PriceLine" } }
+            timeout_seconds: { type: integer, description: How long a call can take at the provider. }
+            input_schema: { type: object, description: The JSON Schema of the arguments. }
+            example: { type: object, description: Arguments that work. }
+    Price:
+      type: object
+      description: |
+        What a call counts against budgets. The workspace calls with its own provider key, so the provider
+        bills it for the call and may charge another price.
+      required: [currency, fixed, example_max_micro]
+      properties:
+        currency: { type: string, enum: [USD, EUR] }
+        fixed: { type: boolean, description: Whether every call costs the same. }
+        example_max_micro:
+          type: integer
+          format: int64
+          description: The most the example call can cost, in millionths of the currency.
+    PriceLine:
+      type: object
+      description: The lines that apply to a call add up to its price.
+      required: [name, amount_micro]
+      properties:
+        name: { type: string }
+        amount_micro: { type: integer, format: int64 }
+        when:
+          type: object
+          description: The line applies only when this parameter has one of these values.
+          required: [param, in]
+          properties:
+            param: { type: string }
+            in: { type: array, items: { type: string } }
+        units:
+          type: object
+          description: |
+            The line counts once for each started block of `per` results above `free`. The parameter `param`
+            sets the most there can be, and the results are counted at `response` in the answer.
+          required: [param, response, free, per]
+          properties:
+            param: { type: string }
+            response: { type: string }
+            free: { type: integer, format: int64 }
+            per: { type: integer, format: int64 }
     Budget:
       type: object
       required: [scope, currency, limit_micro, remaining_micro, resets_at]
@@ -219,6 +391,7 @@ components:
                 - rate_limited
                 - tool_not_found
                 - invalid_arguments
+                - invalid_query
                 - tool_unavailable
                 - busy
                 - credential_required

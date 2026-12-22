@@ -13,6 +13,21 @@ import (
 	"app/internal/money"
 )
 
+// Fixed reports whether every call costs the same, whatever its arguments.
+func (p Pricing) Fixed() bool {
+	return !slices.ContainsFunc(p.Price, func(l PriceLine) bool { return l.When != nil || l.Units != nil })
+}
+
+// ExampleCharge is the most a call with the tool's example arguments can cost.
+func (t Tool) ExampleCharge() (money.Micro, error) {
+	args, err := t.exampleArgs()
+	if err != nil {
+		return 0, err
+	}
+
+	return MaxCharge(t.Pricing.Price, args)
+}
+
 // MaxCharge computes the reservation for price or cost lines using requested limits.
 func MaxCharge(lines []PriceLine, args Args) (money.Micro, error) {
 	return charge(lines, args, nil)

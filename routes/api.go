@@ -23,6 +23,8 @@ func API(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(api.Key{}).Group(func(route *routing.Router) {
 		route.Get("/key", keys.Show).Name("api.key")
+		route.Get("/tools", tools.Index).Name("api.tools.index")
+		route.Get("/tools/{provider}/{tool}", tools.Show).Name("api.tools.show")
 		route.Post("/tools/{provider}/{tool}", tools.Call).Middleware(web.MiddlewareFunc(tools.RawInput)).
 			Name("api.tools.call").Timeout(ToolCallTimeout)
 	})

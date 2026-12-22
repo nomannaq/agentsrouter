@@ -17,7 +17,7 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents can call tools through `POST /v1/tools/{provider}/{tool}`. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -147,6 +147,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation. After it come optional invite and API key steps; skipped steps stay on the Overview checklist, which is worked out from what exists, never from an "onboarded" flag.
 - Agents use our API keys (`ar_live_` + random + checksum): store the display prefix and an HMAC-SHA256 hash keyed with `API_KEY_SECRET`, never the key. The app refuses to start without that secret.
 - Stored provider keys are sealed with AES-256-GCM using `PROVIDER_KEYS` (never `APP_KEY`), bound to their org, provider and row; the app refuses to start without it.
+- Links to the dashboard in API answers are built from `APP_URL` (`config.From(r).App.URL`): inside a request, Laravel's `urls` uses the request's host, which is the API's.
 - Every query for customer data is scoped by the `org_id` from the verified credential or login session, never one taken from the request.
 
 ## Money and state rules (do not break)
@@ -172,6 +173,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Each tool has one `category`, chosen by what the tool does, from the list in `catalog.go` (`Category.Label` names each one). A provider's categories are those of its tools. Add a category only when no existing one fits a tool.
 - `key_check` is a call the provider documents as free that tells a working key from a bad one (`KeyCheck.Result`). Cite that page in `source` and require an account-specific JSON field on HTTP 200. For any provider, a completed call answered with 2xx marks an unverified key verified. A 401 marks a usable key rejected. List it in `TestKeyChecks`.
 - Each provider's `approval` says whether we may serve it on our key (`resale`) and with a customer's own key (`byok`). Both are off unless set, with evidence and `reviewed_at`; `TestApprovals` lists every approved provider.
+- Only tools approved for a customer's own key are listed or callable (`Catalog.Search`, `Catalog.Callable`). Search matches words in a tool's name, category and description, so write those with the words people would type, and add a phrase to `TestSearchFindsTheRightTool` for a new kind of tool.
 - `cost` is what the provider charges us, `price` what we charge. Keep both, even while equal. `cost` and `auth` are never public: public API types are separate and don't have those fields. (Go includes untagged fields in JSON, so a missing tag hides nothing.)
 - Pricing is a list of lines that add up. `when` applies a line only for certain enum values; `units` charges per started block of `per` results above `free`, counted at `response`. `MaxCharge` is what to reserve, `ActualCharge` what to settle.
 - List only parameters whose effect on the provider's price is covered by those lines. Unlisted parameters are rejected, because one could raise our cost unnoticed. Say in a YAML comment which ones you left out and why.
