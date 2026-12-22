@@ -498,7 +498,7 @@ func TestMCPNeedsAKeyAndRefusesOtherWebsites(t *testing.T) {
 	request := func(token string) *http.Request {
 		return mcpRequest(t.Context(), token, newestMCP, "tools/list", "", body)
 	}
-	f.client.Do(request("wrong")).AssertUnauthorized().AssertHeader("WWW-Authenticate", "Bearer")
+	f.client.Do(request("wrong")).AssertUnauthorized().AssertHeaderContains("WWW-Authenticate", "Bearer resource_metadata=")
 	missing := request("")
 	missing.Header.Del("Authorization")
 	missing.URL.RawQuery = "key=" + f.token

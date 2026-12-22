@@ -12,16 +12,50 @@ import (
 
 const hashVersion = 1
 
-// Key is an API key as listed. The key itself is not stored.
+// KeyKind says what a row in api_keys is. The api_keys check allows these values.
+type KeyKind string
+
+const (
+	// KindKey is an API key that someone created and copied.
+	KindKey KeyKind = "key"
+	// KindApp is an app that someone connected by signing in. It has no key.
+	KindApp KeyKind = "app"
+)
+
+// ParseKeyKind checks a kind read from outside the program.
+func ParseKeyKind(s string) (KeyKind, error) {
+	switch kind := KeyKind(s); kind {
+	case KindKey, KindApp:
+		return kind, nil
+	default:
+		return "", fmt.Errorf("accounts: parse key kind: %q", s)
+	}
+}
+
+// Key is an API key or a connected app, as listed. The key itself is not stored.
 type Key struct {
-	ID            int64      `db:"id"`
-	Name          string     `db:"name"`
-	DisplayPrefix string     `db:"display_prefix"`
+	ID            int64   `db:"id"`
+	Kind          KeyKind `db:"kind"`
+	Name          string  `db:"name"`
+	DisplayPrefix string  `db:"display_prefix"`
+	// ClientID is the web address of a connected app's details, and nil for a key.
+	ClientID      *string    `db:"oauth_client_id"`
 	CreatedBy     *int64     `db:"created_by"`
+	CreatedByName *string    `db:"created_by_name"`
 	CreatedAt     time.Time  `db:"created_at"`
 	LastUsedAt    *time.Time `db:"last_used_at"`
 	ExpiresAt     *time.Time `db:"expires_at"`
 	RevokedAt     *time.Time `db:"revoked_at"`
+}
+
+// Label tells keys and apps apart in a list. Two people can connect the same
+// app, so an app's label says whose it is.
+func (k Key) Label() string {
+	if k.Kind == KindApp && k.CreatedByName != nil {
+		return k.Name + " (" + *k.CreatedByName + ")"
+	}
+
+	return k.Name
 }
 
 type keyLookup struct {
@@ -30,7 +64,8 @@ type keyLookup struct {
 }
 
 // CreateKey makes a key for orgID and returns it once. The stored row keeps
-// the display prefix and an HMAC, with hash_version 1.
+// the display prefix and an HMAC, with hash_version 1. Someone outside the org
+// gets ErrNotMember.
 func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name string, expiresAt *time.Time) (string, int64, error) {
 	key := newKey(rand.Text())
 	if !validFormat(key) {
@@ -39,6 +74,9 @@ func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name strin
 
 	var id int64
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
+		if err := lockMembership(ctx, orgID, userID); err != nil {
+			return err
+		}
 		values := db.Values{
 			"org_id":         orgID,
 			"name":           name,
@@ -66,41 +104,47 @@ func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name strin
 	return key, id, nil
 }
 
-// Keys returns the org's keys, newest first, including revoked ones.
+// Keys returns the org's keys and connected apps, newest first, including revoked ones.
 func (s *Service) Keys(ctx context.Context, orgID int64) ([]Key, error) {
 	var keys []Key
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		var err error
-		keys, err = db.Table("api_keys").
-			Select("id", "name", "display_prefix", "created_by", "created_at", "last_used_at", "expires_at", "revoked_at").
-			WhereEq("org_id", orgID).
-			OrderByDesc("created_at").
-			OrderByDesc("id").
-			Get[Key](ctx)
+		keys, err = db.Select[Key](ctx, `
+			select api_keys.id, kind, api_keys.name, display_prefix, oauth_client_id, created_by, users.name as created_by_name,
+				api_keys.created_at, last_used_at, expires_at, revoked_at
+			from api_keys
+			left join users on users.id = api_keys.created_by
+			where org_id = ?
+			order by api_keys.created_at desc, api_keys.id desc`, orgID)
 
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("accounts: keys: %w", err)
 	}
+	for _, key := range keys {
+		if _, err := ParseKeyKind(string(key.Kind)); err != nil {
+			return nil, fmt.Errorf("accounts: keys: %w", err)
+		}
+	}
 
 	return keys, nil
 }
 
-// RevokeKey sets revoked_at. Revoking a key that is already revoked is success.
+// RevokeKey sets revoked_at, on a key or a connected app. An app's tokens stop
+// working with it. Revoking a key that is already revoked is success.
 // A key that is not in the org is ErrKeyNotFound.
 func (s *Service) RevokeKey(ctx context.Context, orgID, actorID, keyID int64) error {
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
-		n, err := db.Table("api_keys").
-			WhereEq("id", keyID).
-			WhereEq("org_id", orgID).
-			WhereNull("revoked_at").
-			Update(ctx, db.Values{"revoked_at": db.Raw("now()")})
-		if err != nil {
-			return err
+		kind, err := db.SelectOne[string](ctx, `
+			update api_keys set revoked_at = now()
+			where id = ? and org_id = ? and revoked_at is null
+			returning kind`, keyID, orgID)
+		if err == nil {
+			return recordRevoked(ctx, orgID, actorID, keyID, kind)
 		}
-		if n > 0 {
-			return record(ctx, orgID, &actorID, AuditKeyRevoked, keyID, "")
+		if !db.IsNotFound(err) {
+			return err
 		}
 
 		var row struct {
@@ -126,6 +170,19 @@ func (s *Service) RevokeKey(ctx context.Context, orgID, actorID, keyID int64) er
 	return nil
 }
 
+func recordRevoked(ctx context.Context, orgID, actorID, keyID int64, rawKind string) error {
+	kind, err := ParseKeyKind(rawKind)
+	if err != nil {
+		return err
+	}
+	action := AuditKeyRevoked
+	if kind == KindApp {
+		action = AuditAppDisconnected
+	}
+
+	return record(ctx, orgID, &actorID, action, keyID, "")
+}
+
 // Authenticate returns the org and key IDs for a key that is still usable.
 // A key with the wrong shape is refused before any query.
 func (s *Service) Authenticate(ctx context.Context, key string) (int64, int64, error) {
@@ -141,19 +198,22 @@ func (s *Service) Authenticate(ctx context.Context, key string) (int64, int64, e
 		return 0, 0, fmt.Errorf("accounts: authenticate: %w", err)
 	}
 
-	// At most once a minute, so a busy key does not write on every call.
-	err = inOrg(ctx, row.OrgID, func(ctx context.Context) error {
-		_, err := db.Exec(ctx, `
-			update api_keys
-			set last_used_at = now()
-			where id = ? and (last_used_at is null or last_used_at < now() - interval '1 minute')`,
-			row.KeyID)
-
-		return err
-	})
-	if err != nil {
+	if err := markUsed(ctx, row.OrgID, row.KeyID); err != nil {
 		return 0, 0, fmt.Errorf("accounts: authenticate: %w", err)
 	}
 
 	return row.OrgID, row.KeyID, nil
+}
+
+// markUsed sets last_used_at at most once a minute, so a busy key does not write on every call.
+func markUsed(ctx context.Context, orgID, keyID int64) error {
+	return inOrg(ctx, orgID, func(ctx context.Context) error {
+		_, err := db.Exec(ctx, `
+			update api_keys
+			set last_used_at = now()
+			where id = ? and (last_used_at is null or last_used_at < now() - interval '1 minute')`,
+			keyID)
+
+		return err
+	})
 }

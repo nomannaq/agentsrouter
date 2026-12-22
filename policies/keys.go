@@ -11,11 +11,10 @@ import (
 	"app/models"
 )
 
-// ManageKeys is creating and revoking API keys.
-// The role is the one orgs.Member stored on the request.
-func ManageKeys() auth.Ability[models.User] {
-	return func(ctx context.Context, _ *models.User) error {
-		_, role := orgs.Current(ctx)
+// ConnectApps is allowing an app to use a workspace, where the person has role.
+// The page is outside orgs.Member, because the person picks the workspace on it.
+func ConnectApps(role accounts.Role) auth.Ability[models.User] {
+	return func(context.Context, *models.User) error {
 		switch role {
 		case accounts.RoleOwner, accounts.RoleAdmin:
 			return auth.Allow(true)
@@ -24,5 +23,16 @@ func ManageKeys() auth.Ability[models.User] {
 		default:
 			return auth.Allow(false)
 		}
+	}
+}
+
+// ManageKeys is creating and revoking API keys, and disconnecting apps: the
+// same people who may connect them.
+// The role is the one orgs.Member stored on the request.
+func ManageKeys() auth.Ability[models.User] {
+	return func(ctx context.Context, user *models.User) error {
+		_, role := orgs.Current(ctx)
+
+		return ConnectApps(role)(ctx, user)
 	}
 }

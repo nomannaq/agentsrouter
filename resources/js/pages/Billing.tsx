@@ -166,8 +166,8 @@ function RemoveBudget({ budget }: { budget: Budget }) {
                     </AlertDialogTitle>
                     <AlertDialogDescription>
                         {budget.api_key_id === 0
-                            ? `Only budgets on API keys will limit ${budget.currency} calls.`
-                            : 'Only the workspace budget will limit this key, if there is one.'}
+                            ? `Only budgets on API keys and apps will limit ${budget.currency} calls.`
+                            : 'Only the workspace budget will limit it, if there is one.'}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -296,7 +296,7 @@ export default function Billing({ budgets, keys, can_manage }: Props) {
             {budgets.length === 0 ? (
                 <EmptyState
                     title="No spending this month"
-                    description="Spending and budgets for the workspace and its API keys will appear here. Without a budget, calls aren't limited."
+                    description="Spending and budgets for the workspace, its API keys and connected apps will appear here. Without a budget, calls aren't limited."
                 />
             ) : (
                 <BudgetsTable budgets={budgets} keys={keys} can_manage={can_manage} />

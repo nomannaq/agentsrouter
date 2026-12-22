@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"context"
+	"net/url"
+	"strings"
 	"time"
 
 	laravel "go.laravel.com"
@@ -29,16 +31,19 @@ import (
 func Options() laravel.Options {
 	// Middleware gets no env, so Configure, which runs first, reads the list.
 	var proxies []string
+	var apiURL string
 
 	return laravel.Options{
 		Register: register,
 		Configure: func(cfg *config.Config, env *config.Env) {
 			configure(cfg, env)
 			proxies = env.List("TRUSTED_PROXIES")
+			apiURL = env.String("API_URL")
 		},
 		Routes: laravel.Routes{
 			Web:       routes.Web,
 			API:       routes.API,
+			Bare:      routes.OAuth,
 			APIPrefix: "/v1",
 			Health:    "/up",
 		},
@@ -50,6 +55,9 @@ func Options() laravel.Options {
 			// Laravel Cloud, which reports the CDN's address behind a CDN.
 			if len(proxies) > 0 {
 				m.Proxies = proxies
+			}
+			if hosts := trustedHosts(cfg.App.URL, apiURL); len(hosts) > 0 {
+				m.Global.Replace(middleware.TrustHosts{Hosts: hosts})
 			}
 			m.Global.Replace(middleware.TrimStrings{Except: []string{"key"}})
 			m.Web.Append(auth.Session[models.User]{})
@@ -73,6 +81,26 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
+}
+
+// trustedHosts lists the dashboard's host and the API's. Laravel alone trusts
+// only APP_URL's host and its subdomains, and would refuse api.example.com next
+// to app.example.com. Without an API_URL that default is right.
+func trustedHosts(appURL, apiURL string) []string {
+	if apiURL == "" {
+		return nil
+	}
+	var hosts []string
+	for _, address := range []string{appURL, apiURL} {
+		parsed, err := url.Parse(address)
+		if err != nil || parsed.Hostname() == "" {
+			panic("APP_URL and API_URL must be web addresses, such as https://app.example.com")
+		}
+		host := strings.ToLower(parsed.Hostname())
+		hosts = append(hosts, host, "*."+host)
+	}
+
+	return hosts
 }
 
 // register adds the development mailer. An empty MAILPIT_ADDR uses the

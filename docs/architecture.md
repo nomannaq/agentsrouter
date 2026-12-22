@@ -8,13 +8,14 @@ Green is built, grey is planned, orange is an open decision. The source is an Er
 
 ## The parts
 
-- **Callers** reach us through Cloudflare: agents and SDKs with an API key (REST at `/v1`, MCP at `/v1/mcp`), and people on the dashboard with a login session.
-- **Entry points** are thin. The `api.Key` middleware turns an API key into an org; handlers call one domain method and return the result. The dashboard is Inertia and React, rendered from Go handlers; it doesn't call the REST API. Stripe sends webhooks for top-ups.
+- **Callers** reach us through Cloudflare: agents and SDKs with an API key (REST at `/v1`, MCP at `/v1/mcp`), apps such as Claude and ChatGPT that someone connected by signing in (MCP only), and people on the dashboard with a login session.
+- **Entry points** are thin. The `api.Key` middleware turns an API key or an app's access token into an org; handlers call one domain method and return the result. The dashboard is Inertia and React, rendered from Go handlers; it doesn't call the REST API. Stripe sends webhooks for top-ups.
 - **Domains** in `internal/` hold every rule that could lose money, leak a key or let an attack through:
   - `relay` runs one call: resolve the tool, pick a credential, forward, screen, settle. It reaches `billing` and `security` only through interfaces that `services` connects.
   - `catalog` describes tools and prices, from `internal/catalog/tools/*.yaml` built into the program.
   - `injectors` add the credential in the shape each provider expects.
-  - `accounts` holds orgs, members, roles, API keys and stored provider keys.
+  - `accounts` holds orgs, members, roles, API keys, connected apps and stored provider keys.
+  - `oauth` checks an app that wants to sign someone in, before `accounts` connects it.
   - `billing` holds balance, ledger, budgets and top-ups.
   - `security` screens tool results for prompt injection, using detectors that run in the EU.
 - **Runtime:** Laravel Go provides login, sessions, the queue, the scheduler, throttling, migrations, logs and tracing. The queue worker and scheduler run thin jobs and the repair sweeps.
@@ -23,7 +24,7 @@ Green is built, grey is planned, orange is an open decision. The source is an Er
 ## One call
 
 1. The agent sends a request to `/v1`, over REST or MCP. Cloudflare passes it on.
-2. `api.Key` finds the org for the key, and the throttle counts it.
+2. `api.Key` finds the org for the key or access token, and the throttle counts it.
 3. The handler calls `relay.Forward`.
 4. `relay` resolves the tool in the catalog, reserves the maximum price in `billing`, picks a credential from `accounts`, and has `injectors` add it.
 5. `relay` forwards the call to the provider.

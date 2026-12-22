@@ -23,6 +23,7 @@ linters:
             - "**/internal/catalog/**"
             - "**/internal/injectors/**"
             - "**/internal/money/**"
+            - "**/internal/oauth/**"
           deny:
             - pkg: go.laravel.com
               desc: decisions stay plain Go, with no database, queue or request
@@ -32,6 +33,12 @@ linters:
           deny:
             - pkg: app/internal
               desc: money is the base type; it imports no domain
+        oauth-imports-no-domains:
+          files:
+            - "**/internal/oauth/**"
+          deny:
+            - pkg: app/internal
+              desc: oauth checks what apps send; accounts owns the codes and tokens
         orgdb-imports-no-domains:
           files:
             - "**/internal/orgdb/**"

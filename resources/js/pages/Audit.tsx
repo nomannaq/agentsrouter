@@ -43,7 +43,7 @@ function named(label: string | null, missing: string) {
 
 function describeBudget(budget: BudgetChange, keyName: string | null): ReactNode {
     const { currency, old_limit_micro: before, new_limit_micro: after } = budget;
-    const owner = budget.api_key_id === 0 ? 'the workspace' : <>API key {named(keyName, 'a deleted key')}</>;
+    const owner = budget.api_key_id === 0 ? 'the workspace' : named(keyName, 'a deleted key');
     if (after == null) {
         return (
             <>
@@ -72,6 +72,10 @@ function describe(event: AuditEvent): ReactNode {
             return <>created API key {named(event.target_label, 'a deleted key')}</>;
         case 'key.revoked':
             return <>revoked API key {named(event.target_label, 'a deleted key')}</>;
+        case 'app.connected':
+            return <>connected the app {named(event.target_label, 'a deleted app')}</>;
+        case 'app.disconnected':
+            return <>disconnected the app {named(event.target_label, 'a deleted app')}</>;
         case 'invitation.sent':
             return (
                 <>

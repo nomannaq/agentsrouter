@@ -4,6 +4,7 @@ package keys
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"time"
 
 	"go.laravel.com/auth"
@@ -28,6 +29,17 @@ type listedKey struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	LastUsedAt    *time.Time `json:"last_used_at"`
 	RevokedAt     *time.Time `json:"revoked_at"`
+}
+
+// listedApp is one row of the connected apps table.
+type listedApp struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Host is where the app is from. It can't be made up, unlike the name.
+	Host       string     `json:"host"`
+	OwnerName  *string    `json:"owner_name"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
 }
 
 // issuedKey is a key just created. Key is the secret, and this response is the only place it is sent.
@@ -103,6 +115,9 @@ func create(r *web.Request) (*issuedKey, *web.Response) {
 
 	orgID, _ := orgs.Current(r)
 	secret, id, err := services.From(r).Accounts.CreateKey(r, orgID, models.CurrentUser(r).ID, form.Name, nil)
+	if errors.Is(err, accounts.ErrNotMember) {
+		return nil, web.Abort(http.StatusNotFound) // Removed since the request began.
+	}
 	if err != nil {
 		return nil, web.Fail(err)
 	}
@@ -148,6 +163,7 @@ func render(r *web.Request, issued *issuedKey) *web.Response {
 
 	props := inertia.Props{
 		"keys":       listKeys(rows),
+		"apps":       listApps(rows),
 		"can_manage": can,
 	}
 	if issued != nil {
@@ -160,6 +176,9 @@ func render(r *web.Request, issued *issuedKey) *web.Response {
 func listKeys(rows []accounts.Key) []listedKey {
 	listed := make([]listedKey, 0, len(rows))
 	for _, row := range rows {
+		if row.Kind != accounts.KindKey {
+			continue
+		}
 		listed = append(listed, listedKey{
 			ID:            row.ID,
 			Name:          row.Name,
@@ -171,4 +190,32 @@ func listKeys(rows []accounts.Key) []listedKey {
 	}
 
 	return listed
+}
+
+// listApps returns the apps that are connected now. The audit log has the others.
+func listApps(rows []accounts.Key) []listedApp {
+	listed := []listedApp{}
+	for _, row := range rows {
+		if row.Kind != accounts.KindApp || row.RevokedAt != nil {
+			continue
+		}
+		listed = append(listed, listedApp{
+			ID: row.ID, Name: row.Name, Host: appHost(row.ClientID), OwnerName: row.CreatedByName,
+			CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt,
+		})
+	}
+
+	return listed
+}
+
+func appHost(clientID *string) string {
+	if clientID == nil {
+		return ""
+	}
+	address, err := url.Parse(*clientID)
+	if err != nil {
+		return ""
+	}
+
+	return address.Host
 }

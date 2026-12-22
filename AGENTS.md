@@ -17,7 +17,7 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`, or do both over MCP at `/v1/mcp`; people browse them and connect providers on the Tools page. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`, or do both over MCP at `/v1/mcp`, with an API key or by signing in (OAuth); people browse them and connect providers on the Tools page. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -67,10 +67,11 @@ internal/
     tools/          one YAML file per provider. Data, reviewed in PRs.
   money/            the amount type (`Micro`) and `Currency`, shared by every domain
   orgdb/            runs a domain's queries as one org, under row-level security
-  accounts/         orgs, members, roles, API keys, stored provider keys
+  accounts/         orgs, members, roles, API keys, connected apps (OAuth), stored provider keys
   relay/            provider key checks, BYOK forwarding and call records
   billing/          budgets and reservations (reserve / settle / release / expire); (planned) balance, ledger, Stripe top-ups
   security/         (planned) prompt-injection screening of tool results
+  oauth/            checks an app that signs someone in: its public details, return address, PKCE. No database
   injectors/        credential shapes (header, query param, bearer, HTTP Basic, OAuth refresh), chosen per catalog entry
 ```
 
@@ -81,7 +82,7 @@ Add `internal/adapters/` (providers the generic relay can't handle) only when ne
 `.golangci.yml` (depguard) enforces the import rules. Reviewers enforce the rest. When you add a package, add it to the rules in the same PR.
 
 - If a bug could lose money, leak a key or let an attack through, it goes in `internal/`. Handlers check the person's role, call one domain method and show the result. They never query or write a domain's tables.
-- Domains that do I/O (`accounts`, `relay`, `billing`, `security`) may use Laravel Go's `db` package. `catalog`, `money` and `injectors` never import `go.laravel.com` (linted): they decide, they don't store.
+- Domains that do I/O (`accounts`, `relay`, `billing`, `security`) may use Laravel Go's `db` package. `catalog`, `money`, `injectors` and `oauth` never import `go.laravel.com` (linted): they decide, they don't store.
 - The app connects as the ordinary role `app`, and migrations run as the owner through the `owner` connection, which application code never uses. Production gives `DB_OWNER_URL` only to the migrate step, and tests act as `app` with `set local role app` in `tests.New`.
 - Organisations, members and roles all belong to `accounts`, in the same database as `users`, with foreign keys.
 - Laravel pushes a job after the transaction commits, so a crash in between loses it. Never rely on a job alone for money or state: write the state in the transaction, and let a scheduled sweep find unfinished work. Make every job safe to run twice. Give a unique job `UniqueFor`, never `Unique: true`: a lost job would hold that lock forever.
@@ -140,12 +141,15 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Auth
 
-- People sign in to the dashboard with Laravel Go's session login: `handlers/sessions`, `registrations`, `passwords` and `verification`, on `models.User`. No OAuth for now. Don't hand-roll tokens, hashing or session checks; use the `auth` package.
+- People sign in to the dashboard with Laravel Go's session login: `handlers/sessions`, `registrations`, `passwords` and `verification`, on `models.User`. No social login for now. Don't hand-roll tokens, hashing or session checks; use the `auth` package.
 - Routes in `routes/web.go` are in three groups: guests only, logged in, and the dashboard (logged in with a verified email). Every new dashboard page goes in the third.
 - Emails are lowercased with `transform:"lowercase"` on every form that takes one, because Postgres compares text exactly.
 - `share()` in `bootstrap/app.go` sends only the user's name and email to the browser. Forms that can be abused have a throttle with its own bucket.
 - Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation. After it come optional invite and API key steps; skipped steps stay on the Overview checklist, which is worked out from what exists, never from an "onboarded" flag.
 - Agents use our API keys (`ar_live_` + random + checksum): store the display prefix and an HMAC-SHA256 hash keyed with `API_KEY_SECRET`, never the key. The app refuses to start without that secret.
+- A connected app (OAuth) is a row in `api_keys` with `kind = 'app'` and no key, so budgets, limits, calls and removing a member treat it like a key. `internal/accounts/oauth.go` owns its sign-ins, codes and tokens, stored as hashes like keys. A code works once within a minute, an access token for an hour, and a refresh token until it is replaced or unused for 30 days. Using a code or a replaced refresh token again ends that sign-in, except a refresh token in its first minute. Its access tokens work only on `/v1/mcp`.
+- Apps sign people in on the dashboard's host (`api.Issuer`, from `APP_URL`), because the login session is there: the consent page is `handlers/authorizations`, the endpoints for apps `handlers/api/oauth`. The issuer and the MCP address are compared letter by letter by the apps, so always build them with `api.Issuer` and `api.URL`. An app's ID is the address of its public details, which `internal/oauth` reads from public addresses only (never fetch an address someone gave us with another client). Send a person or a code only to a return address that `oauth.Client.Allows`; show a page for everything else.
+- Everyone who uses Claude or ChatGPT reaches us from the same few addresses. So never limit what apps call (`/v1/mcp`, the token endpoint) per network: one person could lock out all the others. Limit per key or app.
 - Stored provider keys are sealed with AES-256-GCM using `PROVIDER_KEYS` (never `APP_KEY`), bound to their org, provider and row; the app refuses to start without it.
 - Links to the dashboard in API answers are built from `APP_URL` (`config.From(r).App.URL`): inside a request, Laravel's `urls` uses the request's host, which is the API's. They carry `?workspace=<org id>`, and the page asks before it switches; a link never switches by itself. The other way round, dashboard pages show the API's address with `api.URL`, built from `API_URL` (`APP_URL` when empty).
 - Every query for customer data is scoped by the `org_id` from the verified credential or login session, never one taken from the request. Dashboard pages also send the workspace they show in `X-Workspace`. `orgs.Shown` only compares it, and refuses a change when the person has switched in another tab.

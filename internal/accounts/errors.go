@@ -19,6 +19,14 @@ var (
 	ErrLastOwner            = errors.New("last owner")
 )
 
+var (
+	// ErrInvalidGrant means a code or refresh token can't be exchanged. OAuth has
+	// one error for every reason, so that an attacker doesn't learn which it was.
+	ErrInvalidGrant = errors.New("invalid grant")
+	// ErrInvalidToken means an access token doesn't work: unknown, expired, or its app was disconnected.
+	ErrInvalidToken = errors.New("invalid access token")
+)
+
 // ErrInvalidProviderRequest means the provider name or use case has an invalid length.
 var ErrInvalidProviderRequest = errors.New("invalid provider request")
 
