@@ -1,0 +1,49 @@
+id: bouncer
+name: Bouncer
+homepage: https://www.usebouncer.com
+base_url: https://api.usebouncer.com
+auth: { type: header, name: x-api-key }
+data_region: eu
+data_region_source: https://www.usebouncer.com/dpa/
+# Verification and toxicity jobs need polling. Batch Sync uses a top-level JSON array.
+# The credit balance endpoint is an account operation.
+tools:
+  - id: email-verification
+    name: Verify email address
+    description: "Check deliverability and retrieve account and domain signals for an email address."
+    category: email-verification
+    method: GET
+    path: /v1.1/email/verify
+    timeout: 20s
+    guard: scan
+    # Entry pay-as-you-go pack: $8 for 1,000 credits. We charge every call, including unknown results.
+    # Left out: timeout (the documented 10-second default is used).
+    params:
+      - { name: email, type: string, required: true, max_length: 254, description: Email address to verify }
+    example: { email: "ada@example.com" }
+    pricing:
+      source: https://www.usebouncer.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &bouncer_email_verification
+        - { name: request, amount_micro: 8000 }
+      price: *bouncer_email_verification
+  - id: domain-verification
+    name: Verify email domain
+    description: "Check a domain's MX records and whether it accepts mail addressed to any mailbox."
+    category: email-verification
+    method: GET
+    path: /v1.1/domain
+    timeout: 30s
+    guard: scan
+    # Entry pay-as-you-go pack: $8 for 1,000 credits. One credit per domain. We charge every call.
+    params:
+      - { name: domain, type: string, required: true, max_length: 253, description: Domain to verify }
+    example: { domain: "example.com" }
+    pricing:
+      source: https://www.usebouncer.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &bouncer_domain_verification
+        - { name: request, amount_micro: 8000 }
+      price: *bouncer_domain_verification

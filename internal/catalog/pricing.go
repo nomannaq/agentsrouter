@@ -6,18 +6,21 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"app/internal/money"
 )
 
 // MaxCharge computes the reservation for price or cost lines using requested limits.
-func MaxCharge(lines []PriceLine, args Args) (Micro, error) {
+func MaxCharge(lines []PriceLine, args Args) (money.Micro, error) {
 	return charge(lines, args, nil)
 }
 
 // ActualCharge caps settlement at MaxCharge. It returns ErrUnpriceable if a
 // matching unit charge needs an array that cannot be read from the JSON response.
-func ActualCharge(lines []PriceLine, args Args, response []byte) (Micro, error) {
+func ActualCharge(lines []PriceLine, args Args, response []byte) (money.Micro, error) {
 	var root map[string]any
 	return charge(lines, args, func(path string) (int64, error) {
 		if root == nil {
@@ -29,8 +32,18 @@ func ActualCharge(lines []PriceLine, args Args, response []byte) (Micro, error) 
 		}
 		var node any = root
 		for key := range strings.SplitSeq(path, ".") {
-			object, _ := node.(map[string]any)
-			node = object[key]
+			switch current := node.(type) {
+			case map[string]any:
+				node = current[key]
+			case []any:
+				index, err := strconv.Atoi(key)
+				if err != nil || index < 0 || index >= len(current) {
+					return 0, fmt.Errorf("%w: missing array entry at %s", ErrUnpriceable, path)
+				}
+				node = current[index]
+			default:
+				return 0, fmt.Errorf("%w: invalid path %s", ErrUnpriceable, path)
+			}
 		}
 		items, ok := node.([]any)
 		if !ok {
@@ -40,11 +53,11 @@ func ActualCharge(lines []PriceLine, args Args, response []byte) (Micro, error) 
 	})
 }
 
-func charge(lines []PriceLine, args Args, count func(string) (int64, error)) (Micro, error) {
+func charge(lines []PriceLine, args Args, count func(string) (int64, error)) (money.Micro, error) {
 	if args.values == nil {
 		return 0, ErrInvalidArgs
 	}
-	var total Micro
+	var total money.Micro
 	for _, line := range lines {
 		applies, err := matches(line.When, args)
 		if err != nil {
@@ -81,7 +94,7 @@ func blockCount(u *Units, args Args, count func(string) (int64, error)) (int64, 
 	if u == nil {
 		return 1, nil
 	}
-	n, ok := args.values[u.Param].(int64)
+	n, ok := unitCount(args.values[u.Param])
 	if !ok {
 		return 0, fmt.Errorf("%w: %s", ErrInvalidArgs, u.Param)
 	}
@@ -98,12 +111,23 @@ func blockCount(u *Units, args Args, count func(string) (int64, error)) (int64, 
 	return 1 + (n-u.Free-1)/u.Per, nil
 }
 
-func addCharge(total, amount Micro, blocks int64) (Micro, error) {
+// unitCount reads a units param: an integer, or an array counted by its length.
+func unitCount(v any) (int64, bool) {
+	switch v := v.(type) {
+	case int64:
+		return v, true
+	case []any:
+		return int64(len(v)), true
+	}
+	return 0, false
+}
+
+func addCharge(total, amount money.Micro, blocks int64) (money.Micro, error) {
 	if blocks == 0 {
 		return total, nil
 	}
-	if amount <= 0 || Micro(blocks) > (math.MaxInt64-total)/amount {
+	if amount <= 0 || money.Micro(blocks) > (math.MaxInt64-total)/amount {
 		return 0, ErrUnpriceable
 	}
-	return total + amount*Micro(blocks), nil
+	return total + amount*money.Micro(blocks), nil
 }

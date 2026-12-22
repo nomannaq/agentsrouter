@@ -1,0 +1,38 @@
+id: contextdev
+name: Context.dev (formerly Brand.dev)
+homepage: https://www.context.dev
+base_url: https://api.context.dev/v1
+auth: { type: bearer }
+data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://www.context.dev/term
+  reviewed_at: 2026-12-20
+tools:
+  - id: brand
+    name: Brand lookup
+    description: Look up a company's brand by domain, name, email or ticker, including logos, colors, fonts and styleguide.
+    category: companies
+    method: POST
+    path: /brand
+    timeout: 2m
+    guard: scan
+    # zdr is a Scale-plan feature and is left out. maxAgeMs and timeoutOpts don't change the price
+    # and are left out for now.
+    params:
+      - { name: type, type: string, enum: [by_domain, by_name, by_email, by_ticker], required: true, description: How to identify the brand }
+      - { name: domain, type: string, max_length: 255, description: Company domain (by_domain) }
+      - { name: name, type: string, max_length: 30, description: Company name (by_name) }
+      - { name: country, type: string, max_length: 2, description: Lowercase two-letter country code (by_name) }
+      - { name: email, type: string, max_length: 320, description: Work email address (by_email) }
+      - { name: ticker, type: string, max_length: 15, description: Stock ticker (by_ticker) }
+      - { name: ticker_exchange, type: string, max_length: 20, description: Stock exchange such as NASDAQ (by_ticker) }
+    example: { type: "by_domain", domain: "example.com" }
+    pricing:
+      source: https://www.context.dev/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      # 10 credits, styleguide included. Starter plan: $30 a month for 20,000 credits ($0.0015 each).
+      cost: &contextdev_brand
+        - { name: request, amount_micro: 15000 }
+      price: *contextdev_brand

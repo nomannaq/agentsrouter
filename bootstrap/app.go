@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -9,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -25,16 +27,31 @@ import (
 )
 
 func Options() laravel.Options {
+	// Middleware gets no env, so Configure, which runs first, reads the list.
+	var proxies []string
+
 	return laravel.Options{
-		Register:  register,
-		Configure: configure,
+		Register: register,
+		Configure: func(cfg *config.Config, env *config.Env) {
+			configure(cfg, env)
+			proxies = env.List("TRUSTED_PROXIES")
+		},
 		Routes: laravel.Routes{
 			Web:       routes.Web,
 			API:       routes.API,
 			APIPrefix: "/v1",
 			Health:    "/up",
 		},
+		// Treat the Connections key field like a password on validation and binding.
+		Errors: web.Errors{DontFlash: []string{"key"}},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			// Every proxy in front of the app, so r.IP() is the visitor and not a
+			// Cloudflare edge. Empty keeps Laravel's default: none, or "*" on
+			// Laravel Cloud, which reports the CDN's address behind a CDN.
+			if len(proxies) > 0 {
+				m.Proxies = proxies
+			}
+			m.Global.Replace(middleware.TrimStrings{Except: []string{"key"}})
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
@@ -68,9 +85,13 @@ func register(app *laravel.Registrar) error {
 	return nil
 }
 
-// configure adds the owner connection. It exists only for
-// `laravel migrate --database owner`; application code never uses it.
+// configure adds the owner connection, which exists only for
+// `laravel migrate --database owner` (application code never uses it), and lets
+// running calls finish when the server stops.
 func configure(cfg *config.Config, env *config.Env) {
+	if env.String("SERVER_SHUTDOWN_TIMEOUT") == "" {
+		cfg.Server.ShutdownTimeout = routes.ToolCallTimeout + 5*time.Second
+	}
 	if cfg.Database.Connections == nil {
 		cfg.Database.Connections = map[string]config.Connection{}
 	}

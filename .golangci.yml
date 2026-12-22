@@ -32,6 +32,12 @@ linters:
           deny:
             - pkg: app/internal
               desc: money is the base type; it imports no domain
+        orgdb-imports-no-domains:
+          files:
+            - "**/internal/orgdb/**"
+          deny:
+            - pkg: app/internal
+              desc: every domain that queries by org imports orgdb
         no-money-in-tool-packages:
           files:
             - "**/internal/catalog/**"
@@ -56,6 +62,13 @@ linters:
           deny:
             - pkg: app/internal/relay
               desc: connect through adapters in services
+        relay-credentials-through-port:
+          files:
+            - "**/internal/relay/**"
+            - "!$test"
+          deny:
+            - pkg: app/internal/accounts
+              desc: connect through the credentials adapter in services
         security-sees-no-credentials:
           files:
             - "**/internal/security/**"

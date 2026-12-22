@@ -1,0 +1,31 @@
+id: thecompaniesapi
+name: The Companies API
+homepage: https://www.thecompaniesapi.com
+base_url: https://api.thecompaniesapi.com/v2
+# The Authorization header takes "Basic <token>"; store the credential with that prefix.
+auth: { type: header, name: Authorization }
+data_region: unknown
+# Prices use the Startup plan: $95 a month for 50,000 credits ($0.0019 each)
+# (https://www.thecompaniesapi.com/pricing). Search takes a JSON array of conditions in the query
+# string and is left out for now.
+tools:
+  - id: company
+    name: Company lookup
+    description: Look up a company by its domain and return its profile.
+    category: companies
+    method: GET
+    path: /companies/{domain}
+    timeout: 30s
+    guard: scan
+    # refresh adds 10 credits and is left out.
+    params:
+      - { name: domain, type: string, required: true, max_length: 255, description: Company domain }
+      - { name: simplified, type: boolean, default: false, description: Return a shorter profile }
+    example: { domain: "example.com" }
+    pricing:
+      source: https://www.thecompaniesapi.com/api/enrich-company-from-domain
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &tca_credit
+        - { name: request, amount_micro: 1900 }
+      price: *tca_credit

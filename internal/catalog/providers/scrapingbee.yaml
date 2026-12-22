@@ -1,0 +1,53 @@
+id: scrapingbee
+name: ScrapingBee
+homepage: https://www.scrapingbee.com
+base_url: https://app.scrapingbee.com/api
+auth: { type: bearer }
+# The GDPR page says the API servers are hosted by Clever Cloud, a French provider, but it names
+# Datadog for logs without a region. Not an explicit EU-only statement, so unknown for now.
+data_region: unknown
+tools:
+  - id: scrape
+    name: Scrape a page
+    description: Fetch one web page through a headless browser and return its HTML.
+    category: scraping
+    method: GET
+    path: /v1/
+    timeout: 60s
+    guard: scan
+    # render_js is left at its default (true). premium_proxy, stealth_proxy, ai_query,
+    # ai_extract_rules, screenshot and mode change the credit cost, so they are not accepted.
+    params:
+      - { name: url, type: string, required: true, max_length: 2048, description: Full URL of the page to fetch }
+    example: { url: "https://example.com" }
+    pricing:
+      source: https://www.scrapingbee.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      # 5 credits per request with JavaScript rendering. Hobby plan: $19 for 100,000 credits ($0.00019 each).
+      cost: &scrapingbee_scrape
+        - { name: request, amount_micro: 950 }
+      price: *scrapingbee_scrape
+  - id: google-search
+    name: Google search
+    description: Search Google and return structured organic results.
+    category: search
+    method: GET
+    path: /v1/google
+    timeout: 60s
+    guard: scan
+    # light_request is left at its default (true, 10 credits); regular requests and expand_aio cost 15.
+    # pages fetches several pages in one call and is not accepted.
+    params:
+      - { name: search, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: country_code, type: string, max_length: 2, default: us, description: Two-letter country code }
+      - { name: page, type: integer, min: 1, max: 10, default: 1, description: Results page number }
+    example: { search: "latest EU AI Act guidance" }
+    pricing:
+      source: https://www.scrapingbee.com/documentation/google-api/
+      verified_at: 2026-12-20
+      currency: USD
+      # 10 credits per light request. Hobby plan: $19 for 100,000 credits ($0.00019 each).
+      cost: &scrapingbee_google
+        - { name: request, amount_micro: 1900 }
+      price: *scrapingbee_google

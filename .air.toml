@@ -1,7 +1,7 @@
 tmp_dir = "storage/framework/air"
 
 [build]
-include_ext = ["go"]
+include_ext = ["go", "yaml"] # yaml: the catalog is embedded in the binary
 include_file = ["go.mod", "go.sum", ".env"]
 exclude_dir = ["bootstrap/ssr", "node_modules", "public", "resources", "storage"]
 delay = 300

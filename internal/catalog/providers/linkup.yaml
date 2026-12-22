@@ -1,0 +1,76 @@
+id: linkup
+name: Linkup
+homepage: https://www.linkup.so
+base_url: https://api.linkup.so/v1
+auth: { type: bearer }
+# By default requests run in any of Linkup's US, EU, Canada and APAC regions; EU-only processing
+# needs an enterprise agreement (https://docs.linkup.so/pages/security-and-privacy/eu-data-residency.md).
+data_region: unknown
+tools:
+  - id: search
+    name: Web search
+    description: Search the web and return a list of sources with their content.
+    category: search
+    method: POST
+    path: /search
+    timeout: 60s
+    guard: scan
+    # includeDomains and excludeDomains are arrays, which the catalog can't express yet.
+    # structured output needs a JSON schema object and is left out.
+    params:
+      - { name: q, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: depth, type: string, enum: [standard, fast, flash, deep], default: standard, description: Search depth }
+      - { name: outputType, type: string, enum: [searchResults], default: searchResults, description: Return the raw sources }
+      - { name: maxResults, type: integer, min: 1, max: 20, default: 10, description: Maximum results }
+    example: { q: "latest EU AI Act guidance", maxResults: 5 }
+    pricing:
+      source: https://www.linkup.so/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &linkup_search
+        - { name: request, amount_micro: 5000, when: { param: depth, in: [standard, fast, flash] } }
+        - { name: deep, amount_micro: 50000, when: { param: depth, in: [deep] } }
+      price: *linkup_search
+  - id: answer
+    name: Sourced answer
+    description: Search the web and return a written answer with its sources.
+    category: search
+    method: POST
+    path: /search
+    timeout: 90s
+    guard: scan
+    params:
+      - { name: q, type: string, required: true, max_length: 2000, description: Question to answer }
+      - { name: depth, type: string, enum: [standard, fast, flash, deep], default: standard, description: Search depth }
+      - { name: outputType, type: string, enum: [sourcedAnswer], default: sourcedAnswer, description: Return an answer with sources }
+      - { name: includeInlineCitations, type: boolean, default: false, description: Add inline citations to the answer }
+    example: { q: "What does the EU AI Act require of general-purpose models?" }
+    pricing:
+      source: https://www.linkup.so/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &linkup_answer
+        - { name: request, amount_micro: 6000, when: { param: depth, in: [standard, fast, flash] } }
+        - { name: deep, amount_micro: 55000, when: { param: depth, in: [deep] } }
+      price: *linkup_answer
+  - id: fetch
+    name: Fetch a page
+    description: Fetch one web page and return it as Markdown.
+    category: scraping
+    method: POST
+    path: /fetch
+    timeout: 60s
+    guard: scan
+    # renderJs is left at its default (false); rendering costs more. A schema adds $0.001 and is left out.
+    params:
+      - { name: url, type: string, required: true, max_length: 2048, description: Full URL of the page to fetch }
+      - { name: mode, type: string, enum: [standard, pro], default: standard, description: Fetch mode }
+    example: { url: "https://example.com" }
+    pricing:
+      source: https://www.linkup.so/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &linkup_fetch
+        - { name: standard, amount_micro: 1000, when: { param: mode, in: [standard] } }
+        - { name: pro, amount_micro: 5000, when: { param: mode, in: [pro] } }
+      price: *linkup_fetch

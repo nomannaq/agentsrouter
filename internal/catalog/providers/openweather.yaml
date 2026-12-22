@@ -1,0 +1,27 @@
+id: openweather
+name: OpenWeather
+homepage: https://openweathermap.org
+base_url: https://api.openweathermap.org
+auth: { type: query, name: appid }
+data_region: unknown
+# Current weather and the four timelines require decimal coordinates.
+# One Call uses a daily free allowance before charging. We charge every call.
+tools:
+  - id: weather-alert
+    name: Weather alert details
+    description: Get the full text and details of a weather alert by ID.
+    category: location
+    method: GET
+    path: /data/4.0/onecall/alert/{alert_id}
+    timeout: 15s
+    guard: scan
+    params:
+      - { name: alert_id, type: string, required: true, max_length: 200, description: Weather alert ID }
+    example: {"alert_id":"8B46C632-DCA7-44D7-8BDF-02445621BAFF"}
+    pricing:
+      source: https://openweathermap.org/price
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &weather_alert
+        - { name: request, amount_micro: 1500 }
+      price: *weather_alert

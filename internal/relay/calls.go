@@ -1,0 +1,135 @@
+package relay
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"app/internal/catalog"
+	"app/internal/money"
+	"app/internal/orgdb"
+)
+
+// recordAttempts is how often recording a call runs when the database reports a deadlock.
+const recordAttempts = 3
+
+type outcome string
+
+const (
+	outcomeCompleted   outcome = "completed"
+	outcomeTimeout     outcome = "timeout"
+	outcomeCanceled    outcome = "canceled"
+	outcomeUnreachable outcome = "unreachable"
+	outcomeTooLarge    outcome = "too_large"
+	outcomeUndecodable outcome = "undecodable"
+)
+
+func parseOutcome(value string) (outcome, error) {
+	switch result := outcome(value); result {
+	case outcomeCompleted, outcomeTimeout, outcomeCanceled, outcomeUnreachable, outcomeTooLarge, outcomeUndecodable:
+		return result, nil
+	default:
+		return "", fmt.Errorf("relay: invalid call outcome %q", value)
+	}
+}
+
+type credentialSource string
+
+const (
+	credentialOwn  credentialSource = "own"
+	credentialOurs credentialSource = "ours"
+)
+
+func parseCredentialSource(value string) (credentialSource, error) {
+	switch source := credentialSource(value); source {
+	case credentialOwn, credentialOurs:
+		return source, nil
+	default:
+		return "", fmt.Errorf("relay: invalid credential source %q", value)
+	}
+}
+
+type guardAction string
+
+const (
+	guardPass     guardAction = "pass"
+	guardAnnotate guardAction = "annotate"
+	guardRedact   guardAction = "redact"
+	guardBlock    guardAction = "block"
+)
+
+func parseGuardAction(value string) (guardAction, error) {
+	switch action := guardAction(value); action {
+	case guardPass, guardAnnotate, guardRedact, guardBlock:
+		return action, nil
+	default:
+		return "", fmt.Errorf("relay: invalid guard action %q", value)
+	}
+}
+
+type call struct {
+	outcome  outcome
+	status   int
+	duration int64
+	pricing  catalog.Pricing
+	maximum  money.Micro
+	actual   *money.Micro
+	// reservationID is the budget reservation this call ends, and counted what
+	// it ends with: nil gives the held amount back.
+	reservationID int64
+	counted       *money.Micro
+}
+
+// recordCall stores the call and ends its reservation in one transaction, so
+// neither can exist without the other.
+func (s *Service) recordCall(ctx context.Context, req ForwardRequest, cred Credential, record call) (int64, error) {
+	lines, err := json.Marshal(record.pricing.Price)
+	if err != nil {
+		return 0, err
+	}
+	var id int64
+	err = orgdb.TransactionWithAttempts(ctx, req.OrgID, recordAttempts, func(ctx context.Context) error {
+		var err error
+		id, err = db.SelectOne[int64](ctx, `
+			insert into calls (
+				org_id, api_key_id, provider_id, tool_id, credential_source, provider_key_id,
+				credential_revision, outcome, provider_status, duration_ms, currency, price_lines,
+				pricing_verified_at, max_charge_micro, actual_charge_micro, guard_action, created_at
+			) values (?, nullif(?, 0), ?, ?, ?, ?, ?, ?, nullif(?, 0), ?, ?, ?::jsonb, ?, ?, ?, ?, ?)
+			returning id`,
+			req.OrgID, req.APIKeyID, req.ProviderID, req.ToolID, credentialOwn, cred.ID,
+			cred.Revision, record.outcome, record.status, record.duration, record.pricing.Currency, string(lines),
+			record.pricing.VerifiedAt, record.maximum, record.actual, guardPass, date.Now(ctx))
+		if err != nil {
+			return err
+		}
+		return s.endReservation(ctx, req, record)
+	})
+	if err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+func (s *Service) endReservation(ctx context.Context, req ForwardRequest, record call) error {
+	err := s.settle(ctx, req.OrgID, record)
+	if !errors.Is(err, ErrReservationClosed) {
+		return err
+	}
+	// The sweep gave up on this call and counted its maximum. Keep the record.
+	slog.ErrorContext(ctx, "call ended after its reservation", "org_id", req.OrgID, "key_id", req.APIKeyID,
+		"provider_id", req.ProviderID, "tool_id", req.ToolID, "reservation_id", record.reservationID)
+	return nil
+}
+
+func (s *Service) settle(ctx context.Context, orgID int64, record call) error {
+	if record.counted == nil {
+		return s.budgets.Release(ctx, orgID, record.reservationID)
+	}
+	return s.budgets.Settle(ctx, orgID, record.reservationID, *record.counted)
+}

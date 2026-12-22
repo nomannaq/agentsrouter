@@ -1,0 +1,104 @@
+id: olostep
+name: Olostep
+homepage: https://www.olostep.com
+base_url: https://api.olostep.com/v1
+auth: { type: bearer }
+data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://www.olostep.com/terms
+  reviewed_at: 2026-12-20
+# Prices use the Starter plan: $8 a month for 5,000 credits ($0.0016 each)
+# (https://www.olostep.com/pricing).
+tools:
+  - id: search
+    name: Web search
+    description: Search the web and return links with titles and descriptions.
+    category: search
+    method: POST
+    path: /searches
+    timeout: 60s
+    guard: scan
+    # 15 credits per search. scrape_options adds per-page scrape credits and is left out. Domain filters
+    # are arrays and are left out.
+    params:
+      - { name: query, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: limit, type: integer, min: 1, max: 25, default: 12, description: Maximum results }
+    example: { query: "latest EU AI Act guidance", limit: 5 }
+    pricing:
+      source: https://docs.olostep.com/api-reference/searches/create.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &olostep_search
+        - { name: request, amount_micro: 24000 }
+      price: *olostep_search
+  - id: answer
+    name: Web answer
+    description: Research a question on the web and return an answer with its sources.
+    category: search
+    method: POST
+    path: /answers
+    timeout: 2m
+    guard: scan
+    # 20 credits per answer. json_format is an object and is left out.
+    params:
+      - { name: task, type: string, required: true, max_length: 2000, description: Question or task to answer }
+    example: { task: "What does the EU AI Act require of general-purpose models?" }
+    pricing:
+      source: https://docs.olostep.com/features/answers.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &olostep_answer
+        - { name: request, amount_micro: 32000 }
+      price: *olostep_answer
+  - id: map
+    name: Map a website
+    description: List the URLs found on a website.
+    category: scraping
+    method: POST
+    path: /maps
+    timeout: 2m
+    guard: scan
+    # 1 credit, plus 1 for each further 1,000 URLs. top_n caps the result at 1,000 URLs, so one credit.
+    params:
+      - { name: url, type: string, required: true, max_length: 2048, description: Website URL }
+      - { name: search_query, type: string, max_length: 500, description: Rank URLs by relevance to this query }
+      - { name: top_n, type: integer, min: 1, max: 1000, default: 1000, description: Maximum URLs to return }
+      - { name: include_subdomain, type: boolean, default: true, description: Include subdomains }
+    example: { url: "https://example.com", top_n: 100 }
+    pricing:
+      source: https://docs.olostep.com/features/maps.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &olostep_map
+        - { name: request, amount_micro: 1600 }
+      price: *olostep_map
+  - id: scrape
+    name: Scrape a page
+    description: Fetch one web page as HTML, Markdown or text.
+    category: scraping
+    method: POST
+    path: /scrapes
+    timeout: 2m
+    guard: scan
+    # 1 credit. parser (1 to 5 credits) and llm_extract (10 credits) cost more and are left out;
+    # screenshot and raw_pdf formats have no published cost and are left out.
+    params:
+      - { name: url_to_scrape, type: string, required: true, max_length: 2048, description: Full URL of the page }
+      - name: formats
+        type: array
+        min_items: 1
+        max_items: 3
+        items: { type: string, enum: [html, markdown, text] }
+        default: [markdown]
+        description: Formats to return
+      - { name: country, type: string, enum: [US, CA, IT, IN, GB, JP, MX, AU, ID, UA, RU, RANDOM], description: Proxy country }
+      - { name: wait_before_scraping, type: integer, min: 0, max: 10000, default: 0, description: Milliseconds to wait before scraping }
+    example: { url_to_scrape: "https://example.com" }
+    pricing:
+      source: https://docs.olostep.com/features/scrapes.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &olostep_scrape
+        - { name: request, amount_micro: 1600 }
+      price: *olostep_scrape

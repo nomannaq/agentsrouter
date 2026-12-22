@@ -64,3 +64,37 @@ func TestParseInvitationState(t *testing.T) {
 		t.Fatal("Parse(nope) succeeded")
 	}
 }
+
+func TestProviderKeyTransitions(t *testing.T) {
+	states := []ProviderKeyState{
+		ProviderKeyUnverified, ProviderKeyActive, ProviderKeyInvalid, ProviderKeyDisabled,
+	}
+	// Rows and columns follow the order in states.
+	allowed := [4][4]bool{
+		{false, true, true, true},
+		{true, false, true, true},
+		{true, false, false, false},
+		{true, false, false, false},
+	}
+	for i, from := range states {
+		parsed, err := ParseProviderKeyState(string(from))
+		if err != nil || parsed != from {
+			t.Fatalf("parse %q = %q, %v", from, parsed, err)
+		}
+		next, ok := providerKeyTransitions[from]
+		if !ok {
+			t.Fatalf("missing transition entry for %q", from)
+		}
+		for j, to := range states {
+			if got := slices.Contains(next, to); got != allowed[i][j] {
+				t.Errorf("transition %s to %s = %t, want %t", from, to, got, allowed[i][j])
+			}
+			if got := slices.Contains(providerKeyFrom(to), string(from)); got != allowed[i][j] {
+				t.Errorf("providerKeyFrom(%s) contains %s = %t, want %t", to, from, got, allowed[i][j])
+			}
+		}
+	}
+	if _, err := ParseProviderKeyState("pending"); err == nil {
+		t.Fatal("expected unknown provider key state to fail")
+	}
+}

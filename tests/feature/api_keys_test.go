@@ -17,7 +17,7 @@ func TestAKeyReturnsItsOrgAndKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := map[string]any{"key_id": keyID, "org_id": orgID}
+	want := map[string]any{"key_id": keyID, "org_id": orgID, "budgets": []any{}}
 	client.WithToken(secret).GetJSON("/v1/key").AssertOK().AssertExactJSON(want)
 	client.WithHeader("Authorization", "bearer "+secret).GetJSON("/v1/key").AssertOK().AssertExactJSON(want)
 }

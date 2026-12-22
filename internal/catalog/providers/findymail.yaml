@@ -1,0 +1,91 @@
+id: findymail
+name: Findymail
+homepage: https://www.findymail.com
+base_url: https://app.findymail.com/api
+auth: { type: bearer }
+# "we transfer the data, including Personal Data, to Germany and process it there."
+data_region: eu
+data_region_source: https://www.findymail.com/privacy
+approval:
+  byok: denied
+  byok_evidence: https://www.findymail.com/acceptable-use-policy/
+  reviewed_at: 2026-12-20
+# Prices use the Starter plan: $99 a month for 5,000 finder credits ($0.0198 each)
+# (https://www.findymail.com/pricing). Findymail charges only when it finds a result; we charge
+# every call. The verifier uses a separate credit pool with no separate price and is left out.
+# webhook_url (async delivery) is left out everywhere.
+tools:
+  - id: email-finder
+    name: Find an email by name
+    description: Find a person's verified work email from their name and company domain.
+    category: people
+    method: POST
+    path: /search/name
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: name, type: string, required: true, max_length: 200, description: Full name of the person }
+      - { name: domain, type: string, required: true, max_length: 255, description: Company domain or name }
+    example: { name: "Jane Doe", domain: "example.com" }
+    pricing:
+      source: https://app.findymail.com/docs
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &findymail_credit
+        - { name: request, amount_micro: 19800 }
+      price: *findymail_credit
+  - id: email-from-linkedin
+    name: Find an email from LinkedIn
+    description: Find a person's verified work email from their LinkedIn profile URL.
+    category: people
+    method: POST
+    path: /search/business-profile
+    timeout: 60s
+    guard: scan
+    params:
+      - &findymail_linkedin { name: linkedin_url, type: string, required: true, max_length: 500, description: LinkedIn profile URL }
+    example: { linkedin_url: "https://www.linkedin.com/in/janedoe" }
+    pricing:
+      source: https://app.findymail.com/docs
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *findymail_credit
+      price: *findymail_credit
+  - id: phone-finder
+    name: Find a phone number
+    description: Find a US person's phone number from their LinkedIn profile URL. Returns nothing for EU citizens.
+    category: people
+    method: POST
+    path: /search/phone
+    timeout: 60s
+    guard: scan
+    params:
+      - *findymail_linkedin
+    example: { linkedin_url: "https://www.linkedin.com/in/janedoe" }
+    pricing:
+      source: https://app.findymail.com/docs
+      verified_at: 2026-12-20
+      currency: USD
+      # 10 credits.
+      cost: &findymail_phone
+        - { name: request, amount_micro: 198000 }
+      price: *findymail_phone
+  - id: company
+    name: Company lookup
+    description: Look up a company's name, domain, size and industry.
+    category: companies
+    method: POST
+    path: /search/company
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: domain, type: string, max_length: 255, description: Company domain }
+      - { name: name, type: string, max_length: 200, description: Company name }
+      - { name: linkedin_url, type: string, max_length: 500, description: Company LinkedIn URL }
+    example: { domain: "example.com" }
+    pricing:
+      source: https://app.findymail.com/docs
+      verified_at: 2026-12-20
+      currency: USD
+      cost: *findymail_credit
+      price: *findymail_credit

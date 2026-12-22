@@ -1,0 +1,84 @@
+id: serper
+name: Serper
+homepage: https://serper.dev/
+base_url: https://google.serper.dev
+auth: { type: header, name: X-API-KEY }
+data_region: unknown
+# The playground's free link resolver does not return account-specific data.
+# Third-party use of customer credentials is unconfirmed.
+# https://serper.dev/playground exposes credit estimates for each search type.
+# Standard web, news, places and 10 images cost one credit each. The 100-image
+# option costs two. Starters buy 50,000 credits for $50.
+# Omit batching, pagination and search modifiers to cover one verified query per
+# call. Web search uses the default result count. Catalog charges apply on all
+# responses except 401, 403, 429 and 503.
+tools:
+  - id: search
+    name: Google web search
+    description: Search Google for web results.
+    category: search
+    method: POST
+    path: /search
+    timeout: 15s
+    guard: scan
+    params: &serper_query
+      - { name: q, type: string, required: true, max_length: 2000, description: Search query }
+    example: { q: EU AI Act }
+    pricing: &serper_one_credit
+      source: https://serper.dev/
+      verified_at: 2026-12-22
+      currency: USD
+      cost: &serper_search
+        - { name: query, amount_micro: 1000 }
+      price: *serper_search
+  - id: news
+    name: Google News search
+    description: Search Google News for articles.
+    category: search
+    method: POST
+    path: /news
+    timeout: 15s
+    guard: scan
+    params: *serper_query
+    example: { q: EU AI Act }
+    pricing: *serper_one_credit
+  - id: places
+    name: Google local search
+    description: Find places in Google's local search results through Serper.
+    category: location
+    method: POST
+    path: /places
+    timeout: 15s
+    guard: scan
+    params: *serper_query
+    example: { q: coffee shops in Helsinki }
+    pricing: *serper_one_credit
+  - id: images
+    name: Google Images search
+    description: Search Google Images for up to 10 results.
+    category: search
+    method: POST
+    path: /images
+    timeout: 15s
+    guard: scan
+    params: *serper_query
+    example: { q: Helsinki skyline }
+    pricing: *serper_one_credit
+  - id: images-100
+    name: Google Images search (100 results)
+    description: Search Google Images for up to 100 results.
+    category: search
+    method: POST
+    path: /images
+    timeout: 15s
+    guard: scan
+    fixed: { num: 100 }
+    params: *serper_query
+    example: { q: Helsinki skyline }
+    pricing:
+      source: https://serper.dev/
+      verified_at: 2026-12-22
+      currency: USD
+      cost: &serper_two_credits
+        - { name: query, amount_micro: 2000 }
+      price: *serper_two_credits

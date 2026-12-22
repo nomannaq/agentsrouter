@@ -1,10 +1,11 @@
 // Package catalog loads provider definitions and validates and prices tool calls.
 package catalog
 
-import "time"
+import (
+	"time"
 
-// Micro is an amount in millionths of a US dollar (1 USD = 1_000_000 micro-USD).
-type Micro int64
+	"app/internal/money"
+)
 
 type AuthType string
 
@@ -12,6 +13,15 @@ const (
 	AuthBearer AuthType = "bearer"
 	AuthHeader AuthType = "header"
 	AuthQuery  AuthType = "query"
+	AuthBasic  AuthType = "basic"
+)
+
+type BasicSecret string
+
+const (
+	BasicPair     BasicSecret = "pair"
+	BasicUsername BasicSecret = "username"
+	BasicPassword BasicSecret = "password"
 )
 
 type Region string
@@ -23,14 +33,69 @@ const (
 	RegionUnknown Region = "unknown"
 )
 
+type BYOK string
+
+const (
+	BYOKUnknown BYOK = "unknown"
+	BYOKDenied  BYOK = "denied"
+	BYOKAllowed BYOK = "allowed"
+)
+
+type Resale string
+
+const (
+	ResaleNone      Resale = "none"
+	ResaleTerms     Resale = "terms"
+	ResaleAgreement Resale = "agreement"
+)
+
+// Category is what a tool does, from a fixed list a customer can browse by.
+// A provider's categories are the set of its tools' categories.
 type Category string
 
 const (
-	CategorySearch     Category = "search"
-	CategoryScraping   Category = "scraping"
-	CategoryEnrichment Category = "enrichment"
-	CategoryData       Category = "data"
+	CategorySearch            Category = "search"             // search the web or answer from web results
+	CategoryScraping          Category = "scraping"           // fetch, render or extract a given URL or site
+	CategoryScreenshots       Category = "screenshots"        // render a page to an image or PDF
+	CategoryPeople            Category = "people"             // find or enrich people and their contact details
+	CategoryEmailVerification Category = "email-verification" // check whether an email address is deliverable
+	CategoryPhone             Category = "phone"              // look up, validate or message phone numbers
+	CategoryCompanies         Category = "companies"          // company profiles, registries, tech stacks, job listings
+	CategoryEcommerce         Category = "ecommerce"          // product, price and marketplace data
+	CategorySocial            Category = "social"             // posts, profiles and metrics from social platforms
+	CategoryFinance           Category = "finance"            // stock, crypto and financial market data
+	CategoryLocation          Category = "location"           // places, local businesses, maps, IP lookup, weather
 )
+
+// Label is the category's name as customers see it. Unknown values have none.
+func (c Category) Label() string {
+	switch c {
+	case CategorySearch:
+		return "Web search"
+	case CategoryScraping:
+		return "Scraping & crawling"
+	case CategoryScreenshots:
+		return "Screenshots"
+	case CategoryPeople:
+		return "People & contacts"
+	case CategoryEmailVerification:
+		return "Email verification"
+	case CategoryPhone:
+		return "Phone & messaging"
+	case CategoryCompanies:
+		return "Companies & jobs"
+	case CategoryEcommerce:
+		return "E-commerce"
+	case CategorySocial:
+		return "Social media"
+	case CategoryFinance:
+		return "Finance & markets"
+	case CategoryLocation:
+		return "Places, maps & IP"
+	default:
+		return ""
+	}
+}
 
 type Method string
 
@@ -52,22 +117,60 @@ const (
 	ParamString  ParamType = "string"
 	ParamInteger ParamType = "integer"
 	ParamBoolean ParamType = "boolean"
+	ParamArray   ParamType = "array"
+	ParamObject  ParamType = "object"
 )
 
 type Provider struct {
 	ID               string
 	Name             string
 	Homepage         string
-	BaseURL          string `yaml:"base_url"`
-	Auth             Auth   `json:"-"`
-	DataRegion       Region `yaml:"data_region"`
-	DataRegionSource string `yaml:"data_region_source"`
+	KeyHint          string    `yaml:"key_hint" json:"key_hint,omitempty"`
+	BaseURL          string    `yaml:"base_url"`
+	Auth             Auth      `json:"-"`
+	DataRegion       Region    `yaml:"data_region"`
+	DataRegionSource string    `yaml:"data_region_source"`
+	Approval         Approval  `json:"-"`
+	KeyCheck         *KeyCheck `yaml:"key_check" json:"-"`
 	Tools            []Tool
 }
 
+type Approval struct {
+	BYOK           BYOK   `yaml:"byok" json:"-"`
+	BYOKEvidence   string `yaml:"byok_evidence" json:"-"`
+	Resale         Resale `yaml:"resale" json:"-"`
+	ResaleEvidence string `yaml:"resale_evidence" json:"-"`
+	ReviewedAt     string `yaml:"reviewed_at" json:"-"`
+}
+
+// OwnKeyAllowed reports whether we may serve this provider with a customer's own key.
+func (p Provider) OwnKeyAllowed() bool {
+	switch p.Approval.BYOK {
+	case BYOKAllowed:
+		return true
+	case BYOKUnknown, BYOKDenied:
+		return false
+	default:
+		return false
+	}
+}
+
+// OurKeyAllowed reports whether we may serve this provider on our key.
+func (p Provider) OurKeyAllowed() bool {
+	switch p.Approval.Resale {
+	case ResaleTerms, ResaleAgreement:
+		return true
+	case ResaleNone:
+		return false
+	default:
+		return false
+	}
+}
+
 type Auth struct {
-	Type AuthType `json:"-"`
-	Name string   `json:"-"`
+	Type   AuthType    `json:"-"`
+	Name   string      `json:"-"`
+	Secret BasicSecret `json:"-"`
 }
 
 type Tool struct {
@@ -80,6 +183,8 @@ type Tool struct {
 	Path        string
 	Timeout     time.Duration
 	Guard       Guard
+	Headers     map[string]string `yaml:"headers" json:"-"`
+	Fixed       map[string]any    `yaml:"fixed" json:"-"`
 	Params      []Param
 	Example     map[string]any
 	Pricing     Pricing
@@ -95,30 +200,38 @@ type Param struct {
 	Max         *int64
 	MaxLength   *int `yaml:"max_length"`
 	Default     any
+	// Items describes each element of an array; MinItems and MaxItems bound its length.
+	Items    *Param
+	MinItems *int `yaml:"min_items"`
+	MaxItems *int `yaml:"max_items"`
+	// Properties are the only keys an object may hold.
+	Properties []Param
 }
 
 type Pricing struct {
 	Source     string
-	VerifiedAt string      `yaml:"verified_at"`
+	VerifiedAt string `yaml:"verified_at"`
+	Currency   money.Currency
 	Cost       []PriceLine `json:"-"`
 	Price      []PriceLine
 }
 
 type PriceLine struct {
-	Name        string
-	AmountMicro Micro `yaml:"amount_micro"`
-	When        *When
-	Units       *Units
+	Name string `json:"name"`
+	// Pricing.Currency says which currency the amount is in.
+	AmountMicro money.Micro `yaml:"amount_micro" json:"amount_micro"`
+	When        *When       `json:"when,omitempty"`
+	Units       *Units      `json:"units,omitempty"`
 }
 
 type When struct {
-	Param string
-	In    []string
+	Param string   `json:"param"`
+	In    []string `json:"in"`
 }
 
 type Units struct {
-	Param    string
-	Response string
-	Free     int64
-	Per      int64
+	Param    string `json:"param"`
+	Response string `json:"response"`
+	Free     int64  `json:"free"`
+	Per      int64  `json:"per"`
 }

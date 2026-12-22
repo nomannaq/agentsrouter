@@ -1,13 +1,20 @@
 package routes
 
 import (
+	"time"
+
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"app/handlers/api"
 	"app/handlers/api/keys"
+	"app/handlers/api/tools"
 )
+
+// ToolCallTimeout is the longest a tool call can take: the catalog's longest
+// tool timeout, plus our own work around it.
+const ToolCallTimeout = 2*time.Minute + 15*time.Second
 
 // API holds the endpoints for agents, under /v1. api/openapi.yaml is their
 // public contract: change both together.
@@ -16,6 +23,8 @@ func API(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(api.Key{}).Group(func(route *routing.Router) {
 		route.Get("/key", keys.Show).Name("api.key")
+		route.Post("/tools/{provider}/{tool}", tools.Call).Middleware(web.MiddlewareFunc(tools.RawInput)).
+			Name("api.tools.call").Timeout(ToolCallTimeout)
 	})
 }
 

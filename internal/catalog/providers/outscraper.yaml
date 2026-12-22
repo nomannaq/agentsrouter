@@ -1,0 +1,40 @@
+id: outscraper
+name: Outscraper
+homepage: https://outscraper.com/
+base_url: https://api.app.outscraper.com
+auth: { type: header, name: X-API-KEY }
+data_region: unknown
+approval:
+  byok: allowed
+  byok_evidence: https://outscraper.com/how-to-install-outscrapers-official-n8n-node/
+  reviewed_at: 2026-12-22
+# The official n8n credential test runs a metered Maps search. There is no documented free account check here.
+tools:
+  - id: google-maps-search
+    name: Google Maps search
+    description: Find places matching one search query.
+    category: location
+    method: GET
+    path: /maps/search-v3
+    timeout: 120s
+    guard: scan
+    fixed: { async: false }
+    # https://docs.outscraper.com/endpoints/google-maps-search/
+    # Accept a single query because each query has its own array under data.
+    # Omit enrichments (separate billing), ui, format and webhook (background
+    # execution), and fields and dropDuplicates (use the default response).
+    # Leave filters, totalLimit, coordinates, skipPlaces, language and region
+    # at provider defaults for the single-query tool.
+    # Use the first paid tier and disregard the first 500 free places each
+    # month and volume discounts. Count results except on 401, 403, 429 and 503.
+    params:
+      - { name: query, type: string, required: true, max_length: 500, description: One Maps search query }
+      - { name: limit, type: integer, min: 1, max: 50, default: 10, description: Maximum places }
+    example: { query: "cafes, Helsinki, Finland", limit: 5 }
+    pricing:
+      source: https://outscraper.com/pricing/
+      verified_at: 2026-12-22
+      currency: USD
+      cost: &outscraper_maps
+        - { name: place, amount_micro: 3000, units: { param: limit, response: data.0, free: 0, per: 1 } }
+      price: *outscraper_maps

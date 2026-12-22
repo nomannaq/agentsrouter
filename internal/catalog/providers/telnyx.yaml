@@ -1,0 +1,31 @@
+id: telnyx
+name: Telnyx
+homepage: https://telnyx.com/
+base_url: https://api.telnyx.com/v2
+auth: { type: bearer }
+data_region: unknown
+# Pay-as-you-go Number Lookup: CNAM $0.003, Enhanced Caller Name $0.02, Caller Identity $0.044 per query
+# (https://telnyx.com/pricing/number-lookup). We send one type per call so the price is known.
+# Left out: type=carrier (the pricing page does not say which line it bills; LRN is $0.0015, MCC/MNC $0.0025).
+tools:
+  - id: number-lookup
+    name: Phone number lookup
+    description: Caller name or caller identity for a phone number.
+    category: phone
+    method: GET
+    path: /number_lookup/{phone_number}
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: phone_number, type: string, required: true, max_length: 20, description: Phone number in E.164 }
+      - { name: type, type: string, required: true, enum: [caller-name, enhanced-caller-name, caller-identity], description: What to look up }
+    example: { phone_number: "+18665552368", type: "caller-name" }
+    pricing:
+      source: https://telnyx.com/pricing/number-lookup
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &telnyx_lookup
+        - { name: cnam, amount_micro: 3000, when: { param: type, in: [caller-name] } }
+        - { name: enhanced_caller_name, amount_micro: 20000, when: { param: type, in: [enhanced-caller-name] } }
+        - { name: caller_identity, amount_micro: 44000, when: { param: type, in: [caller-identity] } }
+      price: *telnyx_lookup

@@ -5,17 +5,26 @@ import "fmt"
 
 // Service is the accounts domain.
 type Service struct {
-	keySecret []byte
+	keySecret     []byte
+	providerKeys  Keyring
+	ownKeyAllowed func(providerID string) bool
 }
 
-// New returns an accounts service. keySecret is the HMAC key for API keys.
-// A short key still produces hashes, so anything under 32 bytes is refused.
-func New(keySecret []byte) (*Service, error) {
+// New returns an accounts service with its API key secret, provider keyring and approval check.
+func New(keySecret []byte, providerKeys Keyring, ownKeyAllowed func(providerID string) bool) (*Service, error) {
 	if len(keySecret) < 32 {
 		return nil, fmt.Errorf("accounts: new: %w", ErrWeakKeySecret)
 	}
 
-	return &Service{keySecret: keySecret}, nil
+	if providerKeys.current == 0 {
+		return nil, fmt.Errorf("accounts: new: %w", ErrInvalidKeyring)
+	}
+
+	if ownKeyAllowed == nil {
+		return nil, fmt.Errorf("accounts: new: %w", ErrMissingProviderApproval)
+	}
+
+	return &Service{keySecret: keySecret, providerKeys: providerKeys, ownKeyAllowed: ownKeyAllowed}, nil
 }
 
 // Role is a member's role in an org. The memberships check allows these values.

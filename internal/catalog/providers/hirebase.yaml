@@ -1,0 +1,39 @@
+id: hirebase
+name: Hirebase
+homepage: https://www.hirebase.org/
+base_url: https://api.hirebase.org/v2
+auth: { type: header, name: x-api-key }
+data_region: unknown
+# Pay as you go: "$5 per 1,000 jobs" ($0.005 per job) (https://www.hirebase.org/pricing). "API calls bill 1 unit
+# of m_jobs_api_calls per job returned" (https://www.hirebase.org/docs/api-reference/jobs/search-post).
+# Left out: geo_locations and salary (objects not read in detail), geofilter_params (decimal radius), cursor.
+tools:
+  - id: job-search
+    name: Job search
+    description: Search job postings by title, keyword, location type, seniority and date.
+    category: companies
+    method: POST
+    path: /jobs/search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: job_titles, type: array, max_items: 20, items: { type: string, max_length: 200 }, description: "Job titles, OR'd; prefix - to exclude" }
+      - { name: keywords, type: array, max_items: 20, items: { type: string, max_length: 200 }, description: Keywords }
+      - { name: location_types, type: array, max_items: 3, items: { type: string, enum: [Remote, Hybrid, In-Person] }, description: Location types }
+      - { name: experience, type: array, max_items: 5, items: { type: string, enum: [Entry, Junior, Mid, Senior, Executive] }, description: Seniority }
+      - { name: job_types, type: array, max_items: 4, items: { type: string, enum: [Full Time, Part Time, Contract, Internship] }, description: Job types }
+      - { name: days_ago, type: integer, min: 1, max: 3650, description: Posted within this many days }
+      - { name: date_posted_from, type: string, max_length: 10, description: Earliest posting date (YYYY-MM-DD) }
+      - { name: date_posted_to, type: string, max_length: 10, description: Latest posting date (YYYY-MM-DD) }
+      - { name: sort_by, type: string, enum: [relevance, date_posted, first_ingested, salary, yoe], description: Sort field }
+      - { name: sort_order, type: string, enum: [desc, asc], default: desc, description: Sort order }
+      - { name: page, type: integer, min: 1, max: 10000, default: 1, description: Page number }
+      - { name: limit, type: integer, min: 1, max: 100, default: 10, description: Jobs to return }
+    example: { job_titles: ["Software Engineer"], location_types: ["Remote"] }
+    pricing:
+      source: https://www.hirebase.org/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &hirebase_jobs
+        - { name: jobs, amount_micro: 5000, units: { param: limit, response: jobs, free: 0, per: 1 } }
+      price: *hirebase_jobs

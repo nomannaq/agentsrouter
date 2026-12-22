@@ -9,7 +9,7 @@ agentsrouter.io is one API for agent tools: a catalog of hundreds of third-party
 What v1 does:
 - **Catalog:** tools, endpoints, prices and auth described as data (`internal/catalog/providers/*.yaml`), not code.
 - **Relay:** resolves the tool, picks a credential (customer's own key first, then ours), injects it server-side, forwards the call, meters it.
-- **Billing:** prepaid balance in micro-USD, reserve before the call, settle after. Top-ups and budgets (spending limits).
+- **Billing:** prepaid balance in micro-units (millionths of the currency), reserve before the call, settle after. Top-ups and budgets (spending limits).
 - **Security:** prompt-injection screening of tool results (monitor, annotate, redact or block per org).
 - Per-call audit log, EU-only hosting.
 
@@ -17,7 +17,7 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** we are laying foundations, not building features yet. What exists: migrations, the health endpoint, the catalog format with its loader and price calculations, and the dashboard with sign-up, login, API keys, and placeholder pages. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents can call tools through `POST /v1/tools/{provider}/{tool}`. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -35,9 +35,9 @@ Architecture: a **modular monolith** on Laravel Go: one Go module, one program, 
 | `make up` / `make down` | Start / stop Postgres (dev on 5435, test on 5436), Redis (6379, for the queue) and Mailpit (SMTP 1025, inbox at http://localhost:8025). `make up` also creates the `app` role |
 | `make migrate` | Apply the migrations (`laravel migrate --database owner`) |
 | `make migrate:fresh` / `make migrate:status` / `make db:seed` | Drop everything, migrate and seed; list migrations; seed. Use these, not `laravel ...`: migrations need `--database owner` |
-| `make dev` | Dashboard and API (`/v1`) on :8000, with the queue worker and Vite (`laravel dev`, as `app`) |
+| `make dev` | Dashboard and API (`/v1`) on :8000, with the queue worker, the scheduler and Vite (`laravel dev`, as `app`) |
 | `make test` | Build the frontend (feature tests render its manifest), then `go test -race -count=1 ./...` (needs `make up`) |
-| `make lint` | golangci-lint, including the boundary rules. Needs a build made with Go 1.27 or newer. |
+| `make lint` | golangci-lint, including the boundary rules. Needs v2.16 or newer built with Go 1.27 or newer: `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest` (older builds fail on Go 1.27 export data). |
 | `npm run check` / `npm run check:fix` | Format, lint and type-check the frontend |
 | `make check` | All of the above checks, then fail on any unstaged change. Stage your work, then run it before every commit. |
 | `make eval-security` | *(planned)* Run the prompt-injection evaluation set; required for changes in `internal/security/` |
@@ -65,12 +65,13 @@ tests/              feature tests
 internal/
   catalog/          loads and validates catalog YAML; tool lookup, search, prices
     providers/      one YAML file per provider. Data, reviewed in PRs.
-  money/            (planned) shared micro-USD type, once a second domain needs it
+  money/            the amount type (`Micro`) and `Currency`, shared by every domain
+  orgdb/            runs a domain's queries as one org, under row-level security
   accounts/         orgs, members, roles, API keys, stored provider keys
-  relay/            (planned) the hot path: resolve tool → credential → inject → forward → screen → settle
-  billing/          (planned) balance, ledger (reserve / settle / release), budgets, Stripe top-ups
+  relay/            provider key checks, BYOK forwarding and call records
+  billing/          budgets and reservations (reserve / settle / release / expire); (planned) balance, ledger, Stripe top-ups
   security/         (planned) prompt-injection screening of tool results
-  injectors/        (planned) credential shapes (header, query param, bearer, OAuth refresh), chosen per catalog entry
+  injectors/        credential shapes (header, query param, bearer, HTTP Basic, OAuth refresh), chosen per catalog entry
 ```
 
 Add `internal/adapters/` (providers the generic relay can't handle) only when needed.
@@ -120,8 +121,8 @@ These apply to `internal/`. Elsewhere, follow Laravel Go's own style first.
 - Enums: `type X string` + constants, checked when read from outside (database, YAML, request) and backed by a `CHECK` in Postgres. List every value in each `switch`; `default` is only for invalid values. The linter enforces this.
 - Guard clauses and early returns. No `else` after a `return`, no deep nesting; split the function instead.
 - Logging: `log/slog` with `org_id`, `key_id`, `request_id` where known. Never log secrets, vendor keys or scanned content.
-- HTTP clients to providers: one `http.Transport` per provider (a slow provider must not starve the others), explicit timeouts from the catalog, always close bodies, always pass ctx.
-- The relay is a faithful proxy: it changes only hop-by-hop headers, our control headers, the injected credential, the request arguments (it forwards the validated, defaulted `catalog.Args`, never the caller's raw bytes), and the response body (with its length and encoding headers) when the guard redacts, annotates or blocks. Our own auth header is stripped before forwarding.
+- HTTP clients to providers: one `http.Transport` per provider (a slow provider must not starve the others), explicit timeouts from the catalog, always close bodies, always pass ctx. Never follow redirects (Go sends custom key headers such as `X-Api-Key` on to another host), set `Proxy: nil`, and pass every `Client.Do` error through `injectors.Redact` (its text carries the URL, and query keys with it).
+- The relay is a faithful proxy: it changes only hop-by-hop headers, our control headers, the injected credential, the fixed catalog headers and parameters it adds, the request arguments (it forwards the validated, defaulted `catalog.Args`, never the caller's raw bytes), and the response body (with its length and encoding headers) when the guard redacts, annotates or blocks. Our own auth header is stripped before forwarding.
 
 ## State machines
 
@@ -145,32 +146,42 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - `share()` in `bootstrap/app.go` sends only the user's name and email to the browser. Forms that can be abused have a throttle with its own bucket.
 - Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation. After it come optional invite and API key steps; skipped steps stay on the Overview checklist, which is worked out from what exists, never from an "onboarded" flag.
 - Agents use our API keys (`ar_live_` + random + checksum): store the display prefix and an HMAC-SHA256 hash keyed with `API_KEY_SECRET`, never the key. The app refuses to start without that secret.
+- Stored provider keys are sealed with AES-256-GCM using `PROVIDER_KEYS` (never `APP_KEY`), bound to their org, provider and row; the app refuses to start without it.
 - Every query for customer data is scoped by the `org_id` from the verified credential or login session, never one taken from the request.
 
 ## Money and state rules (do not break)
 
-- Money is `catalog.Micro`, an `int64` of micro-USD. It moves to `internal/money` when `billing` or `relay` needs it. Never `float64`. Round once, at settle time, in one function.
+- Money is `money.Micro`, an `int64` of millionths of a currency unit, and always travels with its `money.Currency`. Never cents (most prices are a fraction of one), never `float64`. Amount columns and JSON fields end in `_micro`. Only Stripe takes cents: convert there. Round once, at settle time, in one function.
+- Every catalog price has a `currency` (`USD` or `EUR` for now): a provider is priced in the currency it publishes, never converted by hand. We will run a multi-currency system and settle currencies through Stripe; until that exists, never add amounts of different currencies together.
 - `ledger_entries` is append-only. Corrections are new entries.
 - Balance changes are a single conditional `UPDATE ... WHERE balance_micro - reserved_micro - $amt >= floor_micro`. Never load, modify, save.
 - Every money mutation carries an idempotency key with a unique index. Insert with `ON CONFLICT DO NOTHING RETURNING`; never "try and catch the error" (it aborts the transaction).
 - Reserve the catalog's maximum price before forwarding; settle the actual price after; release the rest. A tool with no published price is refused, never served free.
-- Reserve and settle are durable database writes. Never settle from an in-memory queue: a crash would lose the charge. Reservations left behind by a crash are released by a scheduled sweep.
+- Reserve and settle are durable database writes. Never settle from an in-memory queue: a crash would lose the charge. A scheduled sweep ends reservations left behind by a crash as `expired`, which counts the maximum: we reserve just before sending, so most of those calls reached the provider.
 - Every call row stores the price lines it was charged with, not just a catalog version. Prices change with each deploy, and old invoices must stay explainable.
-- A response that can't be priced is not charged: release the reservation and record an `unpriced` entry.
+- A response that can't be priced is not charged to the balance (budgets still count it, see below): release the reservation and record an `unpriced` entry.
+- Budgets count what a call may have cost: the actual price when known, the maximum when the request was sent but the answer is missing, unreadable or unpriced, and nothing when it was never sent. A 401, 403, 429 or 503 costs nothing. Only `actualCharge` and `budgetCharge` in `relay/forward.go` decide this.
+- Usage rows are always locked in the same order: reservation, API key, workspace. Another order deadlocks.
 - When an org uses its own provider key, the call isn't charged to the balance, but it still counts against budgets.
-- **Undecided:** whether a call the guard blocks is charged. Don't pick one in code; ask.
+- A call the guard blocks counts against budgets at the catalog price, but is not charged to the balance.
 - State changes follow "State machines" above.
 
 ## Catalog rules
 
 - One file per provider, `internal/catalog/providers/<provider>.yaml`, validated strictly by the test and again at startup, in `services.New`. `exa.yaml` is the reference example.
+- Each tool has one `category`, chosen by what the tool does, from the list in `catalog.go` (`Category.Label` names each one). A provider's categories are those of its tools. Add a category only when no existing one fits a tool.
+- `key_check` is a call the provider documents as free that tells a working key from a bad one (`KeyCheck.Result`). Cite that page in `source` and require an account-specific JSON field on HTTP 200. For any provider, a completed call answered with 2xx marks an unverified key verified. A 401 marks a usable key rejected. List it in `TestKeyChecks`.
+- Each provider's `approval` says whether we may serve it on our key (`resale`) and with a customer's own key (`byok`). Both are off unless set, with evidence and `reviewed_at`; `TestApprovals` lists every approved provider.
 - `cost` is what the provider charges us, `price` what we charge. Keep both, even while equal. `cost` and `auth` are never public: public API types are separate and don't have those fields. (Go includes untagged fields in JSON, so a missing tag hides nothing.)
 - Pricing is a list of lines that add up. `when` applies a line only for certain enum values; `units` charges per started block of `per` results above `free`, counted at `response`. `MaxCharge` is what to reserve, `ActualCharge` what to settle.
 - List only parameters whose effect on the provider's price is covered by those lines. Unlisted parameters are rejected, because one could raise our cost unnoticed. Say in a YAML comment which ones you left out and why.
 - A tool whose cost can't be capped before the call (a crawl, a PDF billed per page) doesn't go in v1.
 - Take prices from the provider's official page. Record it in `source` with the date in `verified_at`.
 - `data_region` is where the provider processes data. Use `unknown` unless an official document says otherwise, and link it in `data_region_source`. An EU-only filter excludes everything but `eu`.
-- Build outbound URLs only from the catalog's `base_url` and `path`. Nothing from a request may change the host or path, or our key could be sent elsewhere.
+- Build outbound URLs only from the catalog's `base_url` and `path`. Nothing from a request may change the host or the fixed parts of the path, or our key could be sent elsewhere. A `{name}` placeholder is filled from a required string parameter as exactly one escaped segment, only through `Tool.RequestPath`.
+- Parameters are `string`, `integer`, `boolean`, `array` (with `items` and `max_items`) or `object` (with `properties`). Nested values are checked as strictly as top-level ones: unknown or duplicate keys are rejected.
+- Providers often charge only when they find a result; for now we charge every call except a 401, 403, 429 or 503, and say so in the YAML.
+- We will support however a tool works (async jobs, extra headers, other auth shapes and so on). Until the relay or the format supports what a tool needs, leave it out and list it in [docs/catalog-backlog.md](docs/catalog-backlog.md) under that capability, and in the provider's YAML comment if the provider is already in the catalog.
 
 ## Security rules (prompt injection)
 
@@ -194,8 +205,8 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Never edit a migration that has been merged. Fix forward with a new one.
 - Expand, then contract: add columns nullable or with a default; drop old columns in a later release.
 - Start migrations that change existing tables with `db.Exec(ctx, "set local lock_timeout = '2s'")`. Plain `set` would leak into later migrations on the same connection.
-- Build indexes on existing tables with `.Online()`, alone in a migration marked `NoTransaction`, and drop the index first if it exists so it can run twice.
-- The database pool needs a timeout on waiting for a connection (about 250 ms, then 503) *(planned)*: add it with the relay's first query.
+- Don't use `.Online()` indexes yet: in Laravel Go v0.4.0 they make `laravel migrate` wait forever, because the transaction holding its migration lock keeps an old snapshot. On a small table, build the index normally under the lock timeout. On a large one, create it by hand with `create index concurrently` first, and use `if not exists` in the migration.
+- The relay caps concurrent calls per process and waits up to 250 ms for a slot before returning 503 `busy`. Its database operations have a 2 s deadline. See [docs/decisions.md](docs/decisions.md).
 - Large backfills run as batched jobs, not inside a migration.
 
 ## Database access
@@ -204,7 +215,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - A state change outside money is one conditional update, `WhereIn("state", allowedFrom).Update(...)`, never load, change, save. Zero rows changed means not allowed or already done.
 - Money tables (balances, reservations, ledger entries, budgets, top-ups, payment events) have **no model structs**, so nobody can call `model.Save` on one. Only `billing` writes them, with raw SQL. Every balance, budget or state change is a guarded statement, and everything one operation changes is in one transaction.
 - Only `billing` reads them too. It may use the query builder for that, and gives pages and the API methods to call.
-- An architecture test fails if a model is declared for a money table, or if code outside `billing` names one *(planned)*: add it with the first money table.
+- An architecture test (`internal/billing/architecture_test.go`) fails if a model is declared for a money table, or if code outside `billing` queries one. Add each new money table to it.
 - Always use `?` placeholders. Never build SQL by joining strings with user input.
 - Column names are strings, so a typo only shows when the query runs. Every money and state query has a test against a real database, and every money write has a concurrency test: many calls at once on a small balance, then check that the totals are exact.
 
@@ -212,7 +223,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 - Pure code: table tests and property tests, no database.
 - Code that touches Postgres: a real database (test Postgres, port 5436) through `tests.New(t)`. Not mocks.
-- `tests.New(t)` runs each test inside one transaction, which hides concurrency bugs. Billing tests need committed rows and several connections: add a helper for that with the first billing code *(planned)*.
+- `tests.New(t)` runs each test inside one transaction, which hides concurrency bugs. Concurrency tests use `tests.Committed(t)` instead: its rows are committed and its queries run on several connections.
 - Run with `-race`. Concurrency tests are required for changes to the ledger or budgets.
 - Every catalog file passes the catalog tests in `internal/catalog`. Add the new tool's real prices to `TestCharges`. Custom adapters also pass `adapters/adaptertest` *(planned)*.
 - Relay tests run against a fake provider server (`httptest`), never real providers.
@@ -224,6 +235,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - One handler package per resource, with standard actions (`Index`, `Show`, `Store`, `Update`, `Destroy`). Dashboard pages go in `handlers/<resource>`, JSON for programs in `handlers/api/<resource>`, the MCP server in `handlers/api/mcp` *(planned)*. No `v1/` folder: `/v1` comes from `APIPrefix` in `bootstrap/app.go`.
 - There is no `middleware/` folder. Check first whether Laravel already has the middleware you need. Our own goes in the handler package of its feature, such as `api.Key` in `handlers/api/key.go` and `orgs.Member` in `handlers/orgs/member.go`, never in `internal/`: domains don't know about web requests. Keep it as thin as a handler: read the request, ask a domain, continue or refuse.
 - Add middleware to a group in `routes/*.go`, or in `bootstrap/app.go` when every web or API route needs it.
+- `TRUSTED_PROXIES` lists every proxy in front of the app (Cloudflare's ranges and the load balancer's network), so `r.IP()`, which throttles count by, is the visitor. Never set it to `*` behind a CDN.
 
 ## Frontend (resources/js/)
 
@@ -234,7 +246,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Use Inertia's `Link`, not `<a>`, between pages.
 - The menu is `lib/nav.ts`. The top bar shows the page title from it as the `h1`, so pages don't repeat it. The browser title is set in `routes/web.go` with `WithHead`.
 - Every empty state uses `components/empty-state.tsx` (box with a dotted border, no fill): an empty page, list or table, or a placeholder for something not built yet. Don't make another one. Don't use it for loading (`Skeleton`) or errors.
-- Money is formatted from micro-USD integers in `lib/money.ts` *(planned)*; never do arithmetic on floats.
+- Money is formatted from micro-unit integers and their currency in `lib/money.ts`; never do arithmetic on floats.
 - Live data uses Inertia polling every few seconds. No Reverb in v1.
 - Follow [Design.MD](Design.MD) for theme tokens, corners, frames, navigation, form dialogs, and motion. Apply shared visual changes in `resources/css/design.css` through `data-slot` selectors and keep the design reference in step with the implementation.
 

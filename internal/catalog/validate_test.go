@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -17,7 +18,7 @@ tools:
   - id: find
     name: Find
     description: Find items
-    category: data
+    category: companies
     method: GET
     path: /find
     timeout: 1s
@@ -31,6 +32,7 @@ tools:
     pricing:
       source: https://example.org
       verified_at: 2020-01-01
+      currency: USD
       cost: &lines
         - {name: item, amount_micro: 2, when: {param: mode, in: [a, b]}, units: {param: n, response: data.items, free: 0, per: 1}}
       price: *lines
@@ -38,6 +40,104 @@ tools:
 
 func fixture(data string) fstest.MapFS {
 	return fstest.MapFS{"demo.yaml": {Data: []byte(data)}}
+}
+
+func TestFixedRequestValidation(t *testing.T) {
+	withTool := func(content string) string {
+		return strings.Replace(valid, "    params:", "    "+content+"\n    params:", 1)
+	}
+	for _, name := range []string{
+		"Authorization", "Proxy-Authorization", "Host", "Cookie", "Content-Length", "Content-Type",
+		"Content-Encoding", "Transfer-Encoding", "Connection", "Keep-Alive", "TE", "Trailer", "Upgrade",
+		"Proxy-Custom", "x-ar-any", "bad name",
+	} {
+		if _, err := load(fixture(withTool("headers: {'" + name + "': example}"))); err == nil {
+			t.Errorf("accepted header %q", name)
+		}
+	}
+	for _, content := range []string{
+		"headers: {X-Example: a, x-example: b}",
+		"headers: {X-Example: ''}",
+		`headers: {X-Example: "a\r\nb"}`,
+		"headers: {X-Example: 'café'}",
+		"headers: {X-Example: true}",
+		"headers: {X-Example: " + strings.Repeat("x", 1025) + "}",
+		"fixed: {q: example}",
+		"fixed: {n: 2}",
+		"fixed: {async: [false]}",
+		"fixed: {async: {enabled: false}}",
+		"fixed: {async: null}",
+		"fixed: {async: 1.5}",
+	} {
+		if _, err := load(fixture(withTool(content))); err == nil {
+			t.Errorf("accepted invalid fixed request: %.100s", content)
+		}
+	}
+	for _, tc := range []struct{ auth, content string }{
+		{"type: header, name: X-Example", "headers: {x-example: value}"},
+		{"type: query, name: token", "fixed: {token: value}"},
+	} {
+		data := strings.Replace(withTool(tc.content), "type: bearer", tc.auth, 1)
+		if _, err := load(fixture(data)); err == nil {
+			t.Errorf("accepted credential collision for %s", tc.auth)
+		}
+	}
+	for _, field := range []string{"mode", "n"} {
+		data := strings.Replace(withTool("fixed: {custom: a}"), "param: "+field+",", "param: custom,", 1)
+		if _, err := load(fixture(data)); err == nil {
+			t.Errorf("accepted pricing against fixed parameter in place of %s", field)
+		}
+	}
+	placeholder := strings.Replace(withTool("fixed: {q: example}"), "path: /find", "path: /find/{q}", 1)
+	if _, err := load(fixture(placeholder)); err == nil {
+		t.Error("accepted a fixed parameter for a path placeholder")
+	}
+	c, err := load(fixture(withTool("headers: {X-Example: value}\n    fixed: {async: false, count: 3, format: json}")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, tool, _ := c.Tool("demo", "find")
+	public, err := json.Marshal(provider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(public), "X-Example") || strings.Contains(string(public), `"async"`) {
+		t.Fatal("public catalog exposed fixed values")
+	}
+	if tool.Fixed["count"] != int64(3) {
+		t.Fatal("fixed integer was not normalized")
+	}
+	tool.Headers["X-Example"] = "modified"
+	tool.Fixed["count"] = int64(9)
+	_, again, _ := c.Tool("demo", "find")
+	if again.Headers["X-Example"] != "value" || again.Fixed["count"] != int64(3) {
+		t.Fatal("fixed catalog values were mutable through a returned tool")
+	}
+}
+
+func TestBasicAuthValidation(t *testing.T) {
+	for _, tc := range []struct {
+		auth, hint string
+		valid      bool
+	}{
+		{"type: basic, secret: pair", "\nkey_hint: Enter username and password", true},
+		{"type: basic, secret: username", "", true},
+		{"type: basic, secret: password", "", true},
+		{"type: basic, secret: pair", "", false},
+		{"type: basic", "", false},
+		{"type: basic, secret: unsupported", "", false},
+		{"type: basic, secret: username, name: Authorization", "", false},
+		{"type: basic, secret: username, name: ''", "", false},
+		{"type: bearer, secret: username", "", false},
+		{"type: bearer, secret: ''", "", false},
+	} {
+		t.Run(tc.auth+tc.hint, func(t *testing.T) {
+			data := strings.Replace(valid, "auth: {type: bearer}", "auth: {"+tc.auth+"}"+tc.hint, 1)
+			if _, err := load(fixture(data)); (err == nil) != tc.valid {
+				t.Fatalf("valid = %t, error = %v", tc.valid, err)
+			}
+		})
+	}
 }
 
 func TestValidation(t *testing.T) {
@@ -52,6 +152,12 @@ func TestValidation(t *testing.T) {
 		{"type: bearer", "type: query"},
 		{"type: bearer", "type: header"},
 		{"type: bearer", "type: other"},
+		{"type: bearer", "type: header, name: 'X Key'"},
+		{"type: bearer", "type: header, name: Host"},
+		{"type: bearer", "type: header, name: content-length"},
+		{"type: bearer", "type: header, name: X-AR-Key"},
+		{"type: bearer", "type: query, name: 'a&b'"},
+		{"type: bearer", "type: query, name: q"},
 		{"unknown", "eu"},
 		{"unknown", "other"},
 		{"unknown", "us\ndata_region_source: http://example.org"},
@@ -59,7 +165,7 @@ func TestValidation(t *testing.T) {
 		{"id: find", "id: a--b"},
 		{"name: Find", "name: ''"},
 		{"description: Find items", "description: ''"},
-		{"category: data", "category: other"},
+		{"category: companies", "category: data"},
 		{"GET", "PUT"},
 		{"1s", "0s"},
 		{"1s", "121s"},
@@ -87,6 +193,19 @@ func TestValidation(t *testing.T) {
 		{"source: https", "source: http"},
 		{"2020-01-01", "2021-02-29"},
 		{"2020-01-01", "9999-12-31"},
+		{"currency: USD", "currency: GBP"},
+		{"\n      currency: USD", ""},
+		{"type: boolean", "type: array"},
+		{"type: boolean", "type: object"},
+		{"type: boolean", "type: boolean, max_items: 1"},
+		{"type: boolean", "type: boolean, properties: [{name: a, type: boolean, description: A}]"},
+		{"type: boolean, default: false", "type: array, max_items: 1, items: {type: string}"},
+		{"type: boolean, default: false", "type: array, max_items: 0, items: {type: string, max_length: 1}"},
+		{"type: boolean, default: false", "type: array, max_items: 1, items: {name: x, type: string, max_length: 1}"},
+		{"type: boolean, default: false", "type: array, max_items: 1, items: {type: string, max_length: 1}, default: [ab]"},
+		{"type: boolean, default: false", "type: object, properties: []"},
+		{"type: boolean, default: false", "type: object, properties: [{name: a, type: string, description: A}]"},
+		{"type: boolean, default: false", "type: object, properties: [{name: a, type: boolean, description: A}], default: {b: true}"},
 		{"price: *lines", "price: []"},
 
 		{"price: *lines", "price: [{name: x, amount_micro: 1}, {name: x, amount_micro: 2}]"},
@@ -127,10 +246,93 @@ func TestValidation(t *testing.T) {
 			t.Errorf("accepted base %s", base)
 		}
 	}
-	for _, path := range []string{"find", "//find", "/a//b", "/..", "/a?", "/a#", "/a\\b", "/%20", "/{id}"} {
+	for _, path := range []string{"find", "//find", "/a//b", "/..", "/a?", "/a#", "/a\\b", "/%20", "/{id}", "/{q}x", "/{mode}", "/{n}", "/{q"} {
 		if _, err := load(fixture(strings.Replace(valid, "/find", "'"+path+"'", 1))); err == nil {
 			t.Errorf("accepted path %s", path)
 		}
+	}
+}
+
+func TestApprovalValidation(t *testing.T) {
+	for _, tc := range []struct {
+		block string
+		want  string
+	}{
+		{"{byok: other, reviewed_at: 2020-01-01}", "unknown approval.byok"},
+		{"{resale: other, reviewed_at: 2020-01-01}", "unknown approval.resale"},
+		{"{byok: allowed, reviewed_at: 2020-01-01}", "approval.byok_evidence required"},
+		{"{byok: denied, byok_evidence: ' ', reviewed_at: 2020-01-01}", "approval.byok_evidence required"},
+		{"{resale: terms, resale_evidence: http://example.org, reviewed_at: 2020-01-01}", "https approval.resale_evidence required"},
+		{"{resale: terms, resale_evidence: terms, reviewed_at: 2020-01-01}", "https approval.resale_evidence required"},
+		{"{resale: agreement, resale_evidence: https://example.org, reviewed_at: 2020-01-01}", "internal approval.resale_evidence required"},
+		{"{resale: agreement, reviewed_at: 2020-01-01}", "internal approval.resale_evidence required"},
+		{"{byok: allowed, byok_evidence: https://example.org}", "invalid approval.reviewed_at"},
+		{"{byok: allowed, byok_evidence: https://example.org, reviewed_at: 2020-02-30}", "invalid approval.reviewed_at"},
+		{"{byok: allowed, byok_evidence: https://example.org, reviewed_at: 9999-12-31}", "invalid approval.reviewed_at"},
+		{"{byok_evidence: https://example.org}", "approval.byok_evidence requires a byok decision"},
+		{"{resale_evidence: contract-123}", "approval.resale_evidence requires a resale decision"},
+		{"{reviewed_at: 2020-01-01}", "approval.reviewed_at requires a decision"},
+		{"{resale: terms, resale_evidence: https://example.org, byok_evidence: x, reviewed_at: 2020-01-01}", "approval.byok_evidence requires a byok decision"},
+		{"{byok: allowed, byok_evidence: x, resale_evidence: y, reviewed_at: 2020-01-01}", "approval.resale_evidence requires a resale decision"},
+	} {
+		t.Run(tc.block, func(t *testing.T) {
+			_, err := load(fixture(valid + "approval: " + tc.block + "\n"))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected error containing %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestLoadApproval(t *testing.T) {
+	const (
+		evidence = "https://example.org/terms#4"
+		reviewed = "2020-01-01"
+	)
+	for _, tc := range []struct {
+		name, block string
+		want        Approval
+	}{
+		{
+			name: "defaults",
+			want: Approval{BYOK: BYOKUnknown, Resale: ResaleNone},
+		},
+		{
+			name:  "allowed and terms",
+			block: "{byok: allowed, byok_evidence: " + evidence + ", resale: terms, resale_evidence: " + evidence + ", reviewed_at: " + reviewed + "}",
+			want:  Approval{BYOK: BYOKAllowed, BYOKEvidence: evidence, Resale: ResaleTerms, ResaleEvidence: evidence, ReviewedAt: reviewed},
+		},
+		{
+			name:  "denied",
+			block: "{byok: denied, byok_evidence: " + evidence + ", reviewed_at: " + reviewed + "}",
+			want:  Approval{BYOK: BYOKDenied, BYOKEvidence: evidence, Resale: ResaleNone, ReviewedAt: reviewed},
+		},
+		{
+			name:  "agreement",
+			block: "{resale: agreement, resale_evidence: contract-123, reviewed_at: " + reviewed + "}",
+			want:  Approval{BYOK: BYOKUnknown, Resale: ResaleAgreement, ResaleEvidence: "contract-123", ReviewedAt: reviewed},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := valid
+			if tc.block != "" {
+				data += "approval: " + tc.block + "\n"
+			}
+			c, err := load(fixture(data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, _, ok := c.Tool("demo", "find")
+			if !ok {
+				t.Fatal("missing demo tool")
+			}
+			if p.Approval != tc.want {
+				t.Errorf("approval = %+v, want %+v", p.Approval, tc.want)
+			}
+			if tc.block == "" && (p.OwnKeyAllowed() || p.OurKeyAllowed()) {
+				t.Error("provider without approval allows a key")
+			}
+		})
 	}
 }
 

@@ -43,7 +43,7 @@ func (Key) Handle(r *web.Request, next web.Next) *web.Response {
 			return web.Fail(err)
 		}
 
-		return errorResponse(http.StatusTooManyRequests, "rate_limited", "Too many failed attempts.").
+		return ErrorResponse(http.StatusTooManyRequests, "rate_limited", "Too many failed attempts.").
 			WithHeader("Retry-After", tooMany.Header().Get("Retry-After"))
 	}
 
@@ -92,12 +92,17 @@ func bearerKey(header string) (string, bool) {
 }
 
 func unauthorized(code, message string) *web.Response {
-	return errorResponse(http.StatusUnauthorized, code, message).
+	return ErrorResponse(http.StatusUnauthorized, code, message).
 		WithHeader("WWW-Authenticate", "Bearer")
 }
 
-func errorResponse(status int, code, message string) *web.Response {
-	return web.JSON(map[string]map[string]string{
-		"error": {"code": code, "message": message},
-	}).WithStatus(status)
+// ErrorResponse renders an agentsrouter API error.
+func ErrorResponse(status int, code, message string) *web.Response {
+	type detail struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}
+	return web.JSON(struct {
+		Error detail `json:"error"`
+	}{Error: detail{Code: code, Message: message}}).WithStatus(status)
 }

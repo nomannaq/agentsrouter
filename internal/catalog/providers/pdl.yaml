@@ -1,0 +1,102 @@
+id: pdl
+name: People Data Labs
+homepage: https://www.peopledatalabs.com
+base_url: https://api.peopledatalabs.com/v5
+auth: { type: header, name: X-Api-Key }
+data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://privacy.peopledatalabs.com/policies?name=services-subscription-agreement
+  reviewed_at: 2026-12-20
+# Person credits use the Pro plan: $98 a month for 350 credits ($0.28 each)
+# (https://www.peopledatalabs.com/pricing/person). Company records use the company Pro plan: $100 a
+# month for 1,000 records ($0.10 each) (https://www.peopledatalabs.com/pricing/company).
+# PDL charges enrichment only on a match; we charge every call. Free endpoints (autocomplete,
+# cleaners) have no price to publish and are left out; IP and job title enrichment don't say which
+# credit pool they use and are left out.
+tools:
+  - id: person-enrich
+    name: Person enrichment
+    description: Match one person by email, profile URL or name and company, and return their profile.
+    category: people
+    method: GET
+    path: /person/enrich
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: email, type: string, max_length: 320, description: Email address }
+      - { name: profile, type: string, max_length: 500, description: Social profile URL }
+      - { name: name, type: string, max_length: 200, description: Full name }
+      - { name: company, type: string, max_length: 200, description: Company name or domain }
+      - { name: location, type: string, max_length: 200, description: Location }
+      - { name: min_likelihood, type: integer, min: 1, max: 10, default: 2, description: Minimum match confidence }
+    example: { email: "jane.doe@example.com" }
+    pricing:
+      source: https://docs.peopledatalabs.com/support/billing/how-credits-work.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &pdl_person
+        - { name: request, amount_micro: 280000 }
+      price: *pdl_person
+  - id: company-enrich
+    name: Company enrichment
+    description: Match one company by name, website, ticker or profile URL, and return its profile.
+    category: companies
+    method: GET
+    path: /company/enrich
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: website, type: string, max_length: 255, description: Company website }
+      - { name: name, type: string, max_length: 200, description: Company name }
+      - { name: ticker, type: string, max_length: 10, description: Stock ticker }
+      - { name: profile, type: string, max_length: 500, description: Company social profile URL }
+      - { name: min_likelihood, type: integer, min: 1, max: 10, default: 2, description: Minimum match confidence }
+    example: { website: "example.com" }
+    pricing:
+      source: https://docs.peopledatalabs.com/support/billing/how-credits-work.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &pdl_company
+        - { name: request, amount_micro: 100000 }
+      price: *pdl_company
+  - id: person-search
+    name: Person search
+    description: Find people matching an SQL query over the People Data Labs person dataset.
+    category: people
+    method: GET
+    path: /person/search
+    timeout: 60s
+    guard: scan
+    # One credit per returned record. The Elasticsearch query is an object and is left out; scroll_token
+    # pagination is left out.
+    params:
+      - { name: sql, type: string, required: true, max_length: 4000, description: SQL query over the person dataset }
+      - { name: size, type: integer, min: 1, max: 100, default: 1, description: Maximum records }
+    example: { sql: "SELECT * FROM person WHERE job_company_website='example.com'", size: 5 }
+    pricing:
+      source: https://docs.peopledatalabs.com/support/billing/how-credits-work.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &pdl_person_search
+        - { name: records, amount_micro: 280000, units: { param: size, response: data, free: 0, per: 1 } }
+      price: *pdl_person_search
+  - id: company-search
+    name: Company search
+    description: Find companies matching an SQL query over the People Data Labs company dataset.
+    category: companies
+    method: GET
+    path: /company/search
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: sql, type: string, required: true, max_length: 4000, description: SQL query over the company dataset }
+      - { name: size, type: integer, min: 1, max: 100, default: 1, description: Maximum records }
+    example: { sql: "SELECT * FROM company WHERE industry='computer software'", size: 5 }
+    pricing:
+      source: https://docs.peopledatalabs.com/support/billing/how-credits-work.md
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &pdl_company_search
+        - { name: records, amount_micro: 100000, units: { param: size, response: data, free: 0, per: 1 } }
+      price: *pdl_company_search

@@ -1,0 +1,34 @@
+id: webscrapingapi
+name: WebScrapingAPI
+homepage: https://www.webscrapingapi.com/
+base_url: https://api.webscrapingapi.com
+auth: { type: query, name: api_key }
+data_region: unknown
+approval:
+  byok: denied
+  byok_evidence: https://www.webscrapingapi.com/legal/terms-of-service
+  reviewed_at: 2026-12-20
+# Prices use the smallest paid plan, Starter: $19 a month for 7,000 requests ($0.0027143 each, rounded
+# up; https://www.webscrapingapi.com/pricing/scraper-api).
+# Left out: render_js and country/state/city/asn (the plan table says they're included, but no page
+# states their request cost), method and body (requests other than GET), extract_rules, async,
+# snapshot_id.
+tools:
+  - id: scrape
+    name: Scrape a page
+    description: Fetch a web page through rotating proxies and return its HTML.
+    category: scraping
+    method: GET
+    path: /v2
+    timeout: 2m
+    guard: scan
+    params:
+      - { name: url, type: string, required: true, max_length: 2000, description: Page to fetch }
+    example: { url: "https://example.com" }
+    pricing:
+      source: https://www.webscrapingapi.com/pricing/scraper-api
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &webscrapingapi_scrape
+        - { name: request, amount_micro: 2715 }
+      price: *webscrapingapi_scrape

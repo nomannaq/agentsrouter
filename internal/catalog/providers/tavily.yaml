@@ -22,7 +22,58 @@ tools:
     pricing:
       source: https://docs.tavily.com/documentation/api-credits
       verified_at: 2026-12-15
+      currency: USD
       cost: &tavily_search
         - { name: request, amount_micro: 8000, when: { param: search_depth, in: [basic, fast, ultra-fast] } }
         - { name: advanced, amount_micro: 16000, when: { param: search_depth, in: [advanced] } }
       price: *tavily_search
+  - id: extract
+    name: Extract pages
+    description: Get the content of up to 20 web pages.
+    category: scraping
+    method: POST
+    path: /extract
+    timeout: 60s
+    guard: scan
+    # Left out: query and chunks_per_source (reranking), include_images, include_favicon, include_usage.
+    # Tavily charges per 5 successful URLs; we charge per started block of 5 results returned.
+    params:
+      - { name: urls, type: array, required: true, min_items: 1, max_items: 20, items: { type: string, max_length: 2000 }, description: Page URLs }
+      - { name: extract_depth, type: string, enum: [basic, advanced], default: basic, description: Extraction depth }
+      - { name: format, type: string, enum: [markdown, text], default: markdown, description: Content format }
+    example: { urls: ["https://example.com"] }
+    pricing:
+      source: https://docs.tavily.com/documentation/api-credits
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &tavily_extract
+        - { name: basic, amount_micro: 8000, when: { param: extract_depth, in: [basic] }, units: { param: urls, response: results, free: 0, per: 5 } }
+        - { name: advanced, amount_micro: 16000, when: { param: extract_depth, in: [advanced] }, units: { param: urls, response: results, free: 0, per: 5 } }
+      price: *tavily_extract
+  - id: map
+    name: Map a website
+    description: Discover URLs on a website without extracting page content.
+    category: scraping
+    method: POST
+    path: /map
+    timeout: 2m
+    guard: scan
+    # Regular mapping uses 1 credit per 10 successful URLs. We bill per started block.
+    # Left out: instructions doubles the rate. Regex filters and usage reporting are omitted.
+    # The catalog caps this tool at 500 URLs and 110 seconds of provider time.
+    params:
+      - { name: url, type: string, required: true, max_length: 2000, description: Website URL }
+      - { name: limit, type: integer, min: 1, max: 500, default: 50, description: Maximum URLs returned }
+      - { name: max_depth, type: integer, min: 1, max: 5, default: 1, description: Maximum link depth }
+      - { name: max_breadth, type: integer, min: 1, max: 500, default: 20, description: Maximum links followed per page }
+      - { name: allow_external, type: boolean, default: true, description: Include external links }
+      - { name: timeout, type: integer, min: 10, max: 110, default: 60, description: Provider timeout in seconds }
+    example: { url: "https://example.com", limit: 25 }
+    pricing:
+      source: https://docs.tavily.com/documentation/api-credits
+      verified_at: 2026-12-20
+      currency: USD
+      # Same credit rate as the other Tavily tools ($0.008 each).
+      cost: &tavily_map
+        - { name: mapped_urls, amount_micro: 8000, units: { param: limit, response: results, free: 0, per: 10 } }
+      price: *tavily_map

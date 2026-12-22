@@ -77,20 +77,70 @@ func readProvider(fsys fs.FS, name string) (Provider, error) {
 	if err := dec.Decode(new(any)); !errors.Is(err, io.EOF) {
 		return Provider{}, errors.New("expected a single YAML document")
 	}
+	// Check the original YAML types and field presence before string coercion.
+	var raw struct {
+		Auth  map[string]any
+		Tools []struct{ Headers map[string]any }
+	}
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return Provider{}, err
+	}
+	if _, present := raw.Auth["secret"]; present && p.Auth.Type != AuthBasic {
+		return Provider{}, errors.New("auth.secret requires basic auth")
+	}
+	if _, present := raw.Auth["name"]; present && p.Auth.Type == AuthBasic {
+		return Provider{}, errors.New("basic forbids auth.name")
+	}
+	for i, tool := range raw.Tools {
+		for name, value := range tool.Headers {
+			if _, ok := value.(string); !ok {
+				return Provider{}, fmt.Errorf("tool %q: fixed header %q must be a YAML string", p.Tools[i].ID, name)
+			}
+		}
+	}
 	return p, nil
 }
 
 func normalize(p *Provider) {
+	if p.Approval.BYOK == "" {
+		p.Approval.BYOK = BYOKUnknown
+	}
+	if p.Approval.Resale == "" {
+		p.Approval.Resale = ResaleNone
+	}
 	for i := range p.Tools {
 		p.Tools[i].ProviderID = p.ID
-		// YAML uses native integers, while ParseArgs stores int64.
-		for j := range p.Tools[i].Params {
-			param := &p.Tools[i].Params[j]
-			if n, ok := param.Default.(int); ok {
-				param.Default = int64(n)
-			}
+		normalizeParams(p.Tools[i].Params)
+		for name, value := range p.Tools[i].Fixed {
+			p.Tools[i].Fixed[name] = normalizeValue(value)
 		}
 	}
+}
+
+// normalizeParams converts YAML's native integers in defaults to the int64 ParseArgs stores.
+func normalizeParams(params []Param) {
+	for i := range params {
+		p := &params[i]
+		p.Default = normalizeValue(p.Default)
+		if p.Items != nil {
+			items := []Param{*p.Items}
+			normalizeParams(items)
+			p.Items = &items[0]
+		}
+		normalizeParams(p.Properties)
+	}
+}
+
+func normalizeValue(v any) any {
+	switch v := v.(type) {
+	case int:
+		return int64(v)
+	case []any:
+		for i := range v {
+			v[i] = normalizeValue(v[i])
+		}
+	}
+	return v
 }
 
 // Tools returns copies ordered by provider ID, then by position in the file.
@@ -104,15 +154,38 @@ func (c *Catalog) Tools() []Tool {
 	return out
 }
 
+// Providers returns copies ordered by provider ID.
+func (c *Catalog) Providers() []Provider {
+	out := make([]Provider, 0, len(c.providers))
+	for _, id := range slices.Sorted(maps.Keys(c.providers)) {
+		provider, _ := c.Provider(id)
+		out = append(out, provider)
+	}
+	return out
+}
+
+// Provider returns a copy of the provider, or false if the ID is unknown.
+func (c *Catalog) Provider(id string) (Provider, bool) {
+	p, ok := c.providers[id]
+	if !ok {
+		return Provider{}, false
+	}
+	if p.KeyCheck != nil {
+		k := *p.KeyCheck
+		p.KeyCheck = &k
+	}
+	p.Tools = slices.Clone(p.Tools)
+	for i := range p.Tools {
+		p.Tools[i] = p.Tools[i].clone()
+	}
+	return p, true
+}
+
 // Tool returns copies of the provider and tool, or false if either ID is unknown.
 func (c *Catalog) Tool(provider, id string) (Provider, Tool, bool) {
-	p := c.providers[provider]
-	for i, t := range p.Tools {
+	for i, t := range c.providers[provider].Tools {
 		if t.ID == id {
-			p.Tools = slices.Clone(p.Tools)
-			for j := range p.Tools {
-				p.Tools[j] = p.Tools[j].clone()
-			}
+			p, _ := c.Provider(provider)
 			return p, p.Tools[i], true
 		}
 	}
@@ -128,19 +201,56 @@ func clonePtr[T any](p *T) *T {
 }
 
 func (t Tool) clone() Tool {
-	// Validated examples and defaults contain only scalars.
-	t.Example = maps.Clone(t.Example)
-	t.Params = slices.Clone(t.Params)
-	for i := range t.Params {
-		p := &t.Params[i]
+	t.Headers = maps.Clone(t.Headers)
+	t.Fixed = maps.Clone(t.Fixed)
+	if t.Example != nil {
+		t.Example = cloneValue(t.Example).(map[string]any)
+	}
+	t.Params = cloneParams(t.Params)
+	t.Pricing.Cost = cloneLines(t.Pricing.Cost)
+	t.Pricing.Price = cloneLines(t.Pricing.Price)
+	return t
+}
+
+func cloneParams(params []Param) []Param {
+	if params == nil {
+		return nil
+	}
+	out := make([]Param, len(params))
+	for i, p := range params {
 		p.Enum = slices.Clone(p.Enum)
 		p.Min = clonePtr(p.Min)
 		p.Max = clonePtr(p.Max)
 		p.MaxLength = clonePtr(p.MaxLength)
+		p.MinItems = clonePtr(p.MinItems)
+		p.MaxItems = clonePtr(p.MaxItems)
+		p.Default = cloneValue(p.Default)
+		if p.Items != nil {
+			p.Items = &cloneParams([]Param{*p.Items})[0]
+		}
+		p.Properties = cloneParams(p.Properties)
+		out[i] = p
 	}
-	t.Pricing.Cost = cloneLines(t.Pricing.Cost)
-	t.Pricing.Price = cloneLines(t.Pricing.Price)
-	return t
+	return out
+}
+
+// cloneValue deep-copies the maps and slices found in examples and defaults.
+func cloneValue(v any) any {
+	switch v := v.(type) {
+	case []any:
+		out := make([]any, len(v))
+		for i, x := range v {
+			out[i] = cloneValue(x)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, x := range v {
+			out[k] = cloneValue(x)
+		}
+		return out
+	}
+	return v
 }
 
 func cloneLines(lines []PriceLine) []PriceLine {

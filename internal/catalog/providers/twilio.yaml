@@ -1,0 +1,68 @@
+id: twilio
+name: Twilio
+homepage: https://www.twilio.com/
+base_url: https://lookups.twilio.com
+auth: { type: basic, secret: pair }
+key_hint: "Enter your Account SID:Auth Token or API Key SID:Secret."
+# Lookup supports IE1, but some packages call providers outside the region.
+# https://www.twilio.com/docs/lookup/using-lookup-with-twilio-regions
+data_region: unknown
+# Not approved for own keys yet (checked 2026-12-22): Twilio's API key docs
+# (https://www.twilio.com/docs/iam/api-keys) and AUP neither allow nor forbid
+# giving a key to a service that calls Twilio for the customer, and the ToS
+# (https://www.twilio.com/en-us/legal/tos, section 2.2) limits making the
+# Services available to third parties. Ask Twilio before approving.
+# Free Basic Lookup returns phone data, not an account-specific field. The
+# Accounts API uses another origin and is unavailable to Standard API keys.
+tools:
+  - id: lookup
+    name: Phone number lookup
+    description: Look up a phone number with one Twilio Lookup v2 data package.
+    category: phone
+    method: GET
+    path: /v2/PhoneNumbers/{phone_number}
+    timeout: 20s
+    guard: scan
+    # https://www.twilio.com/docs/lookup/v2-api
+    # Use the first paid volume tier. Caller Name is US-only.
+    # Omit free formatting because pricing requires positive charges. Identity
+    # Match and SMS Pumping Risk vary by country, SIM Swap and Call Forwarding
+    # require a quote, and Pre-fill and Quality Score lack confirmed public rates.
+    # Their inputs are omitted too. Catalog charges apply on all responses
+    # except 401, 403, 429 and 503.
+    params:
+      - { name: phone_number, type: string, required: true, max_length: 32, description: Phone number in E.164 or national format }
+      - { name: CountryCode, type: string, max_length: 2, description: Two-letter country code for national-format numbers }
+      - { name: Fields, type: string, required: true, enum: [line_type_intelligence, caller_name, line_status], description: One data package }
+    example: { phone_number: "+12025550123", Fields: line_type_intelligence }
+    pricing:
+      source: https://www.twilio.com/en-us/user-authentication-identity/pricing/lookup
+      verified_at: 2026-12-22
+      currency: USD
+      cost: &twilio_lookup
+        - { name: line_type_intelligence, amount_micro: 8000, when: { param: Fields, in: [line_type_intelligence] } }
+        - { name: caller_name, amount_micro: 10000, when: { param: Fields, in: [caller_name] } }
+        - { name: line_status, amount_micro: 7000, when: { param: Fields, in: [line_status] } }
+      price: *twilio_lookup
+  - id: reassigned-number
+    name: Reassigned number lookup
+    description: Check whether a US phone number changed owners since it was last verified.
+    category: phone
+    method: GET
+    path: /v2/PhoneNumbers/{phone_number}
+    timeout: 20s
+    guard: scan
+    # Separate from lookup so the date can be required for this package.
+    # https://www.twilio.com/docs/lookup/v2-api/reassigned-number
+    params:
+      - { name: phone_number, type: string, required: true, max_length: 32, description: US phone number in E.164 or national format }
+      - { name: Fields, type: string, enum: [reassigned_number], default: reassigned_number, description: Reassigned Number package }
+      - { name: LastVerifiedDate, type: string, required: true, max_length: 8, description: Date of last consent or verification in YYYYMMDD format }
+    example: { phone_number: "+12025550123", LastVerifiedDate: "20261201" }
+    pricing:
+      source: https://www.twilio.com/en-us/user-authentication-identity/pricing/lookup
+      verified_at: 2026-12-22
+      currency: USD
+      cost: &twilio_reassigned
+        - { name: reassigned_number, amount_micro: 20000, when: { param: Fields, in: [reassigned_number] } }
+      price: *twilio_reassigned

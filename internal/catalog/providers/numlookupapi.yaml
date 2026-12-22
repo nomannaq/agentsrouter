@@ -1,0 +1,42 @@
+id: numlookupapi
+name: NumLookupAPI
+homepage: https://numlookupapi.com
+base_url: https://api.numlookupapi.com
+auth: { type: header, name: apikey }
+data_region: global
+data_region_source: https://numlookupapi.com/hosting/
+approval:
+  byok: allowed
+  byok_evidence: https://numlookupapi.com/docs/mcp/
+  reviewed_at: 2026-12-20
+key_check:
+  method: GET
+  path: /v1/status
+  require: account_id
+  source: https://numlookupapi.com/docs/status/
+  checked_at: 2026-12-21
+# Batch returns an object keyed by input number, so array-based settlement cannot count distinct entries.
+# Status is a free account endpoint.
+tools:
+  - id: phone-validation
+    name: Validate phone number
+    description: "Check numbering-plan validity and retrieve carrier, line type, location and number formats."
+    category: phone
+    method: GET
+    path: /v1/validate/{number}
+    timeout: 15s
+    guard: scan
+    # Basic plan overage billed monthly: $3.00 per 1,000 requests ($2.50 yearly). One request per standard lookup.
+    # We charge every call, including errors the provider does not charge for. Left out: hlr, which
+    # adds 20 requests only when the network answers.
+    params:
+      - { name: number, type: string, required: true, max_length: 32, description: Phone number in international or national format }
+      - { name: country_code, type: string, max_length: 2, description: ISO 3166-1 alpha-2 country code for a national number }
+    example: { number: "+12025550123" }
+    pricing:
+      source: https://numlookupapi.com/pricing/
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &numlookupapi_phone_validation
+        - { name: request, amount_micro: 3000 }
+      price: *numlookupapi_phone_validation

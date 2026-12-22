@@ -1,0 +1,40 @@
+id: hasdata
+name: HasData
+homepage: https://hasdata.com/
+base_url: https://api.hasdata.com
+auth: { type: header, name: x-api-key }
+data_region: unknown
+# Prices use the smallest paid plan, Startup: $49 a month for 200,000 credits ($0.000245 each)
+# (https://hasdata.com/prices). Google SERP is 10 credits a call (https://docs.hasdata.com/basics/pricing).
+# Only successful requests are charged; we charge every call for now.
+# Left out: lat, lon, radius (decimals), uule, tbs, ludocid, lsig, kgmid, si; the Web Scraping API (credits
+# depend on JS rendering and proxy type, and the docs don't map proxyType values to prices).
+tools:
+  - id: google-search
+    name: Google search
+    description: Google results as JSON, one page per call.
+    category: search
+    method: GET
+    path: /scrape/google/serp
+    timeout: 60s
+    guard: scan
+    params:
+      - { name: q, type: string, required: true, max_length: 2000, description: Search query }
+      - { name: location, type: string, max_length: 200, description: "Location, e.g. Austin,Texas,United States" }
+      - { name: domain, type: string, max_length: 50, description: Google domain (default google.com) }
+      - { name: gl, type: string, max_length: 2, description: Country code }
+      - { name: hl, type: string, max_length: 10, description: Language code }
+      - { name: lr, type: string, max_length: 50, description: Language restriction }
+      - { name: safe, type: string, enum: [active, "off"], description: Safe search }
+      - { name: tbm, type: string, enum: [isch, vid, nws, shop, lcl], description: "Search type: images, videos, news, shopping or local" }
+      - { name: deviceType, type: string, enum: [desktop, mobile, tablet], description: Device to search from }
+      - { name: num, type: integer, min: 10, max: 100, default: 10, description: Results per page }
+      - { name: start, type: integer, min: 0, max: 500, default: 0, description: Result offset }
+    example: { q: "EU AI Act" }
+    pricing:
+      source: https://docs.hasdata.com/basics/pricing
+      verified_at: 2026-12-20
+      currency: USD
+      cost: &hasdata_search
+        - { name: request, amount_micro: 2450 }
+      price: *hasdata_search

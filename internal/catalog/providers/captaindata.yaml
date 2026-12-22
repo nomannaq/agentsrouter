@@ -1,0 +1,105 @@
+id: captaindata
+name: Captain Data
+homepage: https://www.captaindata.com
+base_url: https://api.captaindata.com/v1
+auth: { type: header, name: X-API-KEY }
+data_region: eu
+data_region_source: https://www.captaindata.com/dpa
+# Published base rate: EUR 59.99 per 1,000 credits. See the endpoint rates at
+# https://docs.captaindata.com/v1/credit-costs. We charge every call.
+# Search, employees, experiences, skills and certifications bill for results in root JSON arrays.
+# Quotas is account metadata without a published charge.
+tools:
+  - id: person-lookup
+    name: Find a person
+    description: Find a LinkedIn profile by full name and optional company name.
+    category: people
+    method: GET
+    path: /people/find
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: full_name, type: string, required: true, max_length: 200, description: Full name }
+      - { name: company_name, type: string, max_length: 200, description: Company name }
+    example: {"full_name":"Jane Doe","company_name":"Example"}
+    pricing:
+      source: https://www.captaindata.com/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &person_lookup
+        - { name: request, amount_micro: 119980 }
+      price: *person_lookup
+  - id: person-enrich
+    name: Enrich a person
+    description: Get LinkedIn profile details from a profile URL.
+    category: people
+    method: GET
+    path: /people/enrich
+    timeout: 30s
+    guard: scan
+    # Left out: full_enrich is a boolean that doubles the cost.
+    params:
+      - { name: li_profile_url, type: string, required: true, max_length: 2000, description: LinkedIn profile URL }
+    example: {"li_profile_url":"https://www.linkedin.com/in/janedoe/"}
+    pricing:
+      source: https://www.captaindata.com/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &person_enrich
+        - { name: request, amount_micro: 59990 }
+      price: *person_enrich
+  - id: company-by-domain
+    name: Find a company by domain
+    description: Resolve a company domain to a LinkedIn company profile.
+    category: companies
+    method: GET
+    path: /companies/find
+    timeout: 30s
+    guard: scan
+    # The upstream endpoint accepts exactly one of domain and company_name.
+    params:
+      - { name: domain, type: string, required: true, max_length: 253, description: Registrable domain }
+    example: {"domain":"example.com"}
+    pricing:
+      source: https://www.captaindata.com/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &company_by_domain
+        - { name: request, amount_micro: 119980 }
+      price: *company_by_domain
+  - id: company-by-name
+    name: Find a company by name
+    description: Resolve a company name to a LinkedIn company profile.
+    category: companies
+    method: GET
+    path: /companies/find
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: company_name, type: string, required: true, max_length: 200, description: Company name }
+    example: {"company_name":"Example"}
+    pricing:
+      source: https://www.captaindata.com/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &company_by_name
+        - { name: request, amount_micro: 119980 }
+      price: *company_by_name
+  - id: company-enrich
+    name: Enrich a company
+    description: Get company details from a LinkedIn company URL.
+    category: companies
+    method: GET
+    path: /companies/enrich
+    timeout: 30s
+    guard: scan
+    params:
+      - { name: li_company_url, type: string, required: true, max_length: 2000, description: LinkedIn company URL }
+    example: {"li_company_url":"https://www.linkedin.com/company/example/"}
+    pricing:
+      source: https://www.captaindata.com/pricing
+      verified_at: 2026-12-20
+      currency: EUR
+      cost: &company_enrich
+        - { name: request, amount_micro: 59990 }
+      price: *company_enrich

@@ -7,23 +7,32 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+
+	"app/internal/money"
 )
 
 // AuditAction is one recorded change. The audit_events check allows these values.
 type AuditAction string
 
 const (
-	AuditOrgCreated         AuditAction = "org.created"
-	AuditOrgRenamed         AuditAction = "org.renamed"
-	AuditKeyCreated         AuditAction = "key.created"
-	AuditKeyRevoked         AuditAction = "key.revoked"
-	AuditInvitationSent     AuditAction = "invitation.sent"
-	AuditInvitationRevoked  AuditAction = "invitation.revoked"
-	AuditInvitationAccepted AuditAction = "invitation.accepted"
-	AuditInvitationDeclined AuditAction = "invitation.declined"
-	AuditMemberRoleChanged  AuditAction = "member.role_changed"
-	AuditMemberRemoved      AuditAction = "member.removed"
-	AuditMemberLeft         AuditAction = "member.left"
+	AuditOrgCreated          AuditAction = "org.created"
+	AuditOrgRenamed          AuditAction = "org.renamed"
+	AuditKeyCreated          AuditAction = "key.created"
+	AuditKeyRevoked          AuditAction = "key.revoked"
+	AuditInvitationSent      AuditAction = "invitation.sent"
+	AuditInvitationRevoked   AuditAction = "invitation.revoked"
+	AuditInvitationAccepted  AuditAction = "invitation.accepted"
+	AuditInvitationDeclined  AuditAction = "invitation.declined"
+	AuditMemberRoleChanged   AuditAction = "member.role_changed"
+	AuditMemberRemoved       AuditAction = "member.removed"
+	AuditMemberLeft          AuditAction = "member.left"
+	AuditProviderKeyCreated  AuditAction = "provider_key.created"
+	AuditProviderKeyReplaced AuditAction = "provider_key.replaced"
+	AuditProviderKeyDisabled AuditAction = "provider_key.disabled"
+	AuditProviderKeyEnabled  AuditAction = "provider_key.enabled"
+	AuditProviderKeyDeleted  AuditAction = "provider_key.deleted"
+	AuditBudgetSet           AuditAction = "budget.set"
+	AuditBudgetRemoved       AuditAction = "budget.removed"
 )
 
 // ParseAuditAction checks an action read from outside the program.
@@ -51,6 +60,20 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditMemberRemoved, nil
 	case AuditMemberLeft:
 		return AuditMemberLeft, nil
+	case AuditProviderKeyCreated:
+		return AuditProviderKeyCreated, nil
+	case AuditProviderKeyReplaced:
+		return AuditProviderKeyReplaced, nil
+	case AuditProviderKeyDisabled:
+		return AuditProviderKeyDisabled, nil
+	case AuditProviderKeyEnabled:
+		return AuditProviderKeyEnabled, nil
+	case AuditProviderKeyDeleted:
+		return AuditProviderKeyDeleted, nil
+	case AuditBudgetSet:
+		return AuditBudgetSet, nil
+	case AuditBudgetRemoved:
+		return AuditBudgetRemoved, nil
 	default:
 		return "", fmt.Errorf("accounts: parse audit action: %q", s)
 	}
@@ -65,7 +88,18 @@ type AuditEvent struct {
 	TargetID    *int64
 	TargetLabel *string
 	Role        *Role
-	CreatedAt   time.Time
+	// Budget is set for budget changes only.
+	Budget    *BudgetChange
+	CreatedAt time.Time
+}
+
+// BudgetChange is a monthly limit before and after a change. OldLimit is nil
+// when there was no limit, and NewLimit when it was removed.
+type BudgetChange struct {
+	// APIKeyID is 0 for the workspace's budget.
+	APIKeyID           int64
+	Currency           money.Currency
+	OldLimit, NewLimit *money.Micro
 }
 
 type auditEventRow struct {
@@ -77,6 +111,10 @@ type auditEventRow struct {
 	TargetLabel *string   `db:"target_label"`
 	Role        *string   `db:"role"`
 	CreatedAt   time.Time `db:"created_at"`
+
+	Currency *string      `db:"currency"`
+	OldLimit *money.Micro `db:"old_limit_micro"`
+	NewLimit *money.Micro `db:"new_limit_micro"`
 }
 
 // AuditEvents returns this org's newest events.
@@ -101,15 +139,21 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 					when 'member.role_changed' then targets.name
 					when 'member.removed' then targets.name
 					when 'member.left' then targets.name
+					when 'budget.set' then api_keys.name
+					when 'budget.removed' then api_keys.name
+					else audit_events.provider_id
 				end as target_label,
 				audit_events.role,
+				audit_events.currency,
+				audit_events.old_limit_micro,
+				audit_events.new_limit_micro,
 				audit_events.created_at
 			from audit_events
 			left join users as actors on actors.id = audit_events.actor_user_id
 			left join orgs on orgs.id = audit_events.target_id and audit_events.action = 'org.created'
 			left join api_keys on api_keys.id = audit_events.target_id
 				and api_keys.org_id = audit_events.org_id
-				and audit_events.action in ('key.created', 'key.revoked')
+				and audit_events.action in ('key.created', 'key.revoked', 'budget.set', 'budget.removed')
 			left join invitations on invitations.id = audit_events.target_id
 				and invitations.org_id = audit_events.org_id
 				and audit_events.action in ('invitation.sent', 'invitation.revoked', 'invitation.accepted', 'invitation.declined')
@@ -158,6 +202,18 @@ func auditEventFrom(row auditEventRow) (AuditEvent, error) {
 		role = &parsed
 	}
 
+	var budget *BudgetChange
+	if row.Currency != nil {
+		currency, err := money.ParseCurrency(*row.Currency)
+		if err != nil {
+			return AuditEvent{}, err
+		}
+		budget = &BudgetChange{Currency: currency, OldLimit: row.OldLimit, NewLimit: row.NewLimit}
+		if row.TargetID != nil {
+			budget.APIKeyID = *row.TargetID
+		}
+	}
+
 	return AuditEvent{
 		ID:          row.ID,
 		Action:      action,
@@ -166,8 +222,40 @@ func auditEventFrom(row auditEventRow) (AuditEvent, error) {
 		TargetID:    row.TargetID,
 		TargetLabel: row.TargetLabel,
 		Role:        role,
+		Budget:      budget,
 		CreatedAt:   row.CreatedAt,
 	}, nil
+}
+
+// RecordBudgetChange inserts one audit row for billing. Billing calls it inside
+// the change's transaction, so neither exists without the other.
+func (s *Service) RecordBudgetChange(ctx context.Context, orgID, actorID int64, change BudgetChange) error {
+	action := AuditBudgetSet
+	if change.NewLimit == nil {
+		action = AuditBudgetRemoved
+	}
+	err := inOrg(ctx, orgID, func(ctx context.Context) error {
+		_, err := db.Exec(ctx, `
+			insert into audit_events (
+				org_id, actor_user_id, action, target_id, currency, old_limit_micro, new_limit_micro, created_at
+			) values (?, ?, ?, nullif(?, 0), ?, ?, ?, ?)`,
+			orgID, actorID, string(action), change.APIKeyID, change.Currency, change.OldLimit, change.NewLimit, date.Now(ctx))
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("accounts: record budget change: %w", err)
+	}
+
+	return nil
+}
+
+// recordProviderKey inserts one audit row inside the provider key change's transaction.
+func recordProviderKey(ctx context.Context, orgID, actorID int64, action AuditAction, keyID int64, providerID string) error {
+	_, err := db.Exec(ctx, `
+		insert into audit_events (org_id, actor_user_id, action, target_id, provider_id, created_at)
+		values (?, ?, ?, ?, ?, ?)`,
+		orgID, actorID, string(action), keyID, providerID, date.Now(ctx))
+	return err
 }
 
 // record inserts one audit row. An empty role is stored as null.
