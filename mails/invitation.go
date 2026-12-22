@@ -1,6 +1,7 @@
 package mails
 
 import (
+	"context"
 	"fmt"
 
 	"go.laravel.com/mail"
@@ -17,7 +18,7 @@ type Invitation struct {
 	Email string
 }
 
-func (m Invitation) Build() mail.Message {
+func (m Invitation) Build(context.Context) mail.Message {
 	return mail.Message{
 		Subject:  fmt.Sprintf("You're invited to join %s on agentsrouter", m.OrgName),
 		View:     "mails.invitation",

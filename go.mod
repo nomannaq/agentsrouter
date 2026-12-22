@@ -5,7 +5,7 @@ go 1.27
 ignore ./node_modules
 
 require (
-	go.laravel.com v0.4.0
+	go.laravel.com v0.5.0
 	go.yaml.in/yaml/v4 v4.0.0
 )
 
