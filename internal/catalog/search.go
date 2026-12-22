@@ -13,6 +13,8 @@ type Filter struct {
 	Query      string
 	Category   Category
 	ProviderID string
+	// Region keeps only providers that process data there.
+	Region Region
 }
 
 // MaxQuery is the longest search text, in characters. Search takes longer the more words it gets.
@@ -42,7 +44,8 @@ const (
 func (c *Catalog) Search(f Filter) []Match {
 	var found []Match
 	for _, p := range c.Providers() {
-		if !p.OwnKeyAllowed() || (f.ProviderID != "" && p.ID != f.ProviderID) {
+		if !p.OwnKeyAllowed() || (f.ProviderID != "" && p.ID != f.ProviderID) ||
+			(f.Region != "" && p.DataRegion != f.Region) {
 			continue
 		}
 		for _, t := range p.Tools {
@@ -55,7 +58,7 @@ func (c *Catalog) Search(f Filter) []Match {
 		return found
 	}
 
-	return rank(found, words(f.Query))
+	return rank(found, queryWords(f.Query))
 }
 
 // Callable returns one tool that customers can call.
@@ -78,10 +81,16 @@ func rank(found []Match, query []string) []Match {
 
 	scores := make([]float64, len(found))
 	for _, word := range query {
+		// The start of a provider's name counts only when no tool has a word
+		// like it: "hunt" finds Hunter, but "scrape" isn't asking for ScrapeCreators.
+		typed := !slices.ContainsFunc(indexes, func(x wordIndex) bool { return x.hasStart(word) })
 		hits := make([]int, len(found))
 		tools := 0
 		for i := range found {
 			hits[i] = indexes[i].weight(word)
+			if typed && indexes[i].providerStarts(word) {
+				hits[i] = nameWeight
+			}
 			if hits[i] > 0 {
 				tools++
 			}
@@ -132,8 +141,21 @@ func index(m Match) wordIndex {
 	return x
 }
 
-// weight is how much a query word counts for this tool, or 0. A provider's name
-// must match exactly: "scrape" isn't asking for ScrapeCreators.
+func (x wordIndex) hasStart(query string) bool {
+	for word := range x.weights {
+		if strings.HasPrefix(word, query) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (x wordIndex) providerStarts(query string) bool {
+	return slices.ContainsFunc(x.provider, func(word string) bool { return strings.HasPrefix(word, query) })
+}
+
+// weight is how much a query word counts for this tool, or 0.
 func (x wordIndex) weight(query string) int {
 	if slices.Contains(x.provider, query) {
 		return nameWeight
@@ -148,12 +170,28 @@ func (x wordIndex) weight(query string) int {
 	return best
 }
 
-// words splits text into lowercase words without a plural s. Words under three
-// letters ("a", "to") say nothing about a tool.
+// smallWords are the two-letter words that say nothing about a tool. Others do: "ip", "ai", "us".
+const smallWords = " am an as at be by do go he if in is it me my no of on or so to up we "
+
+func isSmall(word string) bool {
+	return utf8.RuneCountInString(word) < 2 || strings.Contains(smallWords, " "+word+" ")
+}
+
+// queryWords are the words to search for. A small word alone is the start of a
+// longer one that someone is typing: "in" on the way to "instagram".
+func queryWords(query string) []string {
+	if q := strings.ToLower(strings.TrimSpace(query)); len(q) == 2 && isSmall(q) {
+		return []string{q}
+	}
+
+	return words(query)
+}
+
+// words splits text into lowercase words without a plural s, leaving out small words.
 func words(text string) []string {
 	var out []string
 	for word := range strings.FieldsFuncSeq(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
-		if utf8.RuneCountInString(word) < 3 {
+		if isSmall(word) {
 			continue
 		}
 		if len(word) > 3 && strings.HasSuffix(word, "s") && !strings.HasSuffix(word, "ss") {

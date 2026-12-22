@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 
 	"go.laravel.com/config"
 	"go.laravel.com/web"
@@ -171,7 +172,12 @@ func parseQuery(raw string) (query toolQuery, problem string) {
 		case "category":
 			query.filter.Category = catalog.Category(value)
 			if query.filter.Category.Label() == "" {
-				return toolQuery{}, "Unknown category."
+				return toolQuery{}, "Unknown category. Use " + oneOf(catalog.Categories()) + "."
+			}
+		case "data_region":
+			query.filter.Region = catalog.Region(value)
+			if !slices.Contains(catalog.Regions(), query.filter.Region) {
+				return toolQuery{}, "Unknown data_region. Use " + oneOf(catalog.Regions()) + "."
 			}
 		case "provider":
 			query.filter.ProviderID = value
@@ -181,9 +187,20 @@ func parseQuery(raw string) (query toolQuery, problem string) {
 			}
 			query.connected = new(value == "true")
 		default:
-			return toolQuery{}, "Unknown filter. Use q, category, provider or connected."
+			return toolQuery{}, "Unknown filter. Use q, category, data_region, provider or connected."
 		}
 	}
 
 	return query, ""
+}
+
+// oneOf names the allowed values, so an agent can correct itself.
+func oneOf[T ~string](values []T) string {
+	names := make([]string, len(values))
+	for i, value := range values {
+		names[i] = string(value)
+	}
+	last := len(names) - 1
+
+	return strings.Join(names[:last], ", ") + " or " + names[last]
 }

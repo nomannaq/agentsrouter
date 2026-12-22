@@ -33,6 +33,11 @@ const (
 	RegionUnknown Region = "unknown"
 )
 
+// Regions lists every data region.
+func Regions() []Region {
+	return []Region{RegionEU, RegionUS, RegionGlobal, RegionUnknown}
+}
+
 type BYOK string
 
 const (
@@ -66,6 +71,14 @@ const (
 	CategoryFinance           Category = "finance"            // stock, crypto and financial market data
 	CategoryLocation          Category = "location"           // places, local businesses, maps, IP lookup, weather
 )
+
+// Categories lists every category.
+func Categories() []Category {
+	return []Category{
+		CategorySearch, CategoryScraping, CategoryScreenshots, CategoryPeople, CategoryEmailVerification,
+		CategoryPhone, CategoryCompanies, CategoryEcommerce, CategorySocial, CategoryFinance, CategoryLocation,
+	}
+}
 
 // Label is the category's name as customers see it. Unknown values have none.
 func (c Category) Label() string {

@@ -3,8 +3,11 @@ package feature_test
 import (
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
+
+	"go.laravel.com/laraveltest"
 
 	"app/database/factories"
 	"app/internal/accounts"
@@ -68,7 +71,7 @@ func TestToolsPageShowsATool(t *testing.T) {
 	client.Get("/tools/exa/search").AssertOK().AssertInertia("Tool").AssertSee("Web search by Exa").
 		AssertProp("tool.params.0.name", "query").AssertProp("tool.params.0.required", true).
 		AssertProp("tool.example_charge_micro", 7000).AssertProp("tool.fixed_price", false).
-		AssertProp("tool.call_url", "http://example.com/v1/tools/exa/search").
+		AssertProp("tool.call_url", "http://localhost/v1/tools/exa/search").
 		AssertProp("provider.connected", false).AssertProp("provider.key_state", "").
 		AssertPropMissing("tool.cost").AssertPropMissing("provider.auth").AssertDontSee("api.exa.ai")
 	for _, path := range []string{"/tools/exa/nothing", "/tools/nobody/search", "/tools/decodo/scrape"} {
@@ -162,4 +165,50 @@ func TestAConnectLinkAsksToSwitchWorkspace(t *testing.T) {
 	client.Get(link(second)).AssertProp("linked_workspace", nil).AssertProp("current_org_id", second)
 	client.WithoutRedirects().WithHeader("Referer", "https://evil.example/").Post(fmt.Sprintf("/orgs/%d/switch?back", first), nil).
 		AssertRedirect(link(second))
+}
+
+// The page is on the dashboard's host, and agents call the API's.
+func TestExampleCallsUseTheAPIsAddress(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"API_URL": "https://api.example.test/"}))
+	owner, _ := tests.VerifiedUser(t, client)
+	client = client.ActingAs(&owner)
+
+	client.Get("/tools/exa/search").AssertProp("tool.call_url", "https://api.example.test/v1/tools/exa/search")
+	client.Post("/onboarding/key", url.Values{"name": {"Default key"}}).AssertProp("key_url", "https://api.example.test/v1/key")
+}
+
+func TestAKeyIsNotSavedInAWorkspaceTheFormDidNotShow(t *testing.T) {
+	client := tests.New(t)
+	user, first := tests.VerifiedUser(t, client)
+	second, err := tests.Accounts(t).CreateOrg(client.Context(), user.ID, "Second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client = client.ActingAs(&user)
+	const page = "/tools/exa/search"
+	saved := func(orgID int64) int {
+		t.Helper()
+		keys, err := services.From(client.Context()).Accounts.ProviderKeys(client.Context(), orgID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(keys)
+	}
+	form := url.Values{"provider_id": {"exa"}, "key": {connectionFixture}}
+
+	client.Get(page).AssertProp("current_org_id", first)
+	client.Post(fmt.Sprintf("/orgs/%d/switch", second), nil).AssertSessionHas("org_id", second)
+	// The first tab still shows the first workspace.
+	stale := client.WithHeader("X-Workspace", strconv.FormatInt(first, 10))
+	stale.From(page).Post("/connections", form).AssertRedirect(page).
+		AssertFlash("status", "Nothing was changed, because you switched workspace in another tab. This page now shows the current workspace.")
+	if saved(first) != 0 || saved(second) != 0 {
+		t.Fatal("a key was saved from a page showing another workspace")
+	}
+	stale.Get(page).AssertOK().AssertProp("current_org_id", second)
+
+	client.WithHeader("X-Workspace", strconv.FormatInt(second, 10)).WithoutRedirects().From(page).Post("/connections", form).AssertRedirect(page)
+	if saved(first) != 0 || saved(second) != 1 {
+		t.Error("the key wasn't saved in the workspace the page showed")
+	}
 }

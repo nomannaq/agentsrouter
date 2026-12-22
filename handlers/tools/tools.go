@@ -12,9 +12,9 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
-	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"app/handlers/api"
 	"app/handlers/connections"
 	"app/handlers/orgs"
 	"app/internal/accounts"
@@ -123,9 +123,12 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	// The counts ignore the chosen category, so people see what the others hold.
-	found := slices.DeleteFunc(services.From(r).Catalog.Search(catalog.Filter{Query: form.Query}), func(m catalog.Match) bool {
-		return (form.Connected && !providers[m.Provider.ID].Connected) ||
-			(form.EU && m.Provider.DataRegion != catalog.RegionEU)
+	filter := catalog.Filter{Query: form.Query}
+	if form.EU {
+		filter.Region = catalog.RegionEU
+	}
+	found := slices.DeleteFunc(services.From(r).Catalog.Search(filter), func(m catalog.Match) bool {
+		return form.Connected && !providers[m.Provider.ID].Connected
 	})
 	tools := []listedTool{}
 	for _, match := range found {
@@ -167,7 +170,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	callURL, err := urls.Route(r, "api.tools.call", "provider", match.Provider.ID, "tool", match.Tool.ID)
+	callURL, err := api.URL(r, "api.tools.call", "provider", match.Provider.ID, "tool", match.Tool.ID)
 	if err != nil {
 		return web.Fail(err)
 	}

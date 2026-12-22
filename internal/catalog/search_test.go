@@ -32,6 +32,11 @@ func TestSearchFindsTheRightTool(t *testing.T) {
 		"Instagram":                          "sociavault/instagram-profile",
 		"website content as markdown":        "valyu/contents",
 		"exa":                                "exa/search",
+		"hunt":                               "hunter/email-finder",
+		"serpap":                             "serpapi/google-search",
+		"scrapecreat":                        "scrapecreators/tiktok-profile",
+		"ip":                                 "serpapi/google-maps",
+		"in":                                 "sociavault/instagram-profile",
 	} {
 		got := ids(c.Search(Filter{Query: query}))
 		first := got[:min(3, len(got))]
@@ -163,6 +168,35 @@ func TestSearchFindsAWordWhileItIsTyped(t *testing.T) {
 		if got := ids(c.Search(Filter{Query: q})); !slices.Contains(got, "serpapi/google-search") {
 			t.Errorf("%q found %v, want serpapi/google-search among them", q, got)
 		}
+	}
+}
+
+func TestSearchByRegion(t *testing.T) {
+	c := embedded(t)
+	all := c.Search(Filter{})
+	total := 0
+	for _, region := range Regions() {
+		got := c.Search(Filter{Region: region})
+		total += len(got)
+		for _, m := range got {
+			if m.Provider.DataRegion != region {
+				t.Errorf("%s: %s is in %s", region, m.Provider.ID, m.Provider.DataRegion)
+			}
+		}
+	}
+	if eu := len(c.Search(Filter{Region: RegionEU})); eu == 0 || eu == len(all) || total != len(all) {
+		t.Errorf("%d EU tools, %d in all regions, %d callable", eu, total, len(all))
+	}
+	people := c.Search(Filter{Region: RegionEU, Category: CategoryPeople, Query: "find email"})
+	if len(people) == 0 {
+		t.Error("the filters and a search don't combine")
+	}
+}
+
+// "scrape" is a job, not the start of ScrapeCreators' name.
+func TestAToolWordIsNotAProvidersName(t *testing.T) {
+	if got := ids(embedded(t).Search(Filter{Query: "scrape"})); slices.Contains(got, "scrapecreators/tiktok-profile") {
+		t.Errorf("found %v", got)
 	}
 }
 

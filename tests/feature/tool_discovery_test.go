@@ -23,6 +23,7 @@ type listedTool struct {
 	Provider   string  `json:"provider"`
 	Tool       string  `json:"tool"`
 	Category   string  `json:"category"`
+	DataRegion string  `json:"data_region"`
 	Connected  bool    `json:"connected"`
 	ConnectURL *string `json:"connect_url"`
 }
@@ -68,6 +69,8 @@ func TestToolsAreListed(t *testing.T) {
 	}
 	for query, matches := range map[string]func(listedTool) bool{
 		"?category=people":                func(l listedTool) bool { return l.Category == "people" },
+		"?data_region=eu":                 func(l listedTool) bool { return l.DataRegion == "eu" },
+		"?data_region=eu&category=people": func(l listedTool) bool { return l.DataRegion == "eu" && l.Category == "people" },
 		"?provider=serpapi":               func(l listedTool) bool { return l.Provider == "serpapi" },
 		"?connected=true":                 func(l listedTool) bool { return l.Connected },
 		"?connected=false":                func(l listedTool) bool { return !l.Connected },
@@ -93,10 +96,13 @@ func TestToolsAreListed(t *testing.T) {
 
 func TestUnknownToolFiltersAreRefused(t *testing.T) {
 	f := newToolFixture(t)
+	const unknownCategory = "Unknown category. Use search, scraping, screenshots, people, email-verification, phone, " +
+		"companies, ecommerce, social, finance or location."
 	for query, message := range map[string]string{
-		"?categorie=people":              "Unknown filter. Use q, category, provider or connected.",
-		"?category=persons":              "Unknown category.",
-		"?category=":                     "Unknown category.",
+		"?categorie=people":              "Unknown filter. Use q, category, data_region, provider or connected.",
+		"?category=persons":              unknownCategory,
+		"?category=":                     unknownCategory,
+		"?data_region=EU":                "Unknown data_region. Use eu, us, global or unknown.",
 		"?connected=yes":                 "connected must be true or false.",
 		"?q=a&q=b":                       "Give each filter once.",
 		"?q=%zz":                         "The query string is malformed.",
@@ -105,6 +111,31 @@ func TestUnknownToolFiltersAreRefused(t *testing.T) {
 	} {
 		f.client.WithToken(f.token).GetJSON("/v1/tools" + query).AssertStatus(http.StatusUnprocessableEntity).
 			AssertExactJSON(map[string]any{"error": map[string]string{"code": "invalid_query", "message": message}})
+	}
+}
+
+// Agents read the allowed values from the contract.
+func TestTheContractListsEveryFilterValue(t *testing.T) {
+	raw, err := os.ReadFile("../../api/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Components struct {
+			Schemas struct {
+				Category   struct{ Enum []catalog.Category } `yaml:"Category"`
+				DataRegion struct{ Enum []catalog.Region }   `yaml:"DataRegion"`
+			} `yaml:"schemas"`
+		} `yaml:"components"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if got := doc.Components.Schemas.Category.Enum; !slices.Equal(got, catalog.Categories()) {
+		t.Errorf("categories = %v, want %v", got, catalog.Categories())
+	}
+	if got := doc.Components.Schemas.DataRegion.Enum; !slices.Equal(got, catalog.Regions()) {
+		t.Errorf("regions = %v, want %v", got, catalog.Regions())
 	}
 }
 

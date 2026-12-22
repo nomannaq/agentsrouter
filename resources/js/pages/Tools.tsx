@@ -42,9 +42,9 @@ type Props = {
 function visit({ q, category, connected, eu }: Filters) {
     router.get(
         '/tools',
-        // Shorter words are never searched for, so show everything until there are three letters.
+        // One letter is never searched for, so show everything until there are two.
         {
-            ...(q.trim().length > 2 && { q }),
+            ...(q.trim().length > 1 && { q }),
             ...(category && { category }),
             ...(connected && { connected: 'true' }),
             ...(eu && { eu: 'true' }),
@@ -57,7 +57,17 @@ export default function Tools({ tools, total, categories, providers, filters, ca
     // What was chosen last. The props lag behind it until the server answers.
     const [chosen, setChosen] = useState(filters);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-    useEffect(() => () => clearTimeout(timer.current), []);
+    useEffect(() => {
+        const cancel = () => clearTimeout(timer.current);
+        // A search still waiting would cancel the page someone just clicked. Polling is async and may go on.
+        const off = router.on('before', ({ detail: { visit } }) => {
+            if (!visit.async) cancel();
+        });
+        return () => {
+            off();
+            cancel();
+        };
+    }, []);
     useKeyCheckPoll(
         Object.values(providers).some((provider) => provider.checking),
         'providers',

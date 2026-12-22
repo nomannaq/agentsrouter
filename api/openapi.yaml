@@ -50,6 +50,10 @@ paths:
         - name: category
           in: query
           schema: { $ref: "#/components/schemas/Category" }
+        - name: data_region
+          in: query
+          description: Only tools whose provider processes data there. `eu` leaves out every provider that doesn't document it.
+          schema: { $ref: "#/components/schemas/DataRegion" }
         - name: provider
           in: query
           description: A provider's ID, such as `exa`.
@@ -76,7 +80,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "422":
-          description: An unknown filter or a value it can't have (invalid_query).
+          description: An unknown filter or a value it can't have (invalid_query). The message lists what is allowed.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -279,6 +283,10 @@ components:
         - social
         - finance
         - location
+    DataRegion:
+      type: string
+      enum: [eu, us, global, unknown]
+      description: Where the provider processes data. `unknown` means it doesn't say.
     Tool:
       type: object
       required: [provider, provider_name, tool, name, description, category, data_region, price, connected]
@@ -289,10 +297,7 @@ components:
         name: { type: string }
         description: { type: string }
         category: { $ref: "#/components/schemas/Category" }
-        data_region:
-          type: string
-          enum: [eu, us, global, unknown]
-          description: Where the provider processes data. `unknown` means it doesn't say.
+        data_region: { $ref: "#/components/schemas/DataRegion" }
         price: { $ref: "#/components/schemas/Price" }
         connected:
           type: boolean
