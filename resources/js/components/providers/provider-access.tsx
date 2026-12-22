@@ -6,7 +6,7 @@ import { TextLink } from '@/components/text-link';
 import { cn } from '@/lib/utils';
 
 import { Connect } from './dialogs';
-import type { Connection } from './provider';
+import type { ProviderKey } from './provider';
 
 export type CatalogProvider = {
     id: string;
@@ -15,7 +15,7 @@ export type CatalogProvider = {
     key_hint?: string;
     data_region: string;
     /** Empty when the workspace has no key for the provider. */
-    key_state: Connection['state'] | '';
+    key_state: ProviderKey['state'] | '';
     connected: boolean;
     /** The provider's key check is probably still running. */
     checking: boolean;
@@ -45,8 +45,8 @@ export function ProviderAccess({ provider, canManage }: { provider: CatalogProvi
     if (provider.key_state === 'disabled') {
         return (
             <TextLink
-                href="/connections"
-                aria-label={`Manage the disabled ${provider.name} connection`}
+                href="/tools/providers"
+                aria-label={`Manage the disabled ${provider.name} key`}
                 className="text-sm"
             >
                 Manage

@@ -23,7 +23,8 @@ Architecture: a **modular monolith** on Laravel Go: one Go module, one program, 
 
 - **Workspace:** the customer-facing name for an org. Use “workspace” in product copy.
 - **Provider:** the outside company (Exa). Not "vendor".
-- **Tool:** one thing a provider offers. **Catalog:** the whole collection. Use “Tools” for it in product copy: the page is Tools, at `/tools`.
+- **Tool:** one thing a provider offers. **Catalog:** the whole collection. Use “Tools” for it in product copy: the page is Tools, at `/tools`, with a tab for the providers and the workspace's keys for them, at `/tools/providers`.
+- **Provider key:** the workspace's own key for a provider. In code too, not "connection": that word is for connected apps (Claude, ChatGPT).
 - **Call:** one request and one answer. v1 has only calls; the dashboard lists them under Activity.
 - **Run** (later): a label grouping the calls of one agent task. **Job** (later): background work you start and check on. **Session** (later): a browser or sandbox that stays open.
 - Say "login session" for a person being signed in.
@@ -255,7 +256,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Every empty state uses `components/empty-state.tsx` (box with a dotted border, no fill): an empty page, list or table, or a placeholder for something not built yet. Don't make another one. Don't use it for loading (`Skeleton`) or errors.
 - Money is formatted from micro-unit integers and their currency in `lib/money.ts`; never do arithmetic on floats.
 - Live data uses Inertia polling every few seconds. No Reverb in v1.
-- Whether a provider is connected, and the button to connect it, comes from `components/connections/provider-access.tsx`. Saving a key returns to the page the form was on.
+- Whether a provider is connected, and the button to connect it, comes from `components/providers/provider-access.tsx`. Saving a key returns to the page the form was on.
 - Follow [Design.MD](Design.MD) for theme tokens, corners, frames, navigation, form dialogs, and motion. Apply shared visual changes in `resources/css/design.css` through `data-slot` selectors and keep the design reference in step with the implementation.
 
 ## Adding things

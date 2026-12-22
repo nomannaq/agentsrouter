@@ -3,11 +3,12 @@ import { PlugCircleIcon } from '@solar-icons/react/linear';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { CategoryFilter, type CountedCategory } from '@/components/category-filter';
-import { RequestProvider } from '@/components/connections/dialogs';
-import { ProviderLogo } from '@/components/connections/provider';
-import { type CatalogProvider, ProviderAccess, useKeyCheckPoll } from '@/components/connections/provider-access';
+import { RequestProvider } from '@/components/providers/dialogs';
+import { ProviderLogo } from '@/components/providers/provider';
+import { type CatalogProvider, ProviderAccess, useKeyCheckPoll } from '@/components/providers/provider-access';
 import { EmptyState } from '@/components/empty-state';
 import { EuFlag, RegionBadge } from '@/components/region-badge';
+import { ToolsTabs } from '@/components/tools-tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { type Currency, formatMoney } from '@/lib/money';
@@ -85,6 +86,7 @@ export default function Tools({ tools, total, categories, providers, filters, ca
 
     return (
         <>
+            <ToolsTabs active="Tools" />
             <div className="dashboard-toolbar">
                 <p className="max-w-prose text-sm text-muted-foreground">
                     Calls use your own provider keys, so each provider bills you. The prices here count against your

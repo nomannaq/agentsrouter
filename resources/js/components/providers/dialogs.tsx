@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 
-import { ProviderLogo, type Connection, type Provider } from './provider';
+import { ProviderLogo, type ProviderKey, type Provider } from './provider';
 
 type KeyProvider = Pick<Provider, 'id' | 'name' | 'homepage' | 'key_hint'>;
 
@@ -77,7 +77,7 @@ function ProviderKeyForm({
                 <DialogTitle>{replace ? `Replace ${provider.name} key` : `Connect ${provider.name}`}</DialogTitle>
             </DialogHeader>
             <Form
-                action="/connections"
+                action="/tools/providers"
                 method="post"
                 options={{ preserveScroll: true }}
                 className="grid gap-4"
@@ -171,13 +171,13 @@ export function RequestProvider({ variant = 'outline' }: { variant?: 'default' |
     );
 }
 
-export function ConnectionActions({ connection, provider }: { connection: Connection; provider?: Provider }) {
+export function KeyActions({ saved, provider }: { saved: ProviderKey; provider?: Provider }) {
     const [replaceOpen, setReplaceOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [updating, setUpdating] = useState(false);
     const menuTrigger = useRef<HTMLButtonElement>(null);
-    const enabled = connection.state !== 'disabled';
-    const action = `/connections/${connection.id}`;
+    const enabled = saved.state !== 'disabled';
+    const action = `/tools/providers/${saved.id}`;
 
     return (
         <>
@@ -185,14 +185,14 @@ export function ConnectionActions({ connection, provider }: { connection: Connec
                 <DropdownMenuTrigger
                     ref={menuTrigger}
                     render={<Button variant="ghost" size="icon-sm" />}
-                    aria-label={`Actions for ${connection.provider_name}`}
+                    aria-label={`Actions for ${saved.provider_name}`}
                     disabled={updating}
                 >
                     <MenuDotsIcon aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                     {provider && <DropdownMenuItem onClick={() => setReplaceOpen(true)}>Replace key</DropdownMenuItem>}
-                    {connection.state !== 'invalid' && (
+                    {saved.state !== 'invalid' && (
                         <DropdownMenuItem
                             onClick={() =>
                                 router.patch(
@@ -227,9 +227,9 @@ export function ConnectionActions({ connection, provider }: { connection: Connec
             <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 <AlertDialogContent finalFocus={menuTrigger}>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Delete the {connection.provider_name} connection?</AlertDialogTitle>
+                        <AlertDialogTitle>Delete the {saved.provider_name} key?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This removes the saved key. Calls can no longer use this connection.
+                            Calls to its tools will fail until you connect it again.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

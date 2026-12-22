@@ -38,7 +38,7 @@ the linked plans.
 | 2026-12-20 | **Fallback to our key is opt-in per org**, off by default. It only applies to tools approved for resale, so it does nothing until one is. | BYOK plan, relay |
 | 2026-12-20 | **Hosting in the EU, likely Laravel Cloud or UpCloud.** | KMS choice, deploy |
 | 2026-12-20 | **The relay is built on its own branch**, after the open relay questions below are answered. | Relay |
-| 2026-12-20 | "Request a provider" requests go to the `provider_requests` table and are read with SQL. | Connections page |
+| 2026-12-20 | "Request a provider" requests go to the `provider_requests` table and are read with SQL. | Tools page |
 | Earlier | Prices stay in the provider's currency (`USD`, `EUR`); multi-currency settles through Stripe later. Never add amounts of different currencies. | AGENTS.md, catalog |
 | Earlier | We charge every call, even when a provider charges only for results. Since 2026-12-22, except a 401, 403, 429 or 503. | AGENTS.md, catalog |
 | Earlier | We'll support however a tool works (async jobs, other auth shapes); until then it waits in the [catalog backlog](catalog-backlog.md). | Catalog, relay |

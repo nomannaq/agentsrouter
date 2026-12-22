@@ -10,8 +10,8 @@ import (
 	"app/models"
 )
 
-// ManageConnections allows owners and admins to manage provider keys.
-func ManageConnections() auth.Ability[models.User] {
+// ManageProviderKeys allows owners and admins to manage provider keys.
+func ManageProviderKeys() auth.Ability[models.User] {
 	return func(ctx context.Context, _ *models.User) error {
 		_, role := orgs.Current(ctx)
 		switch role {

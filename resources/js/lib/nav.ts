@@ -3,7 +3,6 @@ import type { ComponentType } from 'react';
 import {
     PulseIcon,
     LayersIcon,
-    PlugIcon,
     CardIcon,
     KeyIcon,
     WidgetIcon,
@@ -24,10 +23,7 @@ export const nav: NavGroup[] = [
     },
     {
         label: 'Build',
-        items: [
-            { title: 'Tools', url: '/tools', icon: LayersIcon },
-            { title: 'Connections', url: '/connections', icon: PlugIcon },
-        ],
+        items: [{ title: 'Tools', url: '/tools', icon: LayersIcon }],
     },
     {
         label: 'Monitor',

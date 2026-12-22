@@ -15,7 +15,6 @@ import (
 	"app/handlers/audit"
 	"app/handlers/authorizations"
 	"app/handlers/budgets"
-	"app/handlers/connections"
 	"app/handlers/invitations"
 	"app/handlers/keys"
 	"app/handlers/members"
@@ -24,6 +23,7 @@ import (
 	"app/handlers/overview"
 	"app/handlers/passwords"
 	"app/handlers/providerrequests"
+	"app/handlers/providers"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/settings"
@@ -115,12 +115,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Get("/tools", tools.Index).Name("tools").WithHead(head.Head{Title: "Tools"})
 		route.Get("/tools/{provider}/{tool}", tools.Show).Name("tools.show")
-		route.Middleware(connections.NoStore{}).Group(func(route *routing.Router) {
-			route.Get("/connections", connections.Index).Name("connections").WithHead(head.Head{Title: "Connections"})
-			route.Post("/connections", connections.Store).
+		route.Middleware(providers.NoStore{}).Group(func(route *routing.Router) {
+			route.Get("/tools/providers", providers.Index).Name("providers").WithHead(head.Head{Title: "Providers"})
+			route.Post("/tools/providers", providers.Store).
 				Middleware(middleware.ThrottlePerMinute(10).WithBucket("connect-provider"))
-			route.Patch("/connections/{id}", connections.Update).Where("id", routing.Number)
-			route.Delete("/connections/{id}", connections.Destroy).Where("id", routing.Number)
+			route.Patch("/tools/providers/{id}", providers.Update).Where("id", routing.Number)
+			route.Delete("/tools/providers/{id}", providers.Destroy).Where("id", routing.Number)
 		})
 		route.Post("/provider-requests", providerrequests.Store).
 			Middleware(middleware.ThrottlePerMinute(5).WithBucket("request-provider"))

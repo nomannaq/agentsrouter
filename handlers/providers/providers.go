@@ -1,5 +1,6 @@
-// Package connections manages the current org's provider keys.
-package connections
+// Package providers is the Providers tab of the Tools page: the providers an org
+// can use with its own key, and the keys it saved.
+package providers
 
 import (
 	"cmp"
@@ -26,7 +27,7 @@ import (
 	"app/services"
 )
 
-type listedConnection struct {
+type listedKey struct {
 	ID           int64                     `json:"id"`
 	ProviderID   string                    `json:"provider_id"`
 	ProviderName string                    `json:"provider_name"`
@@ -59,23 +60,23 @@ type listedCategory struct {
 	Label string `json:"label"`
 }
 
-type storeConnection struct {
+type storeKey struct {
 	ProviderID string `json:"provider_id"`
 	Key        string `json:"key"`
 }
 
-func (f *storeConnection) Rules() validation.Rules {
+func (f *storeKey) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.ProviderID, rule.Required, rule.Max(100)),
 		rule.Field(&f.Key, rule.Required, rule.Max(4096)),
 	)
 }
 
-type updateConnection struct {
+type updateKey struct {
 	Enabled *bool `json:"enabled"`
 }
 
-func (f *updateConnection) Rules() validation.Rules {
+func (f *updateKey) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Enabled, rule.Required))
 }
 
@@ -94,13 +95,13 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	can, err := auth.Can(r, policies.ManageConnections())
+	can, err := auth.Can(r, policies.ManageProviderKeys())
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	now := date.Now(r)
-	connections := make([]listedConnection, 0, len(rows))
+	keys := make([]listedKey, 0, len(rows))
 	for _, row := range rows {
 		name := row.ProviderID
 		checking := false
@@ -108,7 +109,7 @@ func Index(r *web.Request) *web.Response {
 			name = provider.Name
 			checking = Checking(provider, row, now)
 		}
-		connections = append(connections, listedConnection{
+		keys = append(keys, listedKey{
 			ID:           row.ID,
 			ProviderID:   row.ProviderID,
 			ProviderName: name,
@@ -122,10 +123,10 @@ func Index(r *web.Request) *web.Response {
 		})
 	}
 
-	providers := []listedProvider{}
+	listed := []listedProvider{}
 	for _, provider := range svc.Catalog.Providers() {
 		if provider.OwnKeyAllowed() {
-			providers = append(providers, listedProvider{
+			listed = append(listed, listedProvider{
 				ID:         provider.ID,
 				Name:       provider.Name,
 				Homepage:   provider.Homepage,
@@ -136,14 +137,14 @@ func Index(r *web.Request) *web.Response {
 			})
 		}
 	}
-	slices.SortStableFunc(providers, func(a, b listedProvider) int {
+	slices.SortStableFunc(listed, func(a, b listedProvider) int {
 		return cmp.Compare(a.Name, b.Name)
 	})
 
-	return inertia.Render("Connections", inertia.Props{
-		"connections": connections,
-		"providers":   providers,
-		"can_manage":  can,
+	return inertia.Render("Providers", inertia.Props{
+		"keys":       keys,
+		"providers":  listed,
+		"can_manage": can,
 	})
 }
 
@@ -153,13 +154,13 @@ func Checking(provider catalog.Provider, key accounts.ProviderKey, now time.Time
 }
 
 // Store saves a provider key and returns to the page the form was on, because
-// people connect from the Tools page too.
+// people connect a provider from any tool too.
 func Store(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, policies.ManageConnections()); err != nil {
+	if err := auth.Authorize(r, policies.ManageProviderKeys()); err != nil {
 		return web.Fail(err)
 	}
 
-	form, err := r.Validate[storeConnection]()
+	form, err := r.Validate[storeKey]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -190,7 +191,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Update(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, policies.ManageConnections()); err != nil {
+	if err := auth.Authorize(r, policies.ManageProviderKeys()); err != nil {
 		return web.Fail(err)
 	}
 
@@ -198,7 +199,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	form, err := r.Validate[updateConnection]()
+	form, err := r.Validate[updateKey]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -211,13 +212,13 @@ func Update(r *web.Request) *web.Response {
 		if err == nil {
 			verify(r, orgID, id)
 		}
-		return finish(r, err, "Connection enabled.")
+		return finish(r, err, "Key enabled.")
 	}
-	return finish(r, svc.DisableProviderKey(r, orgID, actor, id), "Connection disabled.")
+	return finish(r, svc.DisableProviderKey(r, orgID, actor, id), "Key disabled.")
 }
 
 func Destroy(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, policies.ManageConnections()); err != nil {
+	if err := auth.Authorize(r, policies.ManageProviderKeys()); err != nil {
 		return web.Fail(err)
 	}
 
@@ -229,7 +230,7 @@ func Destroy(r *web.Request) *web.Response {
 	orgID, role := orgs.Current(r)
 	actor := accounts.Actor{UserID: models.CurrentUser(r).ID, Role: role}
 	err = services.From(r).Accounts.DeleteProviderKey(r, orgID, actor, id)
-	return finish(r, err, "Connection deleted.")
+	return finish(r, err, "Key deleted.")
 }
 
 // verify queues the provider's check of the key. If queueing fails the key
@@ -247,14 +248,14 @@ func finish(r *web.Request, err error, status string) *web.Response {
 	case errors.Is(err, accounts.ErrRoleTooHigh):
 		return web.Abort(http.StatusForbidden)
 	case errors.Is(err, accounts.ErrProviderKeyTransition):
-		inertia.Flash(r, "error", "Couldn't change this connection. Check its current status and try again.")
+		inertia.Flash(r, "error", "Couldn't change this key. Check its current status and try again.")
 	case err != nil:
 		return web.Fail(err)
 	default:
 		inertia.Flash(r, "status", status)
 	}
 
-	return web.RedirectRoute("connections")
+	return web.RedirectRoute("providers")
 }
 
 // categoriesOf lists each category of the provider's tools once, sorted by label.

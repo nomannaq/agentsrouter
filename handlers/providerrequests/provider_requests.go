@@ -25,6 +25,7 @@ func (f *storeRequest) Rules() validation.Rules {
 	)
 }
 
+// Store saves a request and returns to the page the form was on.
 func Store(r *web.Request) *web.Response {
 	// The dashboard middleware verifies membership, and any member can submit a request.
 	form, err := r.Validate[storeRequest]()
@@ -44,5 +45,5 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	inertia.Flash(r, "status", "Request sent. Thanks for telling us.")
-	return web.RedirectRoute("connections")
+	return web.Back()
 }

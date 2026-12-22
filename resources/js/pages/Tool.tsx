@@ -2,8 +2,8 @@ import { router, usePage } from '@inertiajs/react';
 import { CheckIcon, CopyIcon } from '@solar-icons/react/linear';
 import { useState } from 'react';
 
-import { ProviderLogo } from '@/components/connections/provider';
-import { type CatalogProvider, ProviderAccess, useKeyCheckPoll } from '@/components/connections/provider-access';
+import { ProviderLogo } from '@/components/providers/provider';
+import { type CatalogProvider, ProviderAccess, useKeyCheckPoll } from '@/components/providers/provider-access';
 import { RegionBadge } from '@/components/region-badge';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';

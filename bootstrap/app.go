@@ -47,7 +47,7 @@ func Options() laravel.Options {
 			APIPrefix: "/v1",
 			Health:    "/up",
 		},
-		// Treat the Connections key field like a password on validation and binding.
+		// Treat the key field on the Providers tab like a password on validation and binding.
 		Errors: web.Errors{DontFlash: []string{"key"}},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			// Every proxy in front of the app, so r.IP() is the visitor and not a

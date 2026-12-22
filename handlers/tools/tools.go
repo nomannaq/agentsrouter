@@ -15,8 +15,8 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/api"
-	"app/handlers/connections"
 	"app/handlers/orgs"
+	"app/handlers/providers"
 	"app/internal/accounts"
 	"app/internal/catalog"
 	"app/internal/money"
@@ -117,7 +117,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	can, err := auth.Can(r, policies.ManageConnections())
+	can, err := auth.Can(r, policies.ManageProviderKeys())
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -162,7 +162,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	can, err := auth.Can(r, policies.ManageConnections())
+	can, err := auth.Can(r, policies.ManageProviderKeys())
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -250,13 +250,13 @@ func listProviders(r *web.Request) (map[string]listedProvider, error) {
 	}
 
 	now := date.Now(r)
-	providers := map[string]listedProvider{}
+	listed := map[string]listedProvider{}
 	for _, provider := range svc.Catalog.Providers() {
 		if !provider.OwnKeyAllowed() {
 			continue
 		}
 		key := byProvider[provider.ID]
-		providers[provider.ID] = listedProvider{
+		listed[provider.ID] = listedProvider{
 			ID:         provider.ID,
 			Name:       provider.Name,
 			Homepage:   provider.Homepage,
@@ -264,11 +264,11 @@ func listProviders(r *web.Request) (map[string]listedProvider, error) {
 			DataRegion: string(provider.DataRegion),
 			KeyState:   key.State,
 			Connected:  key.State.Usable(),
-			Checking:   connections.Checking(provider, key, now),
+			Checking:   providers.Checking(provider, key, now),
 		}
 	}
 
-	return providers, nil
+	return listed, nil
 }
 
 // countCategories counts the tools of each category, largest first.
