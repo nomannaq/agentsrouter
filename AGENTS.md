@@ -67,7 +67,7 @@ internal/
     tools/          one YAML file per provider. Data, reviewed in PRs.
   money/            the amount type (`Micro`) and `Currency`, shared by every domain
   orgdb/            runs a domain's queries as one org, under row-level security
-  accounts/         orgs, members, roles, API keys, stored provider keys
+  accounts/         orgs, members, roles, API keys, connected apps (OAuth), stored provider keys
   relay/            provider key checks, BYOK forwarding and call records
   billing/          budgets and reservations (reserve / settle / release / expire); (planned) balance, ledger, Stripe top-ups
   security/         (planned) prompt-injection screening of tool results
@@ -140,12 +140,13 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Auth
 
-- People sign in to the dashboard with Laravel Go's session login: `handlers/sessions`, `registrations`, `passwords` and `verification`, on `models.User`. No OAuth for now. Don't hand-roll tokens, hashing or session checks; use the `auth` package.
+- People sign in to the dashboard with Laravel Go's session login: `handlers/sessions`, `registrations`, `passwords` and `verification`, on `models.User`. No social login for now. Don't hand-roll tokens, hashing or session checks; use the `auth` package.
 - Routes in `routes/web.go` are in three groups: guests only, logged in, and the dashboard (logged in with a verified email). Every new dashboard page goes in the third.
 - Emails are lowercased with `transform:"lowercase"` on every form that takes one, because Postgres compares text exactly.
 - `share()` in `bootstrap/app.go` sends only the user's name and email to the browser. Forms that can be abused have a throttle with its own bucket.
 - Sign-up creates no org. A person without one is sent to onboarding to create it, unless they join one through an invitation. After it come optional invite and API key steps; skipped steps stay on the Overview checklist, which is worked out from what exists, never from an "onboarded" flag.
 - Agents use our API keys (`ar_live_` + random + checksum): store the display prefix and an HMAC-SHA256 hash keyed with `API_KEY_SECRET`, never the key. The app refuses to start without that secret.
+- A connected app (OAuth) is a row in `api_keys` with `kind = 'app'` and no key, so budgets, limits, calls and removing a member treat it like a key. `internal/accounts/oauth.go` owns its sign-ins, codes and tokens, stored as hashes like keys. A code works once within a minute, an access token for an hour, and a refresh token until it is replaced or unused for 30 days. Using a code or a replaced refresh token again ends that sign-in, except a refresh token in its first minute. The sign-in endpoints and the consent page are *(planned)*.
 - Stored provider keys are sealed with AES-256-GCM using `PROVIDER_KEYS` (never `APP_KEY`), bound to their org, provider and row; the app refuses to start without it.
 - Links to the dashboard in API answers are built from `APP_URL` (`config.From(r).App.URL`): inside a request, Laravel's `urls` uses the request's host, which is the API's. They carry `?workspace=<org id>`, and the page asks before it switches; a link never switches by itself. The other way round, dashboard pages show the API's address with `api.URL`, built from `API_URL` (`APP_URL` when empty).
 - Every query for customer data is scoped by the `org_id` from the verified credential or login session, never one taken from the request. Dashboard pages also send the workspace they show in `X-Workspace`. `orgs.Shown` only compares it, and refuses a change when the person has switched in another tab.
