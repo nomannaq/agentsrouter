@@ -374,6 +374,17 @@ func TestToolCallRelayErrors(t *testing.T) {
 			},
 		},
 		{
+			status:     http.StatusTooManyRequests,
+			code:       "too_many_calls",
+			message:    "This workspace has too many calls running. Retry when one of them finishes.",
+			retryAfter: "1",
+			setup: func(s *relaySetup) {
+				s.credentials = toolCredentials(func(context.Context, int64, string) (relay.Credential, error) {
+					return relay.Credential{}, relay.ErrTooManyCalls
+				})
+			},
+		},
+		{
 			status:  http.StatusForbidden,
 			code:    "credential_required",
 			message: "Someone in the workspace must connect this provider first: http://localhost/tools/demo/search?workspace={org}",

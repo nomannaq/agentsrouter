@@ -15,13 +15,16 @@ import (
 // Service holds one HTTP client per provider, so a slow provider can't starve
 // the others' connections.
 type Service struct {
-	providers    map[string]catalog.Provider
-	clients      map[string]*http.Client
-	tools        map[toolKey]catalog.Tool
-	credentials  Credentials
-	budgets      Budgets
-	responseCap  int64
-	slots        chan struct{}
+	providers   map[string]catalog.Provider
+	clients     map[string]*http.Client
+	tools       map[toolKey]catalog.Tool
+	credentials Credentials
+	budgets     Budgets
+	responseCap int64
+	slots       chan struct{}
+	// Each org's own share of slots, by org ID: a chan struct{} with room for orgCalls.
+	orgSlots     sync.Map
+	orgCalls     int
 	slotWait     time.Duration
 	queryTimeout time.Duration
 	reports      sync.WaitGroup
@@ -33,6 +36,7 @@ type Service struct {
 type toolKey struct{ provider, tool string }
 
 // New builds a client for each provider and limits concurrent tool calls to maxCalls.
+// One org gets at most a quarter of them, so it can't keep the others out.
 func New(providers []catalog.Provider, credentials Credentials, budgets Budgets, maxCalls int) *Service {
 	if maxCalls < 1 {
 		panic("relay: maxCalls must be positive")
@@ -45,6 +49,7 @@ func New(providers []catalog.Provider, credentials Credentials, budgets Budgets,
 		budgets:      budgets,
 		responseCap:  maxResponseBody,
 		slots:        make(chan struct{}, maxCalls),
+		orgCalls:     max(1, maxCalls/4),
 		slotWait:     250 * time.Millisecond,
 		queryTimeout: 2 * time.Second,
 		keyUses:      make(map[int64]*keyUse),

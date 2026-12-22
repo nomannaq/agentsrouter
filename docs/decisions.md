@@ -8,6 +8,7 @@ the linked plans.
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-22 | **An API key can send 120 requests a minute, and a workspace can run a quarter of a server's calls at once** (8 of 32). Going over gives 429 `rate_limited` or `too_many_calls`. Requests are counted in the database, so the limit holds across servers: with 100 at the same moment, all were counted and the slowest took 0.17 s. Call slots are per server. | `handlers/api/key.go`, relay |
 | 2026-12-22 | **Budgets are monthly caps per currency**, for the workspace and for each API key, resetting at 00:00 UTC on the 1st. A call that doesn't fit gets `402 budget_exceeded` before the provider is called. | [Budgets plan](plans/budgets.md), billing |
 | 2026-12-22 | **A call with no usable answer counts its maximum price if it was sent, and nothing if it wasn't.** The same goes for a call lost in a crash: its reservation ends as `expired`. | Relay, billing |
 | 2026-12-22 | **"Sent" means the request had a connection.** If a caller hangs up in that instant, a call that never arrived may count its maximum. The other way round, a call the provider got could count as nothing. | `traceSent` in relay |

@@ -84,6 +84,10 @@ func callError(r *web.Request, err error) *web.Response {
 	case errors.Is(err, relay.ErrBusy):
 		return api.ErrorResponse(http.StatusServiceUnavailable, "busy", "Too many calls right now. Retry shortly.").
 			WithHeader("Retry-After", "1")
+	case errors.Is(err, relay.ErrTooManyCalls):
+		return api.ErrorResponse(http.StatusTooManyRequests, "too_many_calls",
+			"This workspace has too many calls running. Retry when one of them finishes.").
+			WithHeader("Retry-After", "1")
 	case errors.Is(err, relay.ErrCredentialRequired):
 		return api.ErrorResponse(http.StatusForbidden, "credential_required", "Someone in the workspace must connect this provider first: "+
 			connectURL(r, r.PathValue("provider"), r.PathValue("tool")))

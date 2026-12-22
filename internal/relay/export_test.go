@@ -20,5 +20,8 @@ func (s *Service) SetTestTimeouts(slotWait, queryTimeout time.Duration) {
 	s.queryTimeout = queryTimeout
 }
 
+// SetOrgCalls lets tests fill the process's slots from one org.
+func (s *Service) SetOrgCalls(limit int) { s.orgCalls = limit }
+
 // Wait drains background key-use reports in tests.
 func (s *Service) Wait() { s.wait() }

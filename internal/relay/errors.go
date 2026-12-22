@@ -14,6 +14,7 @@ var (
 	ErrInvalidArgs         = errors.New("invalid arguments")
 	ErrUnpriced            = errors.New("tool has no usable price")
 	ErrBusy                = errors.New("too many concurrent calls")
+	ErrTooManyCalls        = errors.New("too many concurrent calls for one org")
 	ErrNoCredential        = errors.New("no usable provider credential")
 	ErrCredentialRequired  = errors.New("provider credential required")
 	ErrBudgetExceeded      = errors.New("budget exceeded")

@@ -77,10 +77,11 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if err != nil {
 		return ForwardResponse{}, err
 	}
-	if err := s.acquireSlot(ctx, req); err != nil {
+	releaseSlots, err := s.acquireSlots(ctx, req)
+	if err != nil {
 		return ForwardResponse{}, err
 	}
-	defer func() { <-s.slots }()
+	defer releaseSlots()
 	if s.credentials == nil {
 		return ForwardResponse{}, errors.New("relay: no credentials configured")
 	}
@@ -292,23 +293,45 @@ func (s *Service) reportUse(ctx context.Context, req ForwardRequest, cred Creden
 	use.revision, use.status, use.at = cred.Revision, status, time.Now()
 }
 
-func (s *Service) acquireSlot(ctx context.Context, req ForwardRequest) error {
+// acquireSlots takes one of the org's slots and then one of the process's, and
+// returns what gives both back. An org at its own limit never holds up the others.
+func (s *Service) acquireSlots(ctx context.Context, req ForwardRequest) (release func(), err error) {
 	timer := time.NewTimer(s.slotWait)
 	defer timer.Stop()
+
+	// The channels stay for as long as the process runs: about 100 bytes for each org that made a call.
+	value, _ := s.orgSlots.LoadOrStore(req.OrgID, make(chan struct{}, s.orgCalls))
+	own := value.(chan struct{})
+	if !acquire(ctx, own, timer) {
+		if ctx.Err() != nil {
+			return nil, ErrCanceled
+		}
+		return nil, ErrTooManyCalls
+	}
+	if !acquire(ctx, s.slots, timer) {
+		<-own
+		if ctx.Err() != nil {
+			return nil, ErrCanceled
+		}
+		return nil, busy(ctx, req, "slot")
+	}
+
+	return func() { <-s.slots; <-own }, nil
+}
+
+// acquire waits for a slot until the timer fires or the caller leaves.
+func acquire(ctx context.Context, slots chan struct{}, timer *time.Timer) bool {
 	select {
-	case s.slots <- struct{}{}:
+	case slots <- struct{}{}:
 		if ctx.Err() != nil {
-			<-s.slots
-			return ErrCanceled
+			<-slots
+			return false
 		}
-		return nil
+		return true
 	case <-ctx.Done():
-		return ErrCanceled
+		return false
 	case <-timer.C:
-		if ctx.Err() != nil {
-			return ErrCanceled
-		}
-		return busy(ctx, req, "slot")
+		return false
 	}
 }
 
