@@ -21,6 +21,7 @@ import (
 
 	"app/internal/accounts"
 	"app/internal/catalog"
+	"app/internal/money"
 	"app/internal/relay"
 	"app/services"
 	"app/tests"
@@ -47,7 +48,7 @@ func toolProvider() catalog.Provider {
 		Tools: []catalog.Tool{{
 			ID: "search", Method: catalog.MethodPOST, Path: "/search", Timeout: 3 * time.Second,
 			Params:  []catalog.Param{{Name: "q", Type: catalog.ParamString}, {Name: "empty", Type: catalog.ParamString}},
-			Pricing: catalog.Pricing{Currency: catalog.CurrencyUSD, Price: []catalog.PriceLine{{Name: "call", AmountMicro: 1}}},
+			Pricing: catalog.Pricing{Currency: money.USD, Price: []catalog.PriceLine{{Name: "call", AmountMicro: 1}}},
 		}},
 	}
 }
@@ -85,7 +86,7 @@ func (f toolFixture) credential(context.Context, int64, string) (relay.Credentia
 
 func (f toolFixture) useProvider(p catalog.Provider, upstream *httptest.Server, credentials relay.Credentials) {
 	p.BaseURL = upstream.URL
-	svc := relay.New([]catalog.Provider{p}, credentials, 1)
+	svc := relay.New([]catalog.Provider{p}, credentials, services.RelayBudgets(services.From(f.client.Context()).Billing), 1)
 	svc.TrustRoots(p.ID, upstream.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs)
 	services.From(f.client.Context()).Relay = svc
 }

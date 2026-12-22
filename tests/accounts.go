@@ -11,7 +11,10 @@ import (
 
 	"app/database/factories"
 	"app/internal/accounts"
+	"app/internal/billing"
+	"app/internal/relay"
 	"app/models"
+	"app/services"
 )
 
 // Accounts returns the accounts service configured with the test keys.
@@ -34,6 +37,20 @@ func Accounts(t testing.TB) *accounts.Service {
 	}
 
 	return svc
+}
+
+// Billing returns the billing service on the test accounts service.
+func Billing(t testing.TB) *billing.Service {
+	t.Helper()
+
+	return billing.New(Accounts(t))
+}
+
+// RelayBudgets returns the relay's budgets port on real budgets.
+func RelayBudgets(t testing.TB) relay.Budgets {
+	t.Helper()
+
+	return services.RelayBudgets(Billing(t))
 }
 
 // InOrg sets app.org_id for the rest of this test's transaction, so later

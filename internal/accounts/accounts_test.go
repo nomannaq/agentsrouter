@@ -10,6 +10,7 @@ import (
 	"maps"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -948,10 +949,37 @@ func TestAcceptKeepsAnExistingRole(t *testing.T) {
 	}
 }
 
+// Accepting and revoking at the same moment: exactly one wins, and only an
+// accepted invitation makes a member.
 func TestConcurrentInvitationTransition(t *testing.T) {
-	// laraveltest runs each test in a transaction that never commits, so a
-	// second connection cannot see the invitation. There is no committed-connection helper.
-	t.Skip("laraveltest does not offer a committed connection")
+	ctx := tests.Committed(t)
+	svc := tests.Accounts(t)
+	ownerID, orgID := tests.CommittedOrg(t, ctx)
+
+	for range 10 {
+		invitee, err := factories.User.Create(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		token, id := invite(t, ctx, orgID, ownerID, accounts.RoleOwner, invitee.Email, accounts.RoleMember)
+
+		var acceptErr, revokeErr error
+		var running sync.WaitGroup
+		running.Go(func() { _, acceptErr = svc.AcceptInvitation(ctx, token, invitee.ID, invitee.Email) })
+		running.Go(func() { revokeErr = svc.RevokeInvitation(ctx, orgID, ownerID, id) })
+		running.Wait()
+
+		if (acceptErr == nil) == (revokeErr == nil) {
+			t.Fatalf("accept = %v, revoke = %v, want exactly one to succeed", acceptErr, revokeErr)
+		}
+		_, err = svc.Role(ctx, orgID, invitee.ID)
+		if acceptErr == nil && err != nil {
+			t.Fatalf("accepted invitation made no member: %v", err)
+		}
+		if acceptErr != nil && !errors.Is(err, accounts.ErrNotMember) {
+			t.Fatalf("revoked invitation: role error = %v, want ErrNotMember", err)
+		}
+	}
 }
 
 func invite(t *testing.T, ctx context.Context, orgID, inviterID int64, inviterRole accounts.Role, email string, role accounts.Role) (string, int64) {
@@ -1303,10 +1331,35 @@ func TestOrgsReturnsNamesAndRolesOldestFirst(t *testing.T) {
 	}
 }
 
+// Two owners step down at the same moment: one must stay.
 func TestConcurrentLastOwnerDemotion(t *testing.T) {
-	// laraveltest runs each test in a transaction that never commits, so a
-	// second connection cannot see the org. The demotion locks the org row.
-	t.Skip("laraveltest does not offer a committed connection")
+	ctx := tests.Committed(t)
+	svc := tests.Accounts(t)
+	first, orgID := tests.CommittedOrg(t, ctx)
+	user, err := factories.User.Create(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _ := invite(t, ctx, orgID, first, accounts.RoleOwner, user.Email, accounts.RoleOwner)
+	if _, err := svc.AcceptInvitation(ctx, token, user.ID, user.Email); err != nil {
+		t.Fatal(err)
+	}
+
+	var running sync.WaitGroup
+	errs := make([]error, 2)
+	for i, id := range []int64{first, user.ID} {
+		running.Go(func() {
+			errs[i] = svc.ChangeRole(ctx, orgID, accounts.Actor{UserID: id, Role: accounts.RoleOwner}, id, accounts.RoleAdmin)
+		})
+	}
+	running.Wait()
+
+	if (errs[0] == nil) == (errs[1] == nil) {
+		t.Fatalf("demotions = %v, want exactly one to succeed", errs)
+	}
+	if err := errors.Join(errs...); !errors.Is(err, accounts.ErrLastOwner) {
+		t.Fatalf("refused demotion = %v, want ErrLastOwner", err)
+	}
 }
 
 func orgSnapshot(t *testing.T, ctx context.Context, orgID int64) (string, time.Time) {

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"app/internal/money"
 )
 
 var (
@@ -270,9 +272,7 @@ func (v *problems) pricing(pricing Pricing, params map[string]Param, now time.Ti
 	if !httpsURL(pricing.Source) {
 		v.add("invalid pricing source")
 	}
-	switch pricing.Currency {
-	case CurrencyUSD, CurrencyEUR:
-	default:
+	if _, err := money.ParseCurrency(string(pricing.Currency)); err != nil {
 		v.add("unknown currency")
 	}
 	date, err := time.Parse(time.DateOnly, pricing.VerifiedAt)

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"app/internal/money"
 )
 
 func embedded(t *testing.T) *Catalog {
@@ -174,7 +176,7 @@ func TestCharges(t *testing.T) {
 	cases := []struct {
 		provider, tool, args string
 		body                 []byte
-		max, actual          Micro
+		max, actual          money.Micro
 	}{
 		{"exa", "search", `{"query":"q"}`, response("exa", 10), 7000, 7000},
 		{"exa", "search", `{"query":"q","numResults":25}`, response("exa", 12), 22000, 9000},

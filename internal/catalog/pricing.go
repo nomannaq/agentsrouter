@@ -8,16 +8,18 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"app/internal/money"
 )
 
 // MaxCharge computes the reservation for price or cost lines using requested limits.
-func MaxCharge(lines []PriceLine, args Args) (Micro, error) {
+func MaxCharge(lines []PriceLine, args Args) (money.Micro, error) {
 	return charge(lines, args, nil)
 }
 
 // ActualCharge caps settlement at MaxCharge. It returns ErrUnpriceable if a
 // matching unit charge needs an array that cannot be read from the JSON response.
-func ActualCharge(lines []PriceLine, args Args, response []byte) (Micro, error) {
+func ActualCharge(lines []PriceLine, args Args, response []byte) (money.Micro, error) {
 	var root map[string]any
 	return charge(lines, args, func(path string) (int64, error) {
 		if root == nil {
@@ -40,11 +42,11 @@ func ActualCharge(lines []PriceLine, args Args, response []byte) (Micro, error) 
 	})
 }
 
-func charge(lines []PriceLine, args Args, count func(string) (int64, error)) (Micro, error) {
+func charge(lines []PriceLine, args Args, count func(string) (int64, error)) (money.Micro, error) {
 	if args.values == nil {
 		return 0, ErrInvalidArgs
 	}
-	var total Micro
+	var total money.Micro
 	for _, line := range lines {
 		applies, err := matches(line.When, args)
 		if err != nil {
@@ -109,12 +111,12 @@ func unitCount(v any) (int64, bool) {
 	return 0, false
 }
 
-func addCharge(total, amount Micro, blocks int64) (Micro, error) {
+func addCharge(total, amount money.Micro, blocks int64) (money.Micro, error) {
 	if blocks == 0 {
 		return total, nil
 	}
-	if amount <= 0 || Micro(blocks) > (math.MaxInt64-total)/amount {
+	if amount <= 0 || money.Micro(blocks) > (math.MaxInt64-total)/amount {
 		return 0, ErrUnpriceable
 	}
-	return total + amount*Micro(blocks), nil
+	return total + amount*money.Micro(blocks), nil
 }

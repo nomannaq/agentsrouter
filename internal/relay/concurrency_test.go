@@ -183,11 +183,12 @@ func TestForwardCredentialLookupDeadline(t *testing.T) {
 func TestForwardCallInsertDeadline(t *testing.T) {
 	client, req, cred := fixture(t)
 	var requests atomic.Int64
-	svc, _ := serverWithLimit(t, provider(), cred, 1, func(w http.ResponseWriter, _ *http.Request) {
+	budgets := stubBudgets{reserve: func(context.Context, relay.ReserveRequest) (int64, error) { return 1, nil }}
+	svc, _ := serverWithBudgets(t, provider(), cred, budgets, 1, func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
 		_, _ = io.WriteString(w, `{"results":[]}`)
 	})
-	// The fake credential returns immediately even with an expired context.
+	// The fake credential and budget return immediately even with an expired context.
 	svc.SetTestTimeouts(250*time.Millisecond, 0)
 	got, err := svc.Forward(client.Context(), req)
 	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, relay.ErrBusy) || !strings.Contains(err.Error(), "record call") {
@@ -209,7 +210,7 @@ func TestNewRejectsNonpositiveLimit(t *testing.T) {
 					t.Errorf("New maxCalls %d panic = %v", limit, got)
 				}
 			}()
-			relay.New(nil, nil, limit)
+			relay.New(nil, nil, nil, limit)
 		}()
 	}
 }

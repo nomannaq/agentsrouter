@@ -3,14 +3,20 @@ package relay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"strconv"
+	"log/slog"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
 	"app/internal/catalog"
+	"app/internal/money"
+	"app/internal/orgdb"
 )
+
+// recordAttempts is how often recording a call runs when the database reports a deadlock.
+const recordAttempts = 3
 
 type outcome string
 
@@ -71,17 +77,23 @@ type call struct {
 	status   int
 	duration int64
 	pricing  catalog.Pricing
-	maximum  catalog.Micro
-	actual   *catalog.Micro
+	maximum  money.Micro
+	actual   *money.Micro
+	// reservationID is the budget reservation this call ends, and counted what
+	// it ends with: nil gives the held amount back.
+	reservationID int64
+	counted       *money.Micro
 }
 
-func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record call) (int64, error) {
+// recordCall stores the call and ends its reservation in one transaction, so
+// neither can exist without the other.
+func (s *Service) recordCall(ctx context.Context, req ForwardRequest, cred Credential, record call) (int64, error) {
 	lines, err := json.Marshal(record.pricing.Price)
 	if err != nil {
 		return 0, err
 	}
 	var id int64
-	err = inOrg(ctx, req.OrgID, func(ctx context.Context) error {
+	err = orgdb.TransactionWithAttempts(ctx, req.OrgID, recordAttempts, func(ctx context.Context) error {
 		var err error
 		id, err = db.SelectOne[int64](ctx, `
 			insert into calls (
@@ -93,7 +105,10 @@ func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record
 			req.OrgID, req.APIKeyID, req.ProviderID, req.ToolID, credentialOwn, cred.ID,
 			cred.Revision, record.outcome, record.status, record.duration, record.pricing.Currency, string(lines),
 			record.pricing.VerifiedAt, record.maximum, record.actual, guardPass, date.Now(ctx))
-		return err
+		if err != nil {
+			return err
+		}
+		return s.endReservation(ctx, req, record)
 	})
 	if err != nil {
 		return 0, err
@@ -101,25 +116,20 @@ func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record
 	return id, nil
 }
 
-// inOrg mirrors accounts.inOrg. A successful savepoint needs to restore the
-// outer transaction's setting explicitly; rolling back restores it on failure.
-func inOrg(ctx context.Context, orgID int64, fn func(context.Context) error) error {
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		previous, err := db.SelectOne[string](ctx, "select coalesce(current_setting('app.org_id', true), '')")
-		if err != nil {
-			return err
-		}
-		if err := setOrgID(ctx, strconv.FormatInt(orgID, 10)); err != nil {
-			return err
-		}
-		if err := fn(ctx); err != nil {
-			return err
-		}
-		return setOrgID(ctx, previous)
-	})
+func (s *Service) endReservation(ctx context.Context, req ForwardRequest, record call) error {
+	err := s.settle(ctx, req.OrgID, record)
+	if !errors.Is(err, ErrReservationClosed) {
+		return err
+	}
+	// The sweep gave up on this call and counted its maximum. Keep the record.
+	slog.ErrorContext(ctx, "call ended after its reservation", "org_id", req.OrgID, "key_id", req.APIKeyID,
+		"provider_id", req.ProviderID, "tool_id", req.ToolID, "reservation_id", record.reservationID)
+	return nil
 }
 
-func setOrgID(ctx context.Context, orgID string) error {
-	_, err := db.SelectOne[string](ctx, "select set_config('app.org_id', ?, true)", orgID)
-	return err
+func (s *Service) settle(ctx context.Context, orgID int64, record call) error {
+	if record.counted == nil {
+		return s.budgets.Release(ctx, orgID, record.reservationID)
+	}
+	return s.budgets.Settle(ctx, orgID, record.reservationID, *record.counted)
 }

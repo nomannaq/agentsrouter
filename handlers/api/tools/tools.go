@@ -2,9 +2,11 @@ package tools
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 	"unicode/utf8"
 
 	"go.laravel.com/web"
@@ -83,6 +85,8 @@ func callError(err error) *web.Response {
 			WithHeader("Retry-After", "1")
 	case errors.Is(err, relay.ErrCredentialRequired):
 		return api.ErrorResponse(http.StatusForbidden, "credential_required", "Add a key for this provider on the Connections page.")
+	case errors.Is(err, relay.ErrBudgetExceeded):
+		return api.ErrorResponse(http.StatusPaymentRequired, "budget_exceeded", budgetMessage(err))
 	case errors.Is(err, relay.ErrProviderTimeout):
 		return api.ErrorResponse(http.StatusGatewayTimeout, "provider_timeout", "The provider didn't answer in time.")
 	case errors.Is(err, relay.ErrProviderUnreachable):
@@ -97,6 +101,20 @@ func callError(err error) *web.Response {
 	default:
 		return web.Fail(err)
 	}
+}
+
+// budgetMessage names the budget, because an agent can't fix it but must tell someone who can.
+func budgetMessage(err error) string {
+	var exceeded *relay.BudgetExceededError
+	if !errors.As(err, &exceeded) {
+		return "This call doesn't fit in the monthly budget."
+	}
+	owner := "the workspace's"
+	if exceeded.APIKeyID != 0 {
+		owner = "this API key's"
+	}
+	return fmt.Sprintf("This call doesn't fit in %s monthly budget of %s %s. It resets at %s.",
+		owner, exceeded.Limit.Decimal(), exceeded.Currency, exceeded.ResetsAt.UTC().Format(time.RFC3339))
 }
 
 func truncateDetail(message string) string {

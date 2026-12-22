@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/internal/accounts"
+	"app/internal/billing"
 	"app/internal/catalog"
 	"app/internal/relay"
 )
@@ -16,6 +17,7 @@ import (
 type Services struct {
 	Catalog  *catalog.Catalog
 	Accounts *accounts.Service
+	Billing  *billing.Service
 	Relay    *relay.Service
 }
 
@@ -48,10 +50,13 @@ func New(env *config.Env, app *laravel.App) Services {
 		panic(err)
 	}
 
+	billingSvc := billing.New(accountsSvc)
+
 	return Services{
 		Catalog:  tools,
 		Accounts: accountsSvc,
-		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc), relayMaxCalls(env)),
+		Billing:  billingSvc,
+		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc), RelayBudgets(billingSvc), relayMaxCalls(env)),
 	}
 }
 

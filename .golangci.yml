@@ -32,6 +32,12 @@ linters:
           deny:
             - pkg: app/internal
               desc: money is the base type; it imports no domain
+        orgdb-imports-no-domains:
+          files:
+            - "**/internal/orgdb/**"
+          deny:
+            - pkg: app/internal
+              desc: every domain that queries by org imports orgdb
         no-money-in-tool-packages:
           files:
             - "**/internal/catalog/**"

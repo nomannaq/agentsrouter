@@ -9,7 +9,7 @@ agentsrouter.io is one API for agent tools: a catalog of hundreds of third-party
 What v1 does:
 - **Catalog:** tools, endpoints, prices and auth described as data (`internal/catalog/providers/*.yaml`), not code.
 - **Relay:** resolves the tool, picks a credential (customer's own key first, then ours), injects it server-side, forwards the call, meters it.
-- **Billing:** prepaid balance in micro-USD, reserve before the call, settle after. Top-ups and budgets (spending limits).
+- **Billing:** prepaid balance in micro-units (millionths of the currency), reserve before the call, settle after. Top-ups and budgets (spending limits).
 - **Security:** prompt-injection screening of tool results (monitor, annotate, redact or block per org).
 - Per-call audit log, EU-only hosting.
 
@@ -17,7 +17,7 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents can call tools through `POST /v1/tools/{provider}/{tool}`. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents can call tools through `POST /v1/tools/{provider}/{tool}`. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -65,10 +65,11 @@ tests/              feature tests
 internal/
   catalog/          loads and validates catalog YAML; tool lookup, search, prices
     providers/      one YAML file per provider. Data, reviewed in PRs.
-  money/            (planned) shared micro-USD type, once a second domain needs it
+  money/            the amount type (`Micro`) and `Currency`, shared by every domain
+  orgdb/            runs a domain's queries as one org, under row-level security
   accounts/         orgs, members, roles, API keys, stored provider keys
   relay/            provider key checks, BYOK forwarding and call records
-  billing/          (planned) balance, ledger (reserve / settle / release), budgets, Stripe top-ups
+  billing/          budgets and reservations (reserve / settle / release / expire); (planned) balance, ledger, Stripe top-ups
   security/         (planned) prompt-injection screening of tool results
   injectors/        credential shapes (header, query param, bearer, OAuth refresh), chosen per catalog entry
 ```
@@ -150,15 +151,17 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 ## Money and state rules (do not break)
 
-- Money is `catalog.Micro`, an `int64` of millionths of a currency unit. It moves to `internal/money` when `billing` or `relay` needs it. Never `float64`. Round once, at settle time, in one function.
+- Money is `money.Micro`, an `int64` of millionths of a currency unit, and always travels with its `money.Currency`. Never cents (most prices are a fraction of one), never `float64`. Amount columns and JSON fields end in `_micro`. Only Stripe takes cents: convert there. Round once, at settle time, in one function.
 - Every catalog price has a `currency` (`USD` or `EUR` for now): a provider is priced in the currency it publishes, never converted by hand. We will run a multi-currency system and settle currencies through Stripe; until that exists, never add amounts of different currencies together.
 - `ledger_entries` is append-only. Corrections are new entries.
 - Balance changes are a single conditional `UPDATE ... WHERE balance_micro - reserved_micro - $amt >= floor_micro`. Never load, modify, save.
 - Every money mutation carries an idempotency key with a unique index. Insert with `ON CONFLICT DO NOTHING RETURNING`; never "try and catch the error" (it aborts the transaction).
 - Reserve the catalog's maximum price before forwarding; settle the actual price after; release the rest. A tool with no published price is refused, never served free.
-- Reserve and settle are durable database writes. Never settle from an in-memory queue: a crash would lose the charge. Reservations left behind by a crash are released by a scheduled sweep.
+- Reserve and settle are durable database writes. Never settle from an in-memory queue: a crash would lose the charge. A scheduled sweep ends reservations left behind by a crash as `expired`, which counts the maximum: we reserve just before sending, so most of those calls reached the provider.
 - Every call row stores the price lines it was charged with, not just a catalog version. Prices change with each deploy, and old invoices must stay explainable.
-- A response that can't be priced is not charged: release the reservation and record an `unpriced` entry.
+- A response that can't be priced is not charged to the balance (budgets still count it, see below): release the reservation and record an `unpriced` entry.
+- Budgets count what a call may have cost: the actual price when known, the maximum when the request was sent but the answer is missing, unreadable or unpriced, and nothing when it was never sent. A 401, 403, 429 or 503 costs nothing. Only `actualCharge` and `budgetCharge` in `relay/forward.go` decide this.
+- Usage rows are always locked in the same order: reservation, API key, workspace. Another order deadlocks.
 - When an org uses its own provider key, the call isn't charged to the balance, but it still counts against budgets.
 - A call the guard blocks counts against budgets at the catalog price, but is not charged to the balance.
 - State changes follow "State machines" above.
@@ -177,7 +180,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - `data_region` is where the provider processes data. Use `unknown` unless an official document says otherwise, and link it in `data_region_source`. An EU-only filter excludes everything but `eu`.
 - Build outbound URLs only from the catalog's `base_url` and `path`. Nothing from a request may change the host or the fixed parts of the path, or our key could be sent elsewhere. A `{name}` placeholder is filled from a required string parameter as exactly one escaped segment, only through `Tool.RequestPath`.
 - Parameters are `string`, `integer`, `boolean`, `array` (with `items` and `max_items`) or `object` (with `properties`). Nested values are checked as strictly as top-level ones: unknown or duplicate keys are rejected.
-- Providers often charge only when they find a result; for now we charge every call, and say so in the YAML.
+- Providers often charge only when they find a result; for now we charge every call except a 401, 403, 429 or 503, and say so in the YAML.
 - We will support however a tool works (async jobs, extra headers, other auth shapes and so on). Until the relay or the format supports what a tool needs, leave it out and list it in [docs/catalog-backlog.md](docs/catalog-backlog.md) under that capability, and in the provider's YAML comment if the provider is already in the catalog.
 
 ## Security rules (prompt injection)
@@ -202,7 +205,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Never edit a migration that has been merged. Fix forward with a new one.
 - Expand, then contract: add columns nullable or with a default; drop old columns in a later release.
 - Start migrations that change existing tables with `db.Exec(ctx, "set local lock_timeout = '2s'")`. Plain `set` would leak into later migrations on the same connection.
-- Build indexes on existing tables with `.Online()`, alone in a migration marked `NoTransaction`, and drop the index first if it exists so it can run twice.
+- Don't use `.Online()` indexes yet: in Laravel Go v0.4.0 they make `laravel migrate` wait forever, because the transaction holding its migration lock keeps an old snapshot. On a small table, build the index normally under the lock timeout. On a large one, create it by hand with `create index concurrently` first, and use `if not exists` in the migration.
 - The relay caps concurrent calls per process and waits up to 250 ms for a slot before returning 503 `busy`. Its database operations have a 2 s deadline. See [docs/decisions.md](docs/decisions.md).
 - Large backfills run as batched jobs, not inside a migration.
 
@@ -212,7 +215,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - A state change outside money is one conditional update, `WhereIn("state", allowedFrom).Update(...)`, never load, change, save. Zero rows changed means not allowed or already done.
 - Money tables (balances, reservations, ledger entries, budgets, top-ups, payment events) have **no model structs**, so nobody can call `model.Save` on one. Only `billing` writes them, with raw SQL. Every balance, budget or state change is a guarded statement, and everything one operation changes is in one transaction.
 - Only `billing` reads them too. It may use the query builder for that, and gives pages and the API methods to call.
-- An architecture test fails if a model is declared for a money table, or if code outside `billing` names one *(planned)*: add it with the first money table.
+- An architecture test (`internal/billing/architecture_test.go`) fails if a model is declared for a money table, or if code outside `billing` queries one. Add each new money table to it.
 - Always use `?` placeholders. Never build SQL by joining strings with user input.
 - Column names are strings, so a typo only shows when the query runs. Every money and state query has a test against a real database, and every money write has a concurrency test: many calls at once on a small balance, then check that the totals are exact.
 
@@ -220,7 +223,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 - Pure code: table tests and property tests, no database.
 - Code that touches Postgres: a real database (test Postgres, port 5436) through `tests.New(t)`. Not mocks.
-- `tests.New(t)` runs each test inside one transaction, which hides concurrency bugs. Billing tests need committed rows and several connections: add a helper for that with the first billing code *(planned)*.
+- `tests.New(t)` runs each test inside one transaction, which hides concurrency bugs. Concurrency tests use `tests.Committed(t)` instead: its rows are committed and its queries run on several connections.
 - Run with `-race`. Concurrency tests are required for changes to the ledger or budgets.
 - Every catalog file passes the catalog tests in `internal/catalog`. Add the new tool's real prices to `TestCharges`. Custom adapters also pass `adapters/adaptertest` *(planned)*.
 - Relay tests run against a fake provider server (`httptest`), never real providers.
@@ -243,7 +246,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Use Inertia's `Link`, not `<a>`, between pages.
 - The menu is `lib/nav.ts`. The top bar shows the page title from it as the `h1`, so pages don't repeat it. The browser title is set in `routes/web.go` with `WithHead`.
 - Every empty state uses `components/empty-state.tsx` (box with a dotted border, no fill): an empty page, list or table, or a placeholder for something not built yet. Don't make another one. Don't use it for loading (`Skeleton`) or errors.
-- Money is formatted from micro-USD integers in `lib/money.ts` *(planned)*; never do arithmetic on floats.
+- Money is formatted from micro-unit integers and their currency in `lib/money.ts`; never do arithmetic on floats.
 - Live data uses Inertia polling every few seconds. No Reverb in v1.
 - Follow [Design.MD](Design.MD) for theme tokens, corners, frames, navigation, form dialogs, and motion. Apply shared visual changes in `resources/css/design.css` through `data-slot` selectors and keep the design reference in step with the implementation.
 

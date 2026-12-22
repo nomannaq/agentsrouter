@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -84,9 +85,13 @@ func register(app *laravel.Registrar) error {
 	return nil
 }
 
-// configure adds the owner connection. It exists only for
-// `laravel migrate --database owner`; application code never uses it.
+// configure adds the owner connection, which exists only for
+// `laravel migrate --database owner` (application code never uses it), and lets
+// running calls finish when the server stops.
 func configure(cfg *config.Config, env *config.Env) {
+	if env.String("SERVER_SHUTDOWN_TIMEOUT") == "" {
+		cfg.Server.ShutdownTimeout = routes.ToolCallTimeout + 5*time.Second
+	}
 	if cfg.Database.Connections == nil {
 		cfg.Database.Connections = map[string]config.Connection{}
 	}

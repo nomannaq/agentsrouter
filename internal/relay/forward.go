@@ -3,18 +3,22 @@ package relay
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"app/internal/catalog"
 	"app/internal/injectors"
+	"app/internal/money"
 )
 
 const maxResponseBody = 10 << 20
@@ -39,9 +43,10 @@ type ForwardResponse struct {
 // Forward validates and prices a tool call, sends it using the workspace's
 // provider key, and records the attempt. It withholds the result if recording fails.
 // Errors may wrap ErrToolNotFound, ErrInvalidArgs, ErrUnpriced,
-// ErrCredentialRequired, ErrProviderTimeout, ErrCanceled, ErrProviderUnreachable,
-// ErrResponseTooLarge, or ErrResponseUndecodable.
-// ErrBusy means slot acquisition or credential lookup timed out before contacting the provider.
+// ErrCredentialRequired, ErrBudgetExceeded, ErrProviderTimeout, ErrCanceled,
+// ErrProviderUnreachable, ErrResponseTooLarge, or ErrResponseUndecodable.
+// ErrBusy means the slot, the credential lookup or the budget check timed out
+// before contacting the provider.
 func (s *Service) Forward(ctx context.Context, req ForwardRequest) (ForwardResponse, error) {
 	provider := s.providers[req.ProviderID]
 	tool, ok := s.tools[toolKey{req.ProviderID, req.ToolID}]
@@ -97,24 +102,22 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if err := injectors.Apply(outbound, provider, cred.Secret); err != nil {
 		return ForwardResponse{}, err
 	}
-
-	start := time.Now()
-	resp, outcome, callErr := s.roundTrip(ctx, outbound, tool.Timeout, req.ProviderID, cred.Secret)
-	duration := time.Since(start).Milliseconds()
-	var actual *catalog.Micro
-	var pricingErr error
-	if outcome == outcomeCompleted {
-		amount, err := catalog.ActualCharge(tool.Pricing.Price, args, resp.Body)
-		if err == nil {
-			actual = &amount
-		} else if !errors.Is(err, catalog.ErrUnpriceable) {
-			pricingErr = err
-		}
+	// Reserve last: from here on every path ends in recordCall, which ends the reservation.
+	reservationID, err := s.reserve(ctx, req, tool, maximum)
+	if err != nil {
+		return ForwardResponse{}, err
 	}
+
+	var sent atomic.Bool
+	start := time.Now()
+	resp, outcome, callErr := s.roundTrip(traceSent(ctx, &sent), outbound, tool.Timeout, req.ProviderID, cred.Secret)
+	duration := time.Since(start).Milliseconds()
+	actual, pricingErr := actualCharge(outcome, resp, tool, args)
 	meterCtx, cancelMeter := context.WithTimeout(context.WithoutCancel(ctx), s.queryTimeout)
-	resp.CallID, err = insertCall(meterCtx, req, cred, call{
+	resp.CallID, err = s.recordCall(meterCtx, req, cred, call{
 		outcome: outcome, status: resp.Status, duration: duration,
 		pricing: tool.Pricing, maximum: maximum, actual: actual,
+		reservationID: reservationID, counted: budgetCharge(sent.Load(), actual, maximum),
 	})
 	logCall(meterCtx, req, resp, outcome, duration, pricingErr, err)
 	cancelMeter()
@@ -133,6 +136,108 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 		return ForwardResponse{}, &CallError{CallID: resp.CallID, Err: callErr}
 	}
 	return resp, nil
+}
+
+// reserve holds the call's maximum price. A budget that can't be checked in
+// time refuses the call: it is never let through unchecked.
+func (s *Service) reserve(ctx context.Context, req ForwardRequest, tool catalog.Tool, maximum money.Micro) (int64, error) {
+	if s.budgets == nil {
+		return 0, errors.New("relay: no budgets configured")
+	}
+	queryCtx, cancel := context.WithTimeout(ctx, s.queryTimeout)
+	defer cancel()
+	reservation := ReserveRequest{
+		OrgID: req.OrgID, APIKeyID: req.APIKeyID, IdempotencyKey: rand.Text(),
+		Currency: tool.Pricing.Currency, MaxCharge: maximum, Timeout: tool.Timeout,
+	}
+	id, err := s.budgets.Reserve(queryCtx, reservation)
+	if err == nil {
+		return id, nil
+	}
+	if errors.Is(err, ErrBudgetExceeded) {
+		return 0, err
+	}
+
+	timedOut := queryCtx.Err() != nil
+	s.undoReserve(ctx, reservation)
+	if ctx.Err() != nil {
+		return 0, ErrCanceled
+	}
+	if timedOut {
+		return 0, busy(ctx, req, "budget_reserve")
+	}
+	return 0, err
+}
+
+// undoReserve gives back what a failed Reserve may still have saved: when the
+// deadline or a hang-up hits during the commit, the database can finish it
+// after we stopped waiting. Reserving again under the same key waits for that
+// commit and returns its reservation. An update by key would not see it yet.
+// If this fails too, the sweep counts the call at its maximum.
+func (s *Service) undoReserve(ctx context.Context, reservation ReserveRequest) {
+	undoCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.queryTimeout)
+	defer cancel()
+	id, err := s.budgets.Reserve(undoCtx, reservation)
+	if errors.Is(err, ErrBudgetExceeded) {
+		return // The first attempt saved nothing.
+	}
+	if err == nil {
+		err = s.budgets.Release(undoCtx, reservation.OrgID, id)
+	}
+	if err != nil {
+		slog.WarnContext(undoCtx, "undo budget reservation", "org_id", reservation.OrgID, "key_id", reservation.APIKeyID, "error", err)
+	}
+}
+
+// traceSent sets sent once the request has a connection, just before it is
+// written. Before that the provider can't have done any work. WroteHeaders would
+// be more exact, but over HTTP/2 it can come after Do has returned to a caller
+// who hung up, and a call the provider got would count as nothing.
+func traceSent(ctx context.Context, sent *atomic.Bool) context.Context {
+	return httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { sent.Store(true) }})
+}
+
+// actualCharge is what the call cost, or nil when the answer doesn't say.
+// A non-nil error is a fault in our pricing, not in the answer.
+func actualCharge(result outcome, resp ForwardResponse, tool catalog.Tool, args catalog.Args) (*money.Micro, error) {
+	if refused(resp.Status) {
+		return new(money.Micro(0)), nil
+	}
+	if result != outcomeCompleted {
+		return nil, nil
+	}
+	amount, err := catalog.ActualCharge(tool.Pricing.Price, args, resp.Body)
+	if errors.Is(err, catalog.ErrUnpriceable) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &amount, nil
+}
+
+// refused reports whether the provider turned the request away without doing
+// the work. An agent retrying a 429 must not use up its budget.
+func refused(status int) bool {
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests, http.StatusServiceUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// budgetCharge is what the call counts against budgets, or nil when it counts
+// nothing. A call that was sent but has no known price may have cost money, so
+// it counts its maximum.
+func budgetCharge(sent bool, actual *money.Micro, maximum money.Micro) *money.Micro {
+	if actual != nil {
+		return actual
+	}
+	if !sent {
+		return nil
+	}
+	return &maximum
 }
 
 func callKeyStatus(status int) catalog.KeyStatus {
