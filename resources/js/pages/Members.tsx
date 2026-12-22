@@ -46,6 +46,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { atLeast, roleLabel } from '@/lib/roles';
+import { formatWhen } from '@/lib/dates';
 
 type MemberRow = {
     user_id: number;
@@ -74,12 +75,6 @@ type Props = {
 };
 
 const roles = ['owner', 'admin', 'member'] as const;
-
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-function formatWhen(value: string) {
-    return dateTimeFormat.format(new Date(value));
-}
 
 function canGrant(actor: string, target: string, next: string, owners: number) {
     if (next === target || !atLeast(actor, next) || !atLeast(actor, target)) {

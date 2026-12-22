@@ -1,8 +1,8 @@
 import { Form, Link, usePoll } from '@inertiajs/react';
-import { CheckCircleIcon, CheckIcon, CopyIcon } from '@solar-icons/react/linear';
-import { useState } from 'react';
+import { CheckCircleIcon } from '@solar-icons/react/linear';
 
 import { ConnectApp, type ConnectedApp } from '@/components/connections/connect-app';
+import { CopyButton } from '@/components/copy-button';
 import { FieldControl, FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -87,17 +87,7 @@ function Connect({ apps, url }: { apps: ConnectedApp[]; url: string }) {
 }
 
 function Issued({ issued, keyURL }: { issued: IssuedKey; keyURL: string }) {
-    const [copied, setCopied] = useState<string | null>(null);
     const example = `curl ${keyURL} \\\n  -H "Authorization: Bearer ${issued.key}"`;
-
-    async function copy(label: string, value: string) {
-        try {
-            await navigator.clipboard.writeText(value);
-            setCopied(label);
-        } catch {
-            setCopied(null);
-        }
-    }
 
     return (
         <>
@@ -105,34 +95,19 @@ function Issued({ issued, keyURL }: { issued: IssuedKey; keyURL: string }) {
                 <p className="text-sm">Copy this key now. You won't be able to see it again.</p>
                 <FieldControl id="onboarding-api-key" label="API key">
                     <Input id="onboarding-api-key" readOnly value={issued.key} className="pe-24 font-mono" />
-                    <Button
-                        type="button"
+                    <CopyButton
+                        text={issued.key}
+                        what="API key"
                         variant="ghost"
                         size="sm"
                         className="absolute inset-y-0 end-1 my-auto w-20"
-                        aria-label={copied === 'key' ? 'API key copied' : 'Copy API key'}
-                        onClick={() => void copy('key', issued.key)}
-                    >
-                        {copied === 'key' ? (
-                            <CheckIcon data-icon="inline-start" />
-                        ) : (
-                            <CopyIcon data-icon="inline-start" />
-                        )}
-                        {copied === 'key' ? 'Copied' : 'Copy'}
-                    </Button>
+                    />
                 </FieldControl>
             </div>
             <div className="grid gap-2">
                 <p className="text-sm">Try it:</p>
                 <pre className="overflow-x-auto rounded-lg border bg-muted p-3 font-mono text-xs">{example}</pre>
-                <Button type="button" variant="outline" size="sm" onClick={() => void copy('example', example)}>
-                    {copied === 'example' ? (
-                        <CheckIcon data-icon="inline-start" />
-                    ) : (
-                        <CopyIcon data-icon="inline-start" />
-                    )}
-                    {copied === 'example' ? 'Copied' : 'Copy command'}
-                </Button>
+                <CopyButton text={example} what="command" label="Copy command" variant="outline" size="sm" />
             </div>
             {/* Leaving replaces the page, so the secret is not kept in history state. */}
             <Button className="w-full" nativeButton={false} render={<Link href="/overview" replace />}>

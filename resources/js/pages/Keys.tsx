@@ -1,7 +1,8 @@
 import { Form, router } from '@inertiajs/react';
-import { CheckIcon, CopyIcon, AddIcon } from '@solar-icons/react/linear';
+import { AddIcon } from '@solar-icons/react/linear';
 import { useEffect, useRef, useState } from 'react';
 
+import { CopyButton } from '@/components/copy-button';
 import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
 import {
@@ -30,6 +31,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { formatWhen } from '@/lib/dates';
 
 type KeyRow = {
     id: number;
@@ -52,21 +54,13 @@ type Props = {
     new_key?: IssuedKey | null;
 };
 
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-function formatWhen(value: string) {
-    return dateTimeFormat.format(new Date(value));
-}
-
 export default function Keys({ keys, can_manage, new_key }: Props) {
     const [createOpen, setCreateOpen] = useState(false);
     const [revealOpen, setRevealOpen] = useState(new_key != null);
-    const [copied, setCopied] = useState(false);
     const droppedKey = useRef(false);
 
     useEffect(() => {
         setCreateOpen(false);
-        setCopied(false);
         droppedKey.current = false;
         setRevealOpen(new_key != null);
     }, [new_key]);
@@ -77,15 +71,6 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
         setRevealOpen(false);
         // A partial reload keeps props it did not ask for, so this replaces the page and drops the secret.
         router.reload();
-    }
-
-    async function copy(value: string) {
-        try {
-            await navigator.clipboard.writeText(value);
-            setCopied(true);
-        } catch {
-            setCopied(false);
-        }
     }
 
     return (
@@ -217,14 +202,7 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
                                 <Input id="issued-api-key" readOnly value={new_key.key} className="font-mono" />
                             </FieldControl>
                             <DialogFooter>
-                                <Button type="button" onClick={() => void copy(new_key.key)}>
-                                    {copied ? (
-                                        <CheckIcon data-icon="inline-start" />
-                                    ) : (
-                                        <CopyIcon data-icon="inline-start" />
-                                    )}
-                                    {copied ? 'Copied' : 'Copy'}
-                                </Button>
+                                <CopyButton text={new_key.key} what="API key" />
                             </DialogFooter>
                         </>
                     )}

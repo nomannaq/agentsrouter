@@ -31,12 +31,7 @@ export type Guide = {
 
 function External({ href, children }: { href: string; children: ReactNode }) {
     return (
-        <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-brand underline underline-offset-2 hover:decoration-current"
-        >
+        <a href={href} target="_blank" rel="noopener noreferrer" className="text-brand underline underline-offset-2">
             {children}
         </a>
     );

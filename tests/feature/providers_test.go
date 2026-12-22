@@ -49,7 +49,7 @@ func approvedForOwnKeys(t *testing.T) int {
 	return n
 }
 
-func TestConnectionsShowOnlyCurrentOrgMetadata(t *testing.T) {
+func TestProviderKeysShowOnlyCurrentOrgMetadata(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	other, otherOrg := tests.VerifiedUser(t, client)
@@ -94,7 +94,7 @@ func TestConnectionsShowOnlyCurrentOrgMetadata(t *testing.T) {
 	t.Fatal("Hunter missing from the list of providers")
 }
 
-func TestConnectionsAreReadOnlyForMembers(t *testing.T) {
+func TestProviderKeysAreReadOnlyForMembers(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	id := seedProviderKey(t, client, orgID, owner.ID, "test-provider-a")
@@ -111,7 +111,7 @@ func TestConnectionsAreReadOnlyForMembers(t *testing.T) {
 	client.Delete(path).AssertForbidden().AssertHeader("Cache-Control", "no-store")
 }
 
-func TestConnectionStoreRejectsAnUnapprovedProvider(t *testing.T) {
+func TestProviderKeyStoreRejectsAnUnapprovedProvider(t *testing.T) {
 	client := tests.New(t)
 	owner, _ := tests.VerifiedUser(t, client)
 	client = client.ActingAs(&owner).From("/tools/providers").WithoutRedirects()
@@ -124,7 +124,7 @@ func TestConnectionStoreRejectsAnUnapprovedProvider(t *testing.T) {
 	client.Get("/tools/providers").AssertInertia("Providers").AssertPropCount("keys", 0)
 }
 
-func TestConnectionStoreDoesNotRetainRejectedKeys(t *testing.T) {
+func TestProviderKeyStoreDoesNotRetainRejectedKeys(t *testing.T) {
 	client := tests.New(t)
 	owner, _ := tests.VerifiedUser(t, client)
 	services.From(client.Context()).Accounts = tests.Accounts(t)
@@ -152,7 +152,7 @@ func TestConnectionStoreDoesNotRetainRejectedKeys(t *testing.T) {
 	}
 }
 
-func TestConnectionStoreRejectsMalformedBasicKey(t *testing.T) {
+func TestProviderKeyStoreRejectsMalformedBasicKey(t *testing.T) {
 	client := tests.New(t)
 	owner, _ := tests.VerifiedUser(t, client)
 	client = client.ActingAs(&owner).From("/tools/providers").WithoutRedirects()
@@ -169,7 +169,7 @@ func TestConnectionStoreRejectsMalformedBasicKey(t *testing.T) {
 	client.Get("/tools/providers").AssertInertia("Providers").AssertPropCount("keys", 0)
 }
 
-func TestConnectionStoreSavesAKeyForAnApprovedProvider(t *testing.T) {
+func TestProviderKeyStoreSavesAKeyForAnApprovedProvider(t *testing.T) {
 	client := tests.New(t)
 	_, orgID := tests.VerifiedUser(t, client)
 	admin := client.Create(factories.User)
@@ -197,7 +197,7 @@ func TestConnectionStoreSavesAKeyForAnApprovedProvider(t *testing.T) {
 	}
 }
 
-func TestConnectionsCanBeDisabledEnabledAndDeleted(t *testing.T) {
+func TestProviderKeysCanBeDisabledEnabledAndDeleted(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	id := seedProviderKey(t, client, orgID, owner.ID, "test-provider-a")
@@ -221,7 +221,7 @@ func TestConnectionsCanBeDisabledEnabledAndDeleted(t *testing.T) {
 		AssertFlash("status", "Key deleted.").AssertPropCount("keys", 0)
 }
 
-func TestConnectionsCannotChangeAnotherOrgsKey(t *testing.T) {
+func TestProviderKeysCannotChangeAnotherOrgsKey(t *testing.T) {
 	client := tests.New(t)
 	owner, _ := tests.VerifiedUser(t, client)
 	other, otherOrg := tests.VerifiedUser(t, client)
@@ -265,7 +265,7 @@ func TestSavingOrEnablingAKeyQueuesItsCheck(t *testing.T) {
 	queued.AssertPushedTimes[jobs.VerifyProviderKey](2)
 }
 
-func TestConnectionsShowAKeyBeingChecked(t *testing.T) {
+func TestProvidersShowAKeyBeingChecked(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}

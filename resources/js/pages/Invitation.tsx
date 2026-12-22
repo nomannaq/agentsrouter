@@ -5,6 +5,7 @@ import { TextLink } from '@/components/text-link';
 import { RoleBadge } from '@/components/role-label';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { formatWhen } from '@/lib/dates';
 
 // Auth layout (app.tsx): this route is not behind orgs.Member, so the invitee may have no current org for the sidebar.
 
@@ -31,12 +32,6 @@ const closedMessage: Record<Exclude<InvitationState, 'pending'>, string> = {
     revoked: 'This invitation was revoked.',
     expired: 'This invitation has expired.',
 };
-
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-function formatWhen(value: string) {
-    return dateTimeFormat.format(new Date(value));
-}
 
 export default function Invitation({ invitation, wrong_account, signed_in_as, guest, has_account }: Props) {
     if (guest) {

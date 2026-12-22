@@ -1,7 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
-import { CheckIcon, CopyIcon } from '@solar-icons/react/linear';
-import { useState } from 'react';
 
+import { CopyButton } from '@/components/copy-button';
 import { ProviderLogo } from '@/components/providers/provider';
 import { type CatalogProvider, ProviderAccess, useKeyCheckPoll } from '@/components/providers/provider-access';
 import { RegionBadge } from '@/components/region-badge';
@@ -130,7 +129,6 @@ function shellQuote(text: string) {
 }
 
 function Example({ tool }: Pick<Props, 'tool'>) {
-    const [copied, setCopied] = useState(false);
     const command = [
         `curl ${tool.call_url}`,
         `-H "Authorization: Bearer YOUR_API_KEY"`,
@@ -138,29 +136,13 @@ function Example({ tool }: Pick<Props, 'tool'>) {
         `-d ${shellQuote(JSON.stringify(tool.example))}`,
     ].join(' \\\n  ');
 
-    async function copy() {
-        try {
-            await navigator.clipboard.writeText(command);
-            setCopied(true);
-        } catch {
-            setCopied(false);
-        }
-    }
-
     return (
         <section aria-labelledby="example" className="grid gap-2">
             <div className="flex items-center justify-between gap-4">
                 <h3 id="example" className="text-base font-medium">
                     Example call
                 </h3>
-                <Button variant="outline" size="sm" onClick={copy}>
-                    {copied ? (
-                        <CheckIcon data-icon="inline-start" aria-hidden />
-                    ) : (
-                        <CopyIcon data-icon="inline-start" aria-hidden />
-                    )}
-                    {copied ? 'Copied' : 'Copy'}
-                </Button>
+                <CopyButton text={command} what="example call" variant="outline" size="sm" />
             </div>
             <pre className="surface-frame overflow-x-auto bg-card p-3 font-mono text-xs">{command}</pre>
             <p className="text-sm text-muted-foreground">

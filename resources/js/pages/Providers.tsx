@@ -3,10 +3,10 @@ import { Grid2x2Icon, ListIcon } from '@solar-icons/react/linear';
 import { useState } from 'react';
 
 import { CategoryFilter } from '@/components/category-filter';
-import { Connect, KeyActions, RequestProvider } from '@/components/providers/dialogs';
-import { ProviderLogo, type ProviderKey, type Provider } from '@/components/providers/provider';
-import { useKeyCheckPoll } from '@/components/providers/provider-access';
 import { EmptyState } from '@/components/empty-state';
+import { Connect, KeyActions, RequestProvider } from '@/components/providers/dialogs';
+import { ProviderLogo, type Provider, type ProviderKey } from '@/components/providers/provider';
+import { useKeyCheckPoll } from '@/components/providers/provider-access';
 import { RegionBadge } from '@/components/region-badge';
 import { StatusBadge } from '@/components/status-badge';
 import { ToolsTabs } from '@/components/tools-tabs';

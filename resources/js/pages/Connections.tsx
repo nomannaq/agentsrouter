@@ -17,14 +17,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { formatWhen } from '@/lib/dates';
 
 type Props = { apps: ConnectedApp[]; mcp_url: string; can_manage: boolean };
-
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-function formatWhen(value: string) {
-    return dateTimeFormat.format(new Date(value));
-}
 
 export default function Connections({ apps, mcp_url, can_manage }: Props) {
     // People finish connecting in the app, so it shows up here by itself.
