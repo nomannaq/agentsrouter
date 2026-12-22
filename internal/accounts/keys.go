@@ -51,7 +51,8 @@ type keyLookup struct {
 }
 
 // CreateKey makes a key for orgID and returns it once. The stored row keeps
-// the display prefix and an HMAC, with hash_version 1.
+// the display prefix and an HMAC, with hash_version 1. Someone outside the org
+// gets ErrNotMember.
 func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name string, expiresAt *time.Time) (string, int64, error) {
 	key := newKey(rand.Text())
 	if !validFormat(key) {
@@ -60,6 +61,9 @@ func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name strin
 
 	var id int64
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
+		if err := lockMembership(ctx, orgID, userID); err != nil {
+			return err
+		}
 		values := db.Values{
 			"org_id":         orgID,
 			"name":           name,

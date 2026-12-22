@@ -59,16 +59,7 @@ type Tokens struct {
 func (s *Service) ConnectApp(ctx context.Context, orgID, userID int64, app AppSignIn) (string, error) {
 	code := newCredential(codePrefix, rand.Text())
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
-		// RemoveMember locks this row too. Without it, an app connected while its
-		// owner is being removed would stay connected.
-		_, err := db.SelectOne[int64](ctx, "select id from orgs where id = ? and deleted_at is null for no key update", orgID)
-		if db.IsNotFound(err) {
-			return ErrNotMember
-		}
-		if err != nil {
-			return err
-		}
-		if _, err := memberRole(ctx, orgID, userID); err != nil {
+		if err := lockMembership(ctx, orgID, userID); err != nil {
 			return err
 		}
 		keyID, err := saveApp(ctx, orgID, userID, app)

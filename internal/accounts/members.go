@@ -191,6 +191,22 @@ func guardMember(ctx context.Context, orgID int64, actorRole Role, userID int64,
 	return nil
 }
 
+// lockMembership refuses someone outside the org and keeps them from being
+// removed until the transaction ends. RemoveMember locks the same org row, so a
+// key or app added at that moment can't outlive the membership.
+func lockMembership(ctx context.Context, orgID, userID int64) error {
+	_, err := db.SelectOne[int64](ctx, "select id from orgs where id = ? and deleted_at is null for no key update", orgID)
+	if db.IsNotFound(err) {
+		return ErrNotMember
+	}
+	if err != nil {
+		return err
+	}
+	_, err = memberRole(ctx, orgID, userID)
+
+	return err
+}
+
 func memberRole(ctx context.Context, orgID, userID int64) (Role, error) {
 	raw, err := db.SelectOne[string](ctx, "select role from memberships where org_id = ? and user_id = ?", orgID, userID)
 	if db.IsNotFound(err) {

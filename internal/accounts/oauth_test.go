@@ -612,37 +612,48 @@ func TestConcurrentConnectMakesOneRow(t *testing.T) {
 	}
 }
 
-// Whichever comes first, someone who was removed keeps no working app.
-func TestConcurrentConnectAndRemoval(t *testing.T) {
+// Whichever comes first, someone who was removed keeps no working key or app.
+func TestConcurrentAccessAndRemoval(t *testing.T) {
 	ctx := tests.Committed(t)
 	ownerID, orgID := tests.CommittedOrg(t, ctx)
 	svc := tests.Accounts(t)
 
-	for range 20 {
-		user, err := factories.User.Create(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		addMember(t, ctx, orgID, user.ID, accounts.RoleAdmin, time.Now())
+	for name, add := range map[string]func(userID int64) error{
+		"key": func(userID int64) error {
+			_, _, err := svc.CreateKey(ctx, orgID, userID, "late", nil)
 
-		var connectErr, removeErr error
-		var running sync.WaitGroup
-		running.Go(func() {
-			_, connectErr = svc.ConnectApp(ctx, orgID, user.ID, accounts.AppSignIn{
-				ClientID: testClient, Name: "Claude", RedirectURI: testRedirect,
+			return err
+		},
+		"app": func(userID int64) error {
+			_, err := svc.ConnectApp(ctx, orgID, userID, accounts.AppSignIn{
+				ClientID: testClient, Name: "late", RedirectURI: testRedirect,
 				CodeChallenge: base64.RawURLEncoding.EncodeToString(make([]byte, 32)),
 			})
-		})
-		running.Go(func() {
-			removeErr = svc.RemoveMember(ctx, orgID, accounts.Actor{UserID: ownerID, Role: accounts.RoleOwner}, user.ID)
-		})
-		running.Wait()
 
-		if removeErr != nil {
-			t.Fatal(removeErr)
-		}
-		if connectErr != nil && !errors.Is(connectErr, accounts.ErrNotMember) {
-			t.Fatal(connectErr)
+			return err
+		},
+	} {
+		for range 20 {
+			user, err := factories.User.Create(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			addMember(t, ctx, orgID, user.ID, accounts.RoleAdmin, time.Now())
+
+			var addErr, removeErr error
+			var running sync.WaitGroup
+			running.Go(func() { addErr = add(user.ID) })
+			running.Go(func() {
+				removeErr = svc.RemoveMember(ctx, orgID, accounts.Actor{UserID: ownerID, Role: accounts.RoleOwner}, user.ID)
+			})
+			running.Wait()
+
+			if removeErr != nil {
+				t.Fatal(removeErr)
+			}
+			if addErr != nil && !errors.Is(addErr, accounts.ErrNotMember) {
+				t.Fatalf("%s: %v", name, addErr)
+			}
 		}
 	}
 	keys, err := svc.Keys(ctx, orgID)
@@ -651,7 +662,7 @@ func TestConcurrentConnectAndRemoval(t *testing.T) {
 	}
 	for _, key := range keys {
 		if key.RevokedAt == nil {
-			t.Fatalf("app %d is still connected after its owner was removed", key.ID)
+			t.Errorf("%s %d still works after its owner was removed", key.Kind, key.ID)
 		}
 	}
 }
