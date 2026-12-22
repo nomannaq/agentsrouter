@@ -110,14 +110,24 @@ func handleMessage(ctx context.Context, next mcp.MethodHandler, method string, r
 // 2025-03-26 lets one HTTP request carry many calls.
 func countBatched(ctx context.Context) error {
 	messages, ok := ctx.Value(messagesKey{}).(*atomic.Int64)
-	if !ok || messages.Add(1) == 1 {
+	if !ok {
 		return nil
+	}
+	refused := &jsonrpc.Error{Code: codeRateLimited, Message: api.TooManyRequests}
+	number := messages.Add(1)
+	if number == 1 {
+		return nil
+	}
+	// No key can send this many, so don't ask the database: a batch of 1 MB
+	// holds thousands of messages, and would keep it busy for everyone.
+	if number > api.RequestsPerMinute {
+		return refused
 	}
 
 	err := api.CountRequest(ctx)
 	var tooMany *rate.TooManyAttemptsError
 	if errors.As(err, &tooMany) {
-		return &jsonrpc.Error{Code: codeRateLimited, Message: api.TooManyRequests}
+		return refused
 	}
 	if err != nil {
 		laravel.Report(ctx, fmt.Errorf("mcp: count request: %w", err))

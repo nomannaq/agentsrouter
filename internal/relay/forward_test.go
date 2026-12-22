@@ -651,6 +651,7 @@ func TestForwardConcurrent(t *testing.T) {
 		requests.Add(1)
 		_, _ = io.WriteString(w, `{"results":[]}`)
 	})
+	svc.SetOrgCalls(20) // The calls share one org, whose limit has its own test.
 	// One test transaction exercises parallel forwarding. Concurrency on
 	// committed rows waits for the multi-connection helper in AGENTS.md.
 	var running sync.WaitGroup

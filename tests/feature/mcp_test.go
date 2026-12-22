@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/webtest"
@@ -297,10 +298,14 @@ func TestMCPSearch(t *testing.T) {
 		}
 		f.assertMCPError(t, args, "search_tools", want)
 	}
-	for _, args := range []any{map[string]any{"catgory": "people"}, map[string]any{"limit": "many"}, map[string]any{"limit": 1.5}} {
-		if got := f.mcpTool(t, newestMCP, "search_tools", args); !got.IsError || !strings.HasPrefix(got.text(), "invalid_arguments: Invalid input: ") {
-			t.Errorf("%v = %q", args, got.text())
-		}
+	for want, args := range map[string]any{
+		`Invalid input: unknown field "catgory".`: map[string]any{"catgory": "people"},
+		"limit must be a whole number.":           map[string]any{"limit": 1.5},
+		"connected must be true or false.":        map[string]any{"connected": "true"},
+		"category must be a string.":              map[string]any{"category": []string{"people"}},
+		"The input must be an object.":            []int{1},
+	} {
+		f.assertMCPError(t, args, "search_tools", "invalid_arguments: "+want)
 	}
 }
 
@@ -357,6 +362,10 @@ func TestMCPCallShowsWhatTheProviderAnswered(t *testing.T) {
 		{"json", 200, "application/json", `{"n":12345678901234567890}`, false, []string{`{"n":12345678901234567890}`}},
 		{"empty", 204, "", "", false, []string{""}},
 		{"provider error", 422, "application/json", `{"error":"bad q"}`, true, []string{"The provider answered with HTTP 422.", `{"error":"bad q"}`}},
+		{"redirect", 302, "text/plain", "", true, []string{"The provider answered with HTTP 302.", ""}},
+		{"long type", 200, "x/" + strings.Repeat("y", 500), "\xff", false, []string{
+			`The provider answered with 1 bytes that aren't text ("x/` + strings.Repeat("y", 98) + `"), which can't be shown here.`,
+		}},
 		{"image", 200, "image/png", "\x89PNG\xff", false, []string{`The provider answered with 5 bytes that aren't text ("image/png"), which can't be shown here.`}},
 		{"broken text", 200, "text/html", "caf\xe9", false, []string{"caf\uFFFD"}},
 		{"long", 200, "text/plain", long, false, []string{
@@ -392,7 +401,8 @@ func TestMCPCallErrors(t *testing.T) {
 	f.assertMCPError(t, map[string]any{"tool": "demo"}, "call_tool", "tool_not_found: "+unknownMCPTool)
 	f.assertMCPError(t, map[string]any{"tool": "demo/search", "arguments": map[string]any{"nope": 1}}, "call_tool",
 		"invalid_arguments: unknown parameter (allowed: q, empty)")
-	f.assertMCPError(t, map[string]any{"tool": "demo/search", "arguments": []int{1}}, "call_tool", "invalid_arguments: invalid arguments")
+	f.assertMCPError(t, map[string]any{"tool": "demo/search", "arguments": `{"q":"x"}`}, "call_tool",
+		"invalid_arguments: arguments must be an object, not a string or a list.")
 
 	closed := echoProvider(t)
 	f.useProvider(toolProvider(), closed, toolCredentials(f.credential))
@@ -418,6 +428,32 @@ func TestMCPCallErrors(t *testing.T) {
 	}
 	if answer := f.mcp(t, newestMCP, "tools/call", map[string]any{"name": "nothing"}); answer.Error == nil || answer.Error.Code != -32602 {
 		t.Errorf("unknown MCP tool answered %+v", answer)
+	}
+}
+
+func TestMCPHangingUpCancelsTheCall(t *testing.T) {
+	f := newToolFixture(t)
+	ctx, hangUp := context.WithCancel(t.Context())
+	defer hangUp()
+	cancelled := make(chan bool, 1)
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body) // The server only notices a hang-up once the body is read.
+		hangUp()
+		select {
+		case <-r.Context().Done():
+			cancelled <- true
+		case <-time.After(5 * time.Second):
+			cancelled <- false
+		}
+	}))
+	defer upstream.Close()
+	p := toolProvider()
+	p.Tools[0].Timeout = 10 * time.Second
+	f.useProvider(p, upstream, toolCredentials(f.credential))
+	f.client.Do(mcpRequest(ctx, f.token, newestMCP, "tools/call", "call_tool",
+		mcpMessage(t, newestMCP, 1, "tools/call", map[string]any{"name": "call_tool", "arguments": map[string]any{"tool": "demo/search"}})))
+	if !<-cancelled {
+		t.Error("the provider call went on after the client hung up")
 	}
 }
 

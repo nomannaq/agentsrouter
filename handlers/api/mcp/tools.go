@@ -54,9 +54,10 @@ func addTools(server *mcp.Server) {
 	}, handle(searchTools))
 
 	server.AddTool(&mcp.Tool{
-		Name:        "describe_tool",
-		Title:       "Describe a tool",
-		Description: "Read a tool's inputs, price and time limit, with an example, before you call it. Free.",
+		Name:  "describe_tool",
+		Title: "Describe a tool",
+		Description: "Read a tool's inputs, price and time limit, with an example, before you call it. Free. " +
+			"Amounts in price_lines are in millionths of the currency: 7000 is 0.007.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: closed},
 		InputSchema: object([]string{"tool"}, map[string]catalog.Schema{"tool": toolName}),
 	}, handle(describeTool))
@@ -98,8 +99,7 @@ func handle[In any](tool func(context.Context, In) (*mcp.CallToolResult, error))
 			decoder := json.NewDecoder(bytes.NewReader(raw))
 			decoder.DisallowUnknownFields()
 			if err := decoder.Decode(&in); err != nil {
-				detail := strings.TrimPrefix(err.Error(), "json: ")
-				return failed("invalid_arguments", tools.Truncate("Invalid input: "+detail, 300)), nil
+				return failed("invalid_arguments", tools.Truncate(inputProblem(err), 300)), nil
 			}
 		}
 
@@ -110,6 +110,26 @@ func handle[In any](tool func(context.Context, In) (*mcp.CallToolResult, error))
 		}
 
 		return result, nil
+	}
+}
+
+// inputProblem says what is wrong with a tool's input, without Go's type names.
+func inputProblem(err error) string {
+	var wrongType *json.UnmarshalTypeError
+	if !errors.As(err, &wrongType) {
+		return "Invalid input: " + strings.TrimPrefix(err.Error(), "json: ") + "."
+	}
+
+	field := wrongType.Field
+	switch wrongType.Type.Kind().String() {
+	case "int":
+		return field + " must be a whole number."
+	case "bool":
+		return field + " must be true or false."
+	case "string":
+		return field + " must be a string."
+	default:
+		return "The input must be an object."
 	}
 }
 
@@ -213,6 +233,9 @@ func callTool(ctx context.Context, in callInput) (*mcp.CallToolResult, error) {
 	if len(args) == 0 {
 		args = []byte("{}")
 	}
+	if args[0] != '{' {
+		return failed("invalid_arguments", "arguments must be an object, not a string or a list."), nil
+	}
 
 	response, err := services.From(ctx).Relay.Forward(ctx, relay.ForwardRequest{
 		OrgID: orgID, APIKeyID: keyID, ProviderID: provider, ToolID: id, Args: args,
@@ -245,7 +268,7 @@ func providerAnswer(response relay.ForwardResponse) *mcp.CallToolResult {
 		if strings.HasPrefix(mediaType, "text/") {
 			body = strings.ToValidUTF8(body, "\uFFFD")
 		} else {
-			body, note = "", fmt.Sprintf("The provider answered with %d bytes that aren't text (%q), which can't be shown here.", len(response.Body), mediaType)
+			body, note = "", fmt.Sprintf("The provider answered with %d bytes that aren't text (%q), which can't be shown here.", len(response.Body), tools.Truncate(mediaType, 100))
 		}
 	}
 	if len(body) > maxAnswer {
@@ -254,7 +277,8 @@ func providerAnswer(response relay.ForwardResponse) *mcp.CallToolResult {
 	}
 
 	result := &mcp.CallToolResult{
-		IsError: response.Status >= http.StatusBadRequest,
+		// A redirect is an error too: we never follow one, so there is no answer.
+		IsError: response.Status >= http.StatusMultipleChoices,
 		Meta: mcp.Meta{
 			"agentsrouter.io/call_id": response.CallID,
 			"agentsrouter.io/guard":   response.Header.Get("X-AR-Guard"),

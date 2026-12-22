@@ -23,9 +23,9 @@ const failedKeyAttemptsPerMinute = 10
 
 const failedKeyAttemptsKey = "api-key-failures:"
 
-// requestsPerMinute is how many requests one API key may send. It can send them
+// RequestsPerMinute is how many requests one API key may send. It can send them
 // all at once, and then gets one back every half second.
-const requestsPerMinute = 120
+const RequestsPerMinute = 120
 
 const requestsKey = "api-key-requests:"
 
@@ -76,14 +76,14 @@ func (Key) Handle(r *web.Request, next web.Next) *web.Response {
 }
 
 // TooManyRequests tells an agent why CountRequest refused it.
-var TooManyRequests = fmt.Sprintf("Too many requests. An API key can send %d a minute.", requestsPerMinute)
+var TooManyRequests = fmt.Sprintf("Too many requests. An API key can send %d a minute.", RequestsPerMinute)
 
 // CountRequest counts one more request for the current API key. It returns a
 // *rate.TooManyAttemptsError when the key is over its limit. Key counts every
 // HTTP request; only one that carries several requests has to count the rest.
 func CountRequest(ctx context.Context) error {
 	_, keyID := Current(ctx)
-	_, err := rate.Attempt(ctx, requestsKey+strconv.FormatInt(keyID, 10), rate.PerMinute(requestsPerMinute))
+	_, err := rate.Attempt(ctx, requestsKey+strconv.FormatInt(keyID, 10), rate.PerMinute(RequestsPerMinute))
 
 	return err
 }
