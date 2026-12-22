@@ -53,6 +53,11 @@ Every provider we looked at and did not add, by reason. Details are in the secti
 - **Format or relay feature missing:** forager (account ID in the path);
   tomba, predictleads, se ranking, wikimedia, snov.io (auth shapes); dataforseo, thecompaniesapi (body shapes); openweather,
   exa contents, decodo headless (parameter types); mojeek (GBP); brightdata (per-account zone).
+- **Format supports it now, not added yet:** jina, foursquare, wappalyzer, scrapeless (fixed headers or
+  parameters); oxylabs, zyte, verifalia, vonage, voilanorbert (HTTP Basic); google-places (needs Google's OK
+  even for own keys).
+- **Added, waiting for approval:** serper and twilio lookup (terms don't say whether a customer may give a key
+  to a service like ours; ask them).
 - **Closed to new customers:** google programmable search (JSON API closed; existing users move by 2027-01-01).
 - **Licence forbids reselling the API:** builtwith, wappalyzer, google maps platform (see Licensing).
 - **Researched by codex, price not confirmed on a second read:** canopy (codex: $0.01 a request after
