@@ -7,6 +7,8 @@ export type Connection = {
     hint: string;
     state: 'unverified' | 'active' | 'invalid' | 'disabled';
     last_used_at: string | null;
+    /** When this key first worked. Replacing the key clears it. */
+    verified_at: string | null;
     /** The provider's key check is probably still running. */
     checking: boolean;
 };

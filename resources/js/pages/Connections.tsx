@@ -177,14 +177,14 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         {provider ? (
-                            <>
-                                <span>
-                                    {provider.tool_count} {provider.tool_count === 1 ? 'tool' : 'tools'}
-                                </span>
-                                {provider.categories.length > 0 && (
-                                    <span>· {provider.categories.map(({ label }) => label).join(', ')}</span>
-                                )}
-                            </>
+                            <span>
+                                {[
+                                    `${provider.tool_count} ${provider.tool_count === 1 ? 'tool' : 'tools'}`,
+                                    provider.categories.map(({ label }) => label).join(', '),
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </span>
                         ) : (
                             'No longer available'
                         )}
@@ -202,6 +202,8 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
                         <StatusBadge status={state.status} label={state.label} />
                         {connection.checking ? (
                             <span>Checking with the provider…</span>
+                        ) : connection.state === 'unverified' && connection.verified_at ? (
+                            <span>Worked before, confirmed on the next call</span>
                         ) : (
                             'detail' in state && <span>{state.detail}</span>
                         )}
@@ -210,7 +212,11 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
                         ) : (
                             <span>Never used</span>
                         )}
-                        {connection.hint && <span className="font-mono">{connection.hint}</span>}
+                        {connection.hint && (
+                            <span>
+                                Key <span className="font-mono">{connection.hint}</span>
+                            </span>
+                        )}
                     </>
                 ) : (
                     'Not connected'
