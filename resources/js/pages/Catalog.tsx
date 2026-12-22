@@ -88,21 +88,23 @@ export default function Catalog({ tools, total, categories, providers, filters, 
                     <RequestProvider />
                 </div>
             </div>
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                {categories.length > 0 && (
-                    <CategoryFilter
-                        categories={categories}
-                        total={total}
-                        selected={chosen.category}
-                        onSelect={(category) => change({ category })}
-                    />
-                )}
+            <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+                {/* Without a width of its own it wraps its buttons, and "Connected only" stays on the first line. */}
+                <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                    {categories.length > 0 && (
+                        <CategoryFilter
+                            categories={categories}
+                            total={total}
+                            selected={chosen.category}
+                            onSelect={(category) => change({ category })}
+                        />
+                    )}
+                </div>
                 <Button
                     variant={chosen.connected ? 'secondary' : 'outline'}
                     size="sm"
                     aria-pressed={chosen.connected}
                     onClick={() => change({ connected: !chosen.connected })}
-                    className="ml-auto"
                 >
                     <PlugCircleIcon data-icon="inline-start" aria-hidden />
                     Connected only
@@ -164,7 +166,7 @@ function NoTools({ filters: { q, category, connected } }: { filters: Filters }) 
 
 // The heading row and the tools share these columns, so prices line up under their label.
 const columns =
-    'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_7rem]';
+    'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-3 sm:grid-cols-[minmax(0,1fr)_9rem_7rem]';
 
 function ToolList({
     title,
@@ -183,7 +185,7 @@ function ToolList({
 
     return (
         <section aria-labelledby={id} className="surface-frame bg-card">
-            <div className={cn(columns, 'border-b')}>
+            <div className={cn(columns, 'rounded-t-xl border-b bg-muted/50 py-2')}>
                 <h2 id={id} className="text-sm font-medium">
                     {title} <span className="font-normal text-muted-foreground tabular-nums">{tools.length}</span>
                 </h2>
@@ -219,7 +221,7 @@ function ToolRow({
     showCategory: boolean;
 }) {
     return (
-        <li className={cn(columns, 'relative last:rounded-b-xl hover:bg-muted/50')}>
+        <li className={cn(columns, 'relative py-2.5 last:rounded-b-xl hover:bg-muted/50')}>
             <div className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1">
                 <ProviderLogo id={provider.id} name={provider.name} />
                 <div className="grid min-w-0 gap-0.5">
@@ -230,10 +232,8 @@ function ToolRow({
                         >
                             {tool.name}
                         </Link>
-                        <span className="text-xs text-muted-foreground">
-                            {provider.name}
-                            {showCategory && ` · ${tool.category.label}`}
-                        </span>
+                        <span className="text-sm">{provider.name}</span>
+                        {showCategory && <span className="text-xs text-muted-foreground">{tool.category.label}</span>}
                         <RegionBadge region={provider.data_region} />
                     </div>
                     <p className="text-sm text-muted-foreground">{tool.description}</p>
@@ -247,22 +247,13 @@ function ToolRow({
     );
 }
 
-// Most tools have one price, which the column heading explains. The others say what theirs is for.
+// The price of a tool without a fixed one is the most its example call can cost.
 function ToolPrice({ tool }: { tool: ListedTool }) {
-    const price = formatMoney(tool.example_charge_micro, tool.currency);
-
-    if (tool.fixed_price) {
-        return (
-            <div className="text-sm tabular-nums sm:text-right">
-                {price} <span className="text-xs text-muted-foreground sm:sr-only">per call</span>
-            </div>
-        );
-    }
-
     return (
-        <div className="text-sm tabular-nums sm:text-right">
-            Up to {price}
-            <span className="block text-xs text-muted-foreground">for the example call</span>
+        <div className="text-sm whitespace-nowrap tabular-nums sm:text-right">
+            {!tool.fixed_price && <span className="text-xs text-muted-foreground">Varies, e.g. </span>}
+            {formatMoney(tool.example_charge_micro, tool.currency)}
+            <span className="text-xs text-muted-foreground sm:sr-only"> per call</span>
         </div>
     );
 }

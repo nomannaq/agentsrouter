@@ -44,6 +44,7 @@ export function Connect({ provider, replace = false }: { provider: KeyProvider; 
                 render={
                     <Button
                         variant="outline"
+                        size="sm"
                         aria-label={replace ? `Replace the ${provider.name} key` : `Connect ${provider.name}`}
                     />
                 }

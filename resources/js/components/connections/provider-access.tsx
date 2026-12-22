@@ -1,8 +1,9 @@
 import { usePoll } from '@inertiajs/react';
+import { CheckCircleIcon, ClockCircleIcon } from '@solar-icons/react/linear';
 import { useEffect } from 'react';
 
-import { StatusBadge } from '@/components/status-badge';
 import { TextLink } from '@/components/text-link';
+import { cn } from '@/lib/utils';
 
 import { Connect } from './dialogs';
 import type { Connection } from './provider';
@@ -23,11 +24,16 @@ export type CatalogProvider = {
 /** Whether calls can use the provider, and what to do when they can't. */
 export function ProviderAccess({ provider, canManage }: { provider: CatalogProvider; canManage: boolean }) {
     if (provider.connected) {
+        const Icon = provider.checking ? ClockCircleIcon : CheckCircleIcon;
+
+        // Text and not a badge: "Connected" doesn't fit one, and it repeats on every tool of the provider.
         return (
-            <StatusBadge
-                status={provider.checking ? 'pending' : 'active'}
-                label={provider.checking ? 'Checking' : 'Connected'}
-            />
+            <span
+                className={cn('flex items-center gap-1.5 text-sm', provider.checking ? 'text-warning' : 'text-success')}
+            >
+                <Icon aria-hidden className="size-4 shrink-0" />
+                {provider.checking ? 'Checking' : 'Connected'}
+            </span>
         );
     }
     if (!canManage) {
