@@ -1,7 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
+import { useWorkspaceHeader } from '@/hooks/use-workspace-header';
+
 export default function AuthLayout({ children }: { children: ReactNode }) {
+    useWorkspaceHeader();
     const { flash, props } = usePage();
     const status = typeof flash.status === 'string' ? flash.status : props.status;
 
