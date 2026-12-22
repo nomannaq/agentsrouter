@@ -176,7 +176,7 @@ func TestConnectionStoreSavesAKeyForAnApprovedProvider(t *testing.T) {
 	joinOrg(t, client.Context(), orgID, admin.ID, accounts.RoleAdmin)
 	svc := tests.Accounts(t)
 	services.From(client.Context()).Accounts = svc
-	client = client.ActingAs(&admin).WithoutRedirects()
+	client = client.ActingAs(&admin).From("/connections").WithoutRedirects()
 
 	client.Post("/connections", url.Values{"provider_id": {"test-provider-a"}, "key": {connectionFixture}}).
 		AssertRedirectToRoute("connections").
@@ -238,7 +238,7 @@ func TestSavingOrEnablingAKeyQueuesItsCheck(t *testing.T) {
 	queued := queuetest.New(client)
 	owner, orgID := tests.VerifiedUser(t, client)
 	services.From(client.Context()).Accounts = tests.Accounts(t)
-	client = client.ActingAs(&owner).WithoutRedirects()
+	client = client.ActingAs(&owner).From("/connections").WithoutRedirects()
 
 	client.Post("/connections", url.Values{"provider_id": {"test-provider-a"}, "key": {connectionFixture}}).
 		AssertRedirectToRoute("connections")

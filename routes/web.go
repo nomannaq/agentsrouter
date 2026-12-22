@@ -25,6 +25,7 @@ import (
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/settings"
+	"app/handlers/tools"
 	"app/handlers/verification"
 )
 
@@ -103,7 +104,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 			WithHead(head.Head{Title: "Create an API key"})
 		route.Post("/onboarding/key", keys.StoreOnboarding).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
-		route.Get("/catalog", page("Catalog")).Name("catalog").WithHead(head.Head{Title: "Catalog"})
+		route.Get("/catalog", tools.Index).Name("catalog").WithHead(head.Head{Title: "Catalog"})
+		route.Get("/catalog/{provider}/{tool}", tools.Show).Name("catalog.show")
 		route.Middleware(connections.NoStore{}).Group(func(route *routing.Router) {
 			route.Get("/connections", connections.Index).Name("connections").WithHead(head.Head{Title: "Connections"})
 			route.Post("/connections", connections.Store).
