@@ -164,9 +164,10 @@ func (s *Service) OrgName(ctx context.Context, orgID int64) (string, error) {
 // guardMember refuses a change the actor's role cannot make, and refuses
 // removing or demoting the last owner. demoting is true when the target
 // would stop being an owner. The org row is locked first, every time, so the
-// role and the owner count are read under that lock.
+// role and the owner count are read under that lock. It isn't a full "for update":
+// that also stops everyone who adds a row to the org, and deadlocks with RevokeKey.
 func guardMember(ctx context.Context, orgID int64, actorRole Role, userID int64, demoting bool) error {
-	if _, err := db.SelectOne[int64](ctx, "select id from orgs where id = ? for update", orgID); err != nil {
+	if _, err := db.SelectOne[int64](ctx, "select id from orgs where id = ? for no key update", orgID); err != nil {
 		return err
 	}
 	current, err := memberRole(ctx, orgID, userID)

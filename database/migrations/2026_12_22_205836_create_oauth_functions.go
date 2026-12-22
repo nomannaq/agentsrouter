@@ -22,7 +22,7 @@ where oauth_grants.code_hash = p_hash
 		"revoke execute on function oauth_code_lookup(text) from public",
 		"grant execute on function oauth_code_lookup(text) to app",
 
-		// An ended token is still found, so it isn't mistaken for a made-up one.
+		// An ended token is still found, so that an app can sign out with it.
 		`create function oauth_token_lookup(p_hash text)
 returns table (token_id bigint, grant_id bigint, key_id bigint, org_id bigint, usable boolean)
 language sql stable security definer
@@ -41,8 +41,8 @@ where oauth_tokens.hash = p_hash $$`,
 		"revoke execute on function oauth_token_lookup(text) from public",
 		"grant execute on function oauth_token_lookup(text) to app",
 
-		// Tokens stay for 30 days after they expire, so an app that comes back
-		// after a holiday is asked to refresh and isn't counted as guessing.
+		// Tokens stay for 30 days after they expire, to look into a problem
+		// that someone reports. Only their hashes are stored.
 		`create function prune_oauth() returns void
 language sql volatile security definer
 set search_path = pg_catalog, public

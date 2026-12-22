@@ -43,6 +43,7 @@ type KeyRow = {
 type AppRow = {
     id: number;
     name: string;
+    host: string;
     owner_name: string | null;
     created_at: string;
     last_used_at: string | null;
@@ -255,6 +256,7 @@ function Apps({ apps, can_manage }: { apps: AppRow[]; can_manage: boolean }) {
                 <TableHeader>
                     <TableRow>
                         <TableHead>Name</TableHead>
+                        <TableHead>From</TableHead>
                         <TableHead>Connected by</TableHead>
                         <TableHead>Connected</TableHead>
                         <TableHead>Last used</TableHead>
@@ -269,6 +271,7 @@ function Apps({ apps, can_manage }: { apps: AppRow[]; can_manage: boolean }) {
                     {apps.map((app) => (
                         <TableRow key={app.id}>
                             <TableCell>{app.name}</TableCell>
+                            <TableCell>{app.host}</TableCell>
                             <TableCell>{app.owner_name}</TableCell>
                             <TableCell>{formatWhen(app.created_at)}</TableCell>
                             <TableCell>{app.last_used_at ? formatWhen(app.last_used_at) : 'Never'}</TableCell>

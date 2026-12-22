@@ -19,18 +19,10 @@ import (
 )
 
 // failedKeyAttemptsPerMinute is how many invalid keys one network may send
-// before later requests are refused without a lookup. Apps get more: everyone
-// who uses Claude or ChatGPT reaches us from the same few addresses, and one
-// person's wrong key must not lock out the rest.
-const (
-	failedKeyAttemptsPerMinute = 10
-	failedAppAttemptsPerMinute = 300
-)
+// before later requests are refused without a lookup.
+const failedKeyAttemptsPerMinute = 10
 
-const (
-	failedKeyAttemptsKey = "api-key-failures:"
-	failedAppAttemptsKey = "app-failures:"
-)
+const failedKeyAttemptsKey = "api-key-failures:"
 
 // RequestsPerMinute is how many requests one API key may send. It can send them
 // all at once, and then gets one back every half second.
@@ -50,20 +42,23 @@ type credential struct {
 type Key struct {
 	// Apps also lets in connected apps with an access token, and tells apps
 	// without one where people sign in. Those tokens are for MCP only.
+	//
+	// Failures aren't counted then. Everyone who uses Claude or ChatGPT reaches
+	// us from the same few addresses, so one person could lock out all the others.
+	// Keys and tokens are far too long to guess.
 	Apps bool
 }
 
 func (k Key) Handle(r *web.Request, next web.Next) *web.Response {
-	limit, failures := rate.PerMinute(failedKeyAttemptsPerMinute), failedKeyAttemptsKey
-	if k.Apps {
-		limit, failures = rate.PerMinute(failedAppAttemptsPerMinute), failedAppAttemptsKey
-	}
+	limit := rate.PerMinute(failedKeyAttemptsPerMinute)
 	// The visitor's address once trusted proxies are set, and the socket peer's until then.
 	// An IPv6 visitor counts as a whole /64, because one connection has that many addresses.
-	bucket := failures + r.IPNetwork()
+	bucket := failedKeyAttemptsKey + r.IPNetwork()
 
-	if _, err := rate.Check(r, bucket, limit); err != nil {
-		return rateLimited(err, "Too many failed attempts.")
+	if !k.Apps {
+		if _, err := rate.Check(r, bucket, limit); err != nil {
+			return rateLimited(err, "Too many failed attempts.")
+		}
 	}
 
 	key, ok := bearerKey(r.Header.Get("Authorization"))
@@ -72,17 +67,14 @@ func (k Key) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	orgID, keyID, err := k.authenticate(r, key)
-	if errors.Is(err, accounts.ErrTokenEnded) {
-		// Not a failed attempt: every app comes back like this once an hour.
-		return k.unauthorized(r, "invalid_token", "The access token has expired or was revoked.")
+	if errors.Is(err, accounts.ErrInvalidToken) {
+		return k.unauthorized(r, "invalid_token", "The access token is invalid, expired or revoked.")
 	}
-	if errors.Is(err, accounts.ErrInvalidToken) || errors.Is(err, accounts.ErrInvalidKey) {
-		if hitErr := rate.Hit(r, bucket, limit); hitErr != nil {
-			return web.Fail(hitErr)
-		}
-
-		if errors.Is(err, accounts.ErrInvalidToken) {
-			return k.unauthorized(r, "invalid_token", "Invalid access token.")
+	if errors.Is(err, accounts.ErrInvalidKey) {
+		if !k.Apps {
+			if err := rate.Hit(r, bucket, limit); err != nil {
+				return web.Fail(err)
+			}
 		}
 
 		return k.unauthorized(r, "invalid_api_key", "Invalid API key.")

@@ -23,10 +23,8 @@ var (
 	// ErrInvalidGrant means a code or refresh token can't be exchanged. OAuth has
 	// one error for every reason, so that an attacker doesn't learn which it was.
 	ErrInvalidGrant = errors.New("invalid grant")
-	// ErrInvalidToken means we never issued the access token, or no longer know it.
+	// ErrInvalidToken means an access token doesn't work: unknown, expired, or its app was disconnected.
 	ErrInvalidToken = errors.New("invalid access token")
-	// ErrTokenEnded means the access token was ours, but it expired or its app was disconnected.
-	ErrTokenEnded = errors.New("access token has ended")
 )
 
 // ErrInvalidProviderRequest means the provider name or use case has an invalid length.

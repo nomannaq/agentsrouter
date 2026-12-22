@@ -202,7 +202,7 @@ func TestUsingACodeTwiceEndsTheSignIn(t *testing.T) {
 
 	_, err = in.exchange(ctx)
 	wantInvalidGrant(t, err)
-	wantToken(t, ctx, in.svc, tokens.Access, accounts.ErrTokenEnded)
+	wantToken(t, ctx, in.svc, tokens.Access, accounts.ErrInvalidToken)
 	_, err = in.svc.RefreshTokens(ctx, tokens.Refresh, testClient)
 	wantInvalidGrant(t, err)
 }
@@ -236,7 +236,7 @@ func TestRefreshReplacesTheToken(t *testing.T) {
 
 	_, err = in.svc.RefreshTokens(ctx, first.Refresh, testClient)
 	wantInvalidGrant(t, err)
-	wantToken(t, ctx, in.svc, second.Access, accounts.ErrTokenEnded)
+	wantToken(t, ctx, in.svc, second.Access, accounts.ErrInvalidToken)
 	_, err = in.svc.RefreshTokens(ctx, second.Refresh, testClient)
 	wantInvalidGrant(t, err)
 }
@@ -246,7 +246,7 @@ func TestExpiredTokens(t *testing.T) {
 	tokens := in.tokens(t, ctx)
 
 	execInOrg(t, ctx, in.org, "update oauth_tokens set expires_at = expires_at - interval '61 minutes'")
-	wantToken(t, ctx, in.svc, tokens.Access, accounts.ErrTokenEnded)
+	wantToken(t, ctx, in.svc, tokens.Access, accounts.ErrInvalidToken)
 	next, err := in.svc.RefreshTokens(ctx, tokens.Refresh, testClient)
 	if err != nil {
 		t.Fatalf("refresh after the access token expired: %v", err)
@@ -295,7 +295,7 @@ func TestWhatEndsAnAppsAccess(t *testing.T) {
 			end(t, ctx, in, keyID)
 			_, err = waiting.exchange(ctx)
 			wantInvalidGrant(t, err)
-			wantToken(t, ctx, in.svc, tokens.Access, accounts.ErrTokenEnded)
+			wantToken(t, ctx, in.svc, tokens.Access, accounts.ErrInvalidToken)
 			_, err = in.svc.RefreshTokens(ctx, tokens.Refresh, testClient)
 			wantInvalidGrant(t, err)
 		})
@@ -310,7 +310,7 @@ func TestSigningOutEndsOnlyThatSignIn(t *testing.T) {
 	if err := in.svc.SignOutApp(ctx, tokens.Refresh, testClient); err != nil {
 		t.Fatal(err)
 	}
-	wantToken(t, ctx, in.svc, tokens.Access, accounts.ErrTokenEnded)
+	wantToken(t, ctx, in.svc, tokens.Access, accounts.ErrInvalidToken)
 	_, err := in.svc.RefreshTokens(ctx, tokens.Refresh, testClient)
 	wantInvalidGrant(t, err)
 	wantToken(t, ctx, in.svc, other.Access, nil)
@@ -332,7 +332,7 @@ func TestSignOutIgnoresOtherAppsAndUnknownTokens(t *testing.T) {
 		if err := in.svc.SignOutApp(ctx, tokens.Access, testClient); err != nil {
 			t.Fatal(err)
 		}
-		wantToken(t, ctx, in.svc, tokens.Access, accounts.ErrTokenEnded)
+		wantToken(t, ctx, in.svc, tokens.Access, accounts.ErrInvalidToken)
 	}
 }
 
@@ -550,7 +550,7 @@ func TestConcurrentExchange(t *testing.T) {
 				continue
 			}
 			won++
-			wantToken(t, ctx, in.svc, got[i].Access, accounts.ErrTokenEnded)
+			wantToken(t, ctx, in.svc, got[i].Access, accounts.ErrInvalidToken)
 		}
 		if won != 1 {
 			t.Fatalf("%d exchanges succeeded, want 1", won)
@@ -664,5 +664,37 @@ func TestConcurrentAccessAndRemoval(t *testing.T) {
 		if key.RevokedAt == nil {
 			t.Errorf("%s %d still works after its owner was removed", key.Kind, key.ID)
 		}
+	}
+}
+
+// Both touch the same key and org, and must not wait for each other forever.
+func TestConcurrentRevokeAndRemoval(t *testing.T) {
+	ctx := tests.Committed(t)
+	ownerID, orgID := tests.CommittedOrg(t, ctx)
+	svc := tests.Accounts(t)
+	for range 5 {
+		user, err := factories.User.Create(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		addMember(t, ctx, orgID, user.ID, accounts.RoleAdmin, time.Now())
+		var running sync.WaitGroup
+		for range 6 {
+			_, id, err := svc.CreateKey(ctx, orgID, user.ID, "ci", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			running.Go(func() {
+				if err := svc.RevokeKey(ctx, orgID, ownerID, id); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		running.Go(func() {
+			if err := svc.RemoveMember(ctx, orgID, accounts.Actor{UserID: ownerID, Role: accounts.RoleOwner}, user.ID); err != nil {
+				t.Error(err)
+			}
+		})
+		running.Wait()
 	}
 }

@@ -4,6 +4,7 @@ package keys
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"time"
 
 	"go.laravel.com/auth"
@@ -32,8 +33,10 @@ type listedKey struct {
 
 // listedApp is one row of the connected apps table.
 type listedApp struct {
-	ID         int64      `json:"id"`
-	Name       string     `json:"name"`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Host is where the app is from. It can't be made up, unlike the name.
+	Host       string     `json:"host"`
 	OwnerName  *string    `json:"owner_name"`
 	CreatedAt  time.Time  `json:"created_at"`
 	LastUsedAt *time.Time `json:"last_used_at"`
@@ -112,6 +115,9 @@ func create(r *web.Request) (*issuedKey, *web.Response) {
 
 	orgID, _ := orgs.Current(r)
 	secret, id, err := services.From(r).Accounts.CreateKey(r, orgID, models.CurrentUser(r).ID, form.Name, nil)
+	if errors.Is(err, accounts.ErrNotMember) {
+		return nil, web.Abort(http.StatusNotFound) // Removed since the request began.
+	}
 	if err != nil {
 		return nil, web.Fail(err)
 	}
@@ -194,9 +200,22 @@ func listApps(rows []accounts.Key) []listedApp {
 			continue
 		}
 		listed = append(listed, listedApp{
-			ID: row.ID, Name: row.Name, OwnerName: row.CreatedByName, CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt,
+			ID: row.ID, Name: row.Name, Host: appHost(row.ClientID), OwnerName: row.CreatedByName,
+			CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt,
 		})
 	}
 
 	return listed
+}
+
+func appHost(clientID *string) string {
+	if clientID == nil {
+		return ""
+	}
+	address, err := url.Parse(*clientID)
+	if err != nil {
+		return ""
+	}
+
+	return address.Host
 }

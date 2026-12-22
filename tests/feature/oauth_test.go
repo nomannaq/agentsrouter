@@ -13,10 +13,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
@@ -334,16 +334,18 @@ func TestLoggingInReturnsToTheConsentPage(t *testing.T) {
 
 func TestANewPersonReturnsToTheConsentPage(t *testing.T) {
 	client := newOAuthClient(t)
-	unverified := client.Create(factories.User.State(factories.Unverified))
-	client.ActingAs(&unverified).Get(signInRequest()).AssertRedirect("/email/verify")
-
-	user := client.Create(factories.User)
-	as := client.NewBrowser().ActingAs(&user)
-	as.Get(signInRequest()).AssertRedirect("/onboarding")
-	as.Post("/onboarding", url.Values{"name": {"New workspace"}}).
+	client.Get(signInRequest()).AssertRedirect("/login")
+	client.Post("/register", url.Values{
+		"name": {"New"}, "email": {"new@example.com"}, "password": {"a-Long-passw0rd"}, "password_confirmation": {"a-Long-passw0rd"},
+	}).AssertRedirect("/email/verify")
+	if _, err := db.Exec(client.Context(), "update users set email_verified_at = now() where email = ?", "new@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	client.Get("/email/verify").AssertOK().AssertInertia("Onboarding")
+	client.Post("/onboarding", url.Values{"name": {"New workspace"}}).
 		AssertOK().AssertInertia("Authorize").AssertProp("workspaces.0.name", "New workspace")
 
-	// It happens once. The next workspace gets the usual steps.
+	// Without an app waiting, a new workspace gets the usual steps.
 	other := client.Create(factories.User)
 	client.NewBrowser().ActingAs(&other).Post("/onboarding", url.Values{"name": {"Other"}}).AssertRedirect("/onboarding/invite")
 }
@@ -435,38 +437,23 @@ func TestAnAccessTokenWorksOnlyForMCP(t *testing.T) {
 	callMCP(t, client, key).AssertOK()
 }
 
-// Everyone who uses Claude comes from the same addresses.
+// Everyone who uses Claude comes from the same addresses, and anyone can make
+// its servers send us bad codes.
 func TestOnePersonsBadTokensDontLockOutTheOthers(t *testing.T) {
 	client := newOAuthClient(t)
 	client.Freeze()
 	user, orgID := tests.VerifiedUser(t, client)
-	ended, working := connectApp(t, client, &user, orgID), connectApp(t, client, &user, orgID)
-	postForm(client, "/oauth/revoke", url.Values{"token": {ended.RefreshToken}}).AssertOK()
+	tokens := connectApp(t, client, &user, orgID)
 
-	for range 299 {
+	for range 700 {
 		callMCP(t, client, "ar_at_unknown").AssertUnauthorized()
-	}
-	// Tokens that were ours never count.
-	for range 5 {
-		callMCP(t, client, ended.AccessToken).AssertUnauthorized()
-	}
-	callMCP(t, client, working.AccessToken).AssertOK()
-	client.WithToken("not-a-key").GetJSON("/v1/key").AssertUnauthorized() // Has its own count.
-
-	callMCP(t, client, "ar_at_unknown").AssertUnauthorized()
-	callMCP(t, client, working.AccessToken).AssertTooManyRequests().AssertHeaderPresent("Retry-After")
-	client.Travel(time.Minute)
-	callMCP(t, client, working.AccessToken).AssertOK()
-}
-
-func TestFailedTokenRequestsAreLimited(t *testing.T) {
-	client := newOAuthClient(t)
-	client.Freeze()
-	for range 600 {
+		callMCP(t, client, "ar_live_unknown").AssertUnauthorized()
 		postForm(client, "/oauth/token", codeForm("ar_code_unknown")).AssertBadRequest()
 	}
-	postForm(client, "/oauth/token", codeForm("ar_code_unknown")).AssertTooManyRequests().
-		AssertHeaderPresent("Retry-After").AssertJSONPath("error", "temporarily_unavailable")
+	callMCP(t, client, tokens.AccessToken).AssertOK()
+	postForm(client, "/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {tokens.RefreshToken}}).AssertOK()
+	// The rest of the API has its own count.
+	client.WithToken("not-a-key").GetJSON("/v1/key").AssertUnauthorized()
 }
 
 func TestConnectedApps(t *testing.T) {
@@ -481,7 +468,7 @@ func TestConnectedApps(t *testing.T) {
 	as := client.ActingAs(&owner)
 	page := as.Get("/keys").AssertOK().
 		AssertPropCount("keys", 1).AssertProp("keys.0.name", "ci").
-		AssertPropCount("apps", 1).AssertProp("apps.0.name", "Claude").AssertProp("apps.0.owner_name", owner.Name)
+		AssertPropCount("apps", 1).AssertProp("apps.0.name", "Claude").AssertProp("apps.0.host", "claude.example.com").AssertProp("apps.0.owner_name", owner.Name)
 	path := fmt.Sprintf("/apps/%d", page.Prop[int64]("apps.0.id"))
 	if page.Prop[*string]("apps.0.last_used_at") == nil {
 		t.Error("the app was used, but the page says never")

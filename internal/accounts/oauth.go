@@ -233,8 +233,7 @@ func IsAccessToken(s string) bool {
 }
 
 // AuthenticateToken returns the org and key IDs for an access token, which stand
-// for the connected app everywhere a key's do. ErrTokenEnded is a token that was
-// ours, so the caller shouldn't count it as a guess.
+// for the connected app everywhere a key's do. Every refusal is ErrInvalidToken.
 func (s *Service) AuthenticateToken(ctx context.Context, access string) (orgID, keyID int64, err error) {
 	if !validCredential(accessPrefix, access) {
 		return 0, 0, fmt.Errorf("accounts: authenticate token: %w", ErrInvalidToken)
@@ -247,7 +246,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, access string) (orgID, 
 		return 0, 0, fmt.Errorf("accounts: authenticate token: %w", err)
 	}
 	if !found.Usable {
-		return 0, 0, fmt.Errorf("accounts: authenticate token: %w", ErrTokenEnded)
+		return 0, 0, fmt.Errorf("accounts: authenticate token: %w", ErrInvalidToken)
 	}
 	if err := markUsed(ctx, found.OrgID, found.KeyID); err != nil {
 		return 0, 0, fmt.Errorf("accounts: authenticate token: %w", err)

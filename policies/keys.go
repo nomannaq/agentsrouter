@@ -26,18 +26,13 @@ func ConnectApps(role accounts.Role) auth.Ability[models.User] {
 	}
 }
 
-// ManageKeys is creating and revoking API keys.
+// ManageKeys is creating and revoking API keys, and disconnecting apps: the
+// same people who may connect them.
 // The role is the one orgs.Member stored on the request.
 func ManageKeys() auth.Ability[models.User] {
-	return func(ctx context.Context, _ *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		_, role := orgs.Current(ctx)
-		switch role {
-		case accounts.RoleOwner, accounts.RoleAdmin:
-			return auth.Allow(true)
-		case accounts.RoleMember:
-			return auth.Allow(false)
-		default:
-			return auth.Allow(false)
-		}
+
+		return ConnectApps(role)(ctx, user)
 	}
 }

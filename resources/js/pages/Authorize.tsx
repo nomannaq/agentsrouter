@@ -31,8 +31,8 @@ export default function Authorize({ problem, app, workspaces = [], suggested = 0
             <div className="grid gap-2">
                 <h1 className="text-xl font-semibold wrap-anywhere">Connect {app.name}?</h1>
                 <p className="text-sm text-muted-foreground">
-                    It will find and call tools for you, with the providers connected to your workspace and within its
-                    budgets. It can't see your keys or change settings.
+                    It will find and call tools for you, with the providers connected to your workspace. Budgets limit
+                    what it can spend. It can't see your keys or change settings.
                 </p>
             </div>
             <Origin app={app} />

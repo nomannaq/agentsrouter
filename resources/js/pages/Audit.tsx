@@ -43,7 +43,7 @@ function named(label: string | null, missing: string) {
 
 function describeBudget(budget: BudgetChange, keyName: string | null): ReactNode {
     const { currency, old_limit_micro: before, new_limit_micro: after } = budget;
-    const owner = budget.api_key_id === 0 ? 'the workspace' : <>API key {named(keyName, 'a deleted key')}</>;
+    const owner = budget.api_key_id === 0 ? 'the workspace' : named(keyName, 'a deleted key');
     if (after == null) {
         return (
             <>

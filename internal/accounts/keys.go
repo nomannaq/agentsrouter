@@ -34,10 +34,12 @@ func ParseKeyKind(s string) (KeyKind, error) {
 
 // Key is an API key or a connected app, as listed. The key itself is not stored.
 type Key struct {
-	ID            int64      `db:"id"`
-	Kind          KeyKind    `db:"kind"`
-	Name          string     `db:"name"`
-	DisplayPrefix string     `db:"display_prefix"`
+	ID            int64   `db:"id"`
+	Kind          KeyKind `db:"kind"`
+	Name          string  `db:"name"`
+	DisplayPrefix string  `db:"display_prefix"`
+	// ClientID is the web address of a connected app's details, and nil for a key.
+	ClientID      *string    `db:"oauth_client_id"`
 	CreatedBy     *int64     `db:"created_by"`
 	CreatedByName *string    `db:"created_by_name"`
 	CreatedAt     time.Time  `db:"created_at"`
@@ -108,7 +110,7 @@ func (s *Service) Keys(ctx context.Context, orgID int64) ([]Key, error) {
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		var err error
 		keys, err = db.Select[Key](ctx, `
-			select api_keys.id, kind, api_keys.name, display_prefix, created_by, users.name as created_by_name,
+			select api_keys.id, kind, api_keys.name, display_prefix, oauth_client_id, created_by, users.name as created_by_name,
 				api_keys.created_at, last_used_at, expires_at, revoked_at
 			from api_keys
 			left join users on users.id = api_keys.created_by

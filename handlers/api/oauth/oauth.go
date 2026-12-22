@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
-	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
 	"app/handlers/api"
@@ -20,14 +19,7 @@ import (
 	"app/services"
 )
 
-const (
-	maxFormBytes = 16 << 10
-	// failuresPerMinute is per network. It is high because everyone who uses
-	// Claude or ChatGPT reaches us from the same few addresses. Codes and tokens
-	// can't be guessed; this only keeps someone from wasting our database's time.
-	failuresPerMinute = 600
-	failuresKey       = "oauth-failures:"
-)
+const maxFormBytes = 16 << 10
 
 // serverMetadata is RFC 8414. The MCP library has a type for it too, but that
 // one always sends jwks_uri, which we don't have.
@@ -89,12 +81,10 @@ func Resource(r *web.Request) *web.Response {
 	})
 }
 
-// Token exchanges a code or a refresh token for new tokens.
+// Token exchanges a code or a refresh token for new tokens. It has no limit per
+// network, for the same reason as api.Key's Apps: anyone can make Claude's
+// servers send us bad codes, and that must not lock out everyone who uses Claude.
 func Token(r *web.Request) *web.Response {
-	limit, bucket := rate.PerMinute(failuresPerMinute), failuresKey+r.IPNetwork()
-	if _, err := rate.Check(r, bucket, limit); err != nil {
-		return limited(err)
-	}
 	form, refusal := readForm(r)
 	if refusal != nil {
 		return refuse(refusal)
@@ -109,10 +99,6 @@ func Token(r *web.Request) *web.Response {
 
 	tokens, err := exchange(r, form)
 	if errors.Is(err, accounts.ErrInvalidGrant) {
-		if err := rate.Hit(r, bucket, limit); err != nil {
-			return web.Fail(err)
-		}
-
 		return refuse(&oauth.Error{Code: oauth.CodeInvalidGrant, Description: "The code or refresh token is invalid, expired, revoked or for another app."})
 	}
 	if refusal, ok := oauth.AsError(err); ok {
@@ -186,24 +172,10 @@ func readForm(r *web.Request) (url.Values, *oauth.Error) {
 }
 
 func refuse(refusal *oauth.Error) *web.Response {
-	return answer(http.StatusBadRequest, refusal.Code, refusal.Description)
-}
-
-func limited(err error) *web.Response {
-	var tooMany *rate.TooManyAttemptsError
-	if !errors.As(err, &tooMany) {
-		return web.Fail(err)
-	}
-
-	return answer(http.StatusTooManyRequests, "temporarily_unavailable", "Too many failed attempts.").
-		WithHeader("Retry-After", tooMany.Header().Get("Retry-After"))
-}
-
-func answer(status int, code, description string) *web.Response {
 	return noStore(web.JSON(struct {
 		Error       string `json:"error"`
 		Description string `json:"error_description"`
-	}{code, description}).WithStatus(status))
+	}{refusal.Code, refusal.Description}).WithStatus(http.StatusBadRequest))
 }
 
 func noStore(res *web.Response) *web.Response {
