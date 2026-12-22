@@ -11,4 +11,5 @@ import (
 func Schedule(_ context.Context, s *schedule.Schedule) {
 	s.Job(jobs.ExpireInvitations{}).Hourly()
 	s.Job(jobs.ExpireReservations{}).EveryMinute()
+	s.Job(jobs.PruneOAuth{}).Hourly()
 }

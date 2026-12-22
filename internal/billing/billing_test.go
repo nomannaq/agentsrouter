@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -176,6 +177,34 @@ func TestLimits(t *testing.T) {
 	if err != nil || len(budgets) != 1 || *budgets[0].Remaining() != 0 {
 		t.Errorf("budgets of the other key = %+v, %v, want the workspace's with 0 left", budgets, err)
 	}
+}
+
+// A connected app has no key of its own, but its limit works like a key's and
+// stays when the same person connects it again.
+func TestAnAppsLimit(t *testing.T) {
+	_, f := setup(t)
+	connect := func() int64 {
+		_, err := tests.Accounts(t).ConnectApp(f.ctx, f.org, f.user, accounts.AppSignIn{
+			ClientID: "https://app.example.com/client.json", Name: "Claude",
+			RedirectURI: "https://app.example.com/callback", CodeChallenge: strings.Repeat("A", 43),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys, err := tests.Accounts(t).Keys(f.ctx, f.org)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return keys[0].ID
+	}
+
+	app := connect()
+	f.limit(t, app, money.USD, 1000)
+	f.reserve(t, app, 900)
+	_, err := f.Reserve(f.ctx, f.request(connect(), 101))
+	wantExceeded(t, err, app, 1000)
+	f.wantUsed(t, app, 900, 0)
 }
 
 func TestKeyRevokedDuringACall(t *testing.T) {

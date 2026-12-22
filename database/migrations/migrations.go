@@ -32,4 +32,9 @@ var All = []db.Migration{
 	{Name: "2026_12_21_233405_create_reservations_table", Run: createReservationsTable},
 	{Name: "2026_12_21_233408_create_expire_reservations_function", Run: createExpireReservationsFunction},
 	{Name: "2026_12_21_233411_add_budget_changes_to_audit_events", Run: addBudgetChangesToAuditEvents},
+	{Name: "2026_12_22_205826_add_apps_to_api_keys", Run: addAppsToApiKeys},
+	{Name: "2026_12_22_205829_create_oauth_grants_table", Run: createOauthGrantsTable},
+	{Name: "2026_12_22_205833_create_oauth_tokens_table", Run: createOauthTokensTable},
+	{Name: "2026_12_22_205836_create_oauth_functions", Run: createOauthFunctions},
+	{Name: "2026_12_22_205840_add_app_actions_to_audit_events", Run: addAppActionsToAuditEvents},
 }

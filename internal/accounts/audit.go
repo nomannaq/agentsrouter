@@ -19,6 +19,8 @@ const (
 	AuditOrgRenamed          AuditAction = "org.renamed"
 	AuditKeyCreated          AuditAction = "key.created"
 	AuditKeyRevoked          AuditAction = "key.revoked"
+	AuditAppConnected        AuditAction = "app.connected"
+	AuditAppDisconnected     AuditAction = "app.disconnected"
 	AuditInvitationSent      AuditAction = "invitation.sent"
 	AuditInvitationRevoked   AuditAction = "invitation.revoked"
 	AuditInvitationAccepted  AuditAction = "invitation.accepted"
@@ -46,6 +48,10 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditKeyCreated, nil
 	case AuditKeyRevoked:
 		return AuditKeyRevoked, nil
+	case AuditAppConnected:
+		return AuditAppConnected, nil
+	case AuditAppDisconnected:
+		return AuditAppDisconnected, nil
 	case AuditInvitationSent:
 		return AuditInvitationSent, nil
 	case AuditInvitationRevoked:
@@ -132,6 +138,8 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 					when 'org.created' then orgs.name
 					when 'key.created' then api_keys.name
 					when 'key.revoked' then api_keys.name
+					when 'app.connected' then api_keys.name
+					when 'app.disconnected' then api_keys.name
 					when 'invitation.sent' then invitations.email
 					when 'invitation.revoked' then invitations.email
 					when 'invitation.accepted' then invitations.email
@@ -153,7 +161,7 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 			left join orgs on orgs.id = audit_events.target_id and audit_events.action = 'org.created'
 			left join api_keys on api_keys.id = audit_events.target_id
 				and api_keys.org_id = audit_events.org_id
-				and audit_events.action in ('key.created', 'key.revoked', 'budget.set', 'budget.removed')
+				and audit_events.action in ('key.created', 'key.revoked', 'app.connected', 'app.disconnected', 'budget.set', 'budget.removed')
 			left join invitations on invitations.id = audit_events.target_id
 				and invitations.org_id = audit_events.org_id
 				and audit_events.action in ('invitation.sent', 'invitation.revoked', 'invitation.accepted', 'invitation.declined')

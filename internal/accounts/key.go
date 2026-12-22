@@ -12,6 +12,9 @@ import (
 
 const (
 	keyPrefix      = "ar_live_"
+	codePrefix     = "ar_code_"
+	accessPrefix   = "ar_at_"
+	refreshPrefix  = "ar_rt_"
 	secretLength   = 26
 	checksumLength = 7
 )
@@ -21,7 +24,12 @@ var keyChecksum = base32.StdEncoding.WithPadding(base32.NoPadding)
 
 // newKey builds an API key from a 26-character secret, as crypto/rand.Text returns.
 func newKey(secret string) string {
-	body := keyPrefix + secret
+	return newCredential(keyPrefix, secret)
+}
+
+// newCredential builds a key, code or token: its prefix, the secret and a checksum.
+func newCredential(prefix, secret string) string {
+	body := prefix + secret
 
 	return body + checksum(body)
 }
@@ -34,19 +42,22 @@ func checksum(body string) string {
 	return keyChecksum.EncodeToString(buf[:])
 }
 
-// validFormat reports whether key has the prefix, a secret from rand.Text's
-// alphabet, and a checksum of that prefix and secret.
 func validFormat(key string) bool {
-	n := len(keyPrefix) + secretLength + checksumLength
-	if len(key) != n || !strings.HasPrefix(key, keyPrefix) {
+	return validCredential(keyPrefix, key)
+}
+
+// validCredential reports whether s has the prefix, a secret from rand.Text's
+// alphabet, and a checksum of that prefix and secret.
+func validCredential(prefix, s string) bool {
+	n := len(prefix) + secretLength + checksumLength
+	if len(s) != n || !strings.HasPrefix(s, prefix) {
 		return false
 	}
-	secret := key[len(keyPrefix) : len(keyPrefix)+secretLength]
-	if !base32Secret(secret) {
+	if !base32Secret(s[len(prefix) : len(prefix)+secretLength]) {
 		return false
 	}
 
-	return key[n-checksumLength:] == checksum(key[:n-checksumLength])
+	return s[n-checksumLength:] == checksum(s[:n-checksumLength])
 }
 
 func base32Secret(s string) bool {
