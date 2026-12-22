@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils';
+
 export type Connection = {
     id: number;
     provider_id: string;
@@ -24,12 +26,26 @@ const logos = new Map(
     Object.entries(logoFiles).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url as string]),
 );
 
+// Marks without a background of their own that one theme would hide. They get a tile there.
+const tiles: Record<string, string> = {
+    airscale: 'dark:bg-white dark:p-1',
+    scrapedo: 'bg-neutral-900 p-1 dark:bg-transparent dark:p-0',
+};
+
 export function ProviderLogo({ id, name }: { id: string; name: string }) {
     const url = logos.get(id);
 
-    // Logos are shown as the providers publish them: no frame, fill or shadow.
+    // Logos are shown as the providers publish them: no frame, fill or shadow, unless one can't be seen.
     if (url) {
-        return <img src={url} alt="" aria-hidden loading="lazy" className="size-8 shrink-0 object-contain" />;
+        return (
+            <img
+                src={url}
+                alt=""
+                aria-hidden
+                loading="lazy"
+                className={cn('size-8 shrink-0 object-contain', tiles[id])}
+            />
+        );
     }
 
     return (

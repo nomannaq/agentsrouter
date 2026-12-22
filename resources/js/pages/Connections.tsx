@@ -7,6 +7,7 @@ import { Connect, ConnectionActions, RequestProvider } from '@/components/connec
 import { ProviderLogo, type Connection, type Provider } from '@/components/connections/provider';
 import { useKeyCheckPoll } from '@/components/connections/provider-access';
 import { EmptyState } from '@/components/empty-state';
+import { RegionBadge } from '@/components/region-badge';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -170,14 +171,16 @@ function ProviderItem({ row, grid, canManage }: { row: ProviderRow; grid: boolea
             <div className={cn('flex min-w-0 items-center gap-3', grid && 'col-span-2')}>
                 <ProviderLogo id={id} name={name} />
                 <div className="min-w-0">
-                    <div className="text-sm font-medium wrap-break-word">{name}</div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium wrap-break-word">
+                        {name}
+                        {provider && <RegionBadge region={provider.data_region} />}
+                    </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         {provider ? (
                             <>
                                 <span>
                                     {provider.tool_count} {provider.tool_count === 1 ? 'tool' : 'tools'}
                                 </span>
-                                {provider.data_region === 'eu' && <span>· EU</span>}
                                 {provider.categories.length > 0 && (
                                     <span>· {provider.categories.map(({ label }) => label).join(', ')}</span>
                                 )}

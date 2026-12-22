@@ -1,14 +1,17 @@
 import { Link, router } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
+import { PlugCircleIcon } from '@solar-icons/react/linear';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { CategoryFilter, type CountedCategory } from '@/components/category-filter';
 import { RequestProvider } from '@/components/connections/dialogs';
 import { ProviderLogo } from '@/components/connections/provider';
 import { type CatalogProvider, ProviderAccess, useKeyCheckPoll } from '@/components/connections/provider-access';
 import { EmptyState } from '@/components/empty-state';
+import { RegionBadge } from '@/components/region-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { type Currency, formatMoney } from '@/lib/money';
+import { cn } from '@/lib/utils';
 
 export type ListedTool = {
     id: string;
@@ -68,7 +71,7 @@ export default function Catalog({ tools, total, categories, providers, filters, 
     return (
         <>
             <div className="dashboard-toolbar">
-                <p className="max-w-md text-sm text-muted-foreground">
+                <p className="max-w-prose text-sm text-muted-foreground">
                     Calls use your own provider keys, so each provider bills you. The prices here count against your
                     budgets.{!can_manage && ' Ask an owner or admin of this workspace to connect a provider.'}
                 </p>
@@ -76,50 +79,60 @@ export default function Catalog({ tools, total, categories, providers, filters, 
                     <Input
                         type="search"
                         aria-label="Search tools"
-                        placeholder="What should the tool do?"
+                        placeholder="Search tools"
                         maxLength={200}
                         value={chosen.q}
                         onChange={(event) => change({ q: event.target.value }, 250)}
-                        className="w-full sm:w-64"
+                        className="w-full sm:w-56"
                     />
-                    <Button
-                        variant={chosen.connected ? 'secondary' : 'outline'}
-                        aria-pressed={chosen.connected}
-                        onClick={() => change({ connected: !chosen.connected })}
-                    >
-                        Connected only
-                    </Button>
                     <RequestProvider />
                 </div>
             </div>
-            {categories.length > 0 && (
-                <CategoryFilter
-                    categories={categories}
-                    total={total}
-                    selected={chosen.category}
-                    onSelect={(category) => change({ category })}
-                />
-            )}
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                {categories.length > 0 && (
+                    <CategoryFilter
+                        categories={categories}
+                        total={total}
+                        selected={chosen.category}
+                        onSelect={(category) => change({ category })}
+                    />
+                )}
+                <Button
+                    variant={chosen.connected ? 'secondary' : 'outline'}
+                    size="sm"
+                    aria-pressed={chosen.connected}
+                    onClick={() => change({ connected: !chosen.connected })}
+                    className="ml-auto"
+                >
+                    <PlugCircleIcon data-icon="inline-start" aria-hidden />
+                    Connected only
+                </Button>
+            </div>
             <p aria-live="polite" className="sr-only">
                 {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
             </p>
             {tools.length === 0 ? (
                 <NoTools filters={filters} />
             ) : grouped ? (
-                categories.map(({ value, label }) => (
-                    <section key={value} aria-labelledby={`category-${value}`} className="grid gap-2">
-                        <h2 id={`category-${value}`} className="text-base font-medium">
-                            {label}
-                        </h2>
+                <div className="grid gap-6">
+                    {categories.map(({ value, label }) => (
                         <ToolList
+                            key={value}
+                            title={label}
                             tools={tools.filter(({ category }) => category.value === value)}
                             providers={providers}
                             canManage={can_manage}
                         />
-                    </section>
-                ))
+                    ))}
+                </div>
             ) : (
-                <ToolList tools={tools} providers={providers} canManage={can_manage} showCategory={!filters.category} />
+                <ToolList
+                    title={(filters.category && tools[0].category.label) || 'Best matches'}
+                    tools={tools}
+                    providers={providers}
+                    canManage={can_manage}
+                    showCategory={!filters.category}
+                />
             )}
         </>
     );
@@ -149,66 +162,107 @@ function NoTools({ filters: { q, category, connected } }: { filters: Filters }) 
     );
 }
 
+// The heading row and the tools share these columns, so prices line up under their label.
+const columns =
+    'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_7rem]';
+
 function ToolList({
+    title,
     tools,
     providers,
     canManage,
     showCategory = false,
 }: {
+    title: string;
     tools: ListedTool[];
     providers: Record<string, CatalogProvider>;
     canManage: boolean;
     showCategory?: boolean;
 }) {
-    return (
-        <ul className="surface-frame divide-y divide-border bg-card">
-            {tools.map((tool) => {
-                const provider = providers[tool.provider_id];
+    const id = useId();
 
-                return (
-                    <li
-                        key={`${provider.id}/${tool.id}`}
-                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-3 sm:grid-cols-[minmax(0,1fr)_10rem_9rem]"
-                    >
-                        <div className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1">
-                            <ProviderLogo id={provider.id} name={provider.name} />
-                            <div className="min-w-0">
-                                <div className="flex flex-wrap items-baseline gap-x-2">
-                                    <Link
-                                        href={`/catalog/${provider.id}/${tool.id}`}
-                                        className="text-sm font-medium underline-offset-4 hover:underline"
-                                    >
-                                        {tool.name}
-                                    </Link>
-                                    <span className="text-xs text-muted-foreground">
-                                        {provider.name}
-                                        {provider.data_region === 'eu' && ' · EU'}
-                                        {showCategory && ` · ${tool.category.label}`}
-                                    </span>
-                                </div>
-                                <p className="text-sm text-muted-foreground">{tool.description}</p>
-                            </div>
-                        </div>
-                        <ToolPrice tool={tool} />
-                        <div className="justify-self-end">
-                            <ProviderAccess provider={provider} canManage={canManage} />
-                        </div>
-                    </li>
-                );
-            })}
-        </ul>
+    return (
+        <section aria-labelledby={id} className="surface-frame bg-card">
+            <div className={cn(columns, 'border-b')}>
+                <h2 id={id} className="text-sm font-medium">
+                    {title} <span className="font-normal text-muted-foreground tabular-nums">{tools.length}</span>
+                </h2>
+                <span aria-hidden className="hidden text-right text-xs text-muted-foreground sm:block">
+                    Price per call
+                </span>
+            </div>
+            <ul className="divide-y divide-border">
+                {tools.map((tool) => (
+                    <ToolRow
+                        key={`${tool.provider_id}/${tool.id}`}
+                        tool={tool}
+                        provider={providers[tool.provider_id]}
+                        canManage={canManage}
+                        showCategory={showCategory}
+                    />
+                ))}
+            </ul>
+        </section>
     );
 }
 
+// The whole row opens the tool: the link covers it, and the action sits above the link.
+function ToolRow({
+    tool,
+    provider,
+    canManage,
+    showCategory,
+}: {
+    tool: ListedTool;
+    provider: CatalogProvider;
+    canManage: boolean;
+    showCategory: boolean;
+}) {
+    return (
+        <li className={cn(columns, 'relative last:rounded-b-xl hover:bg-muted/50')}>
+            <div className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1">
+                <ProviderLogo id={provider.id} name={provider.name} />
+                <div className="grid min-w-0 gap-0.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <Link
+                            href={`/catalog/${provider.id}/${tool.id}`}
+                            className="text-sm font-medium after:absolute after:inset-0"
+                        >
+                            {tool.name}
+                        </Link>
+                        <span className="text-xs text-muted-foreground">
+                            {provider.name}
+                            {showCategory && ` · ${tool.category.label}`}
+                        </span>
+                        <RegionBadge region={provider.data_region} />
+                    </div>
+                    <p className="text-sm text-muted-foreground">{tool.description}</p>
+                </div>
+            </div>
+            <ToolPrice tool={tool} />
+            <div className="relative justify-self-end">
+                <ProviderAccess provider={provider} canManage={canManage} />
+            </div>
+        </li>
+    );
+}
+
+// Most tools have one price, which the column heading explains. The others say what theirs is for.
 function ToolPrice({ tool }: { tool: ListedTool }) {
     const price = formatMoney(tool.example_charge_micro, tool.currency);
 
+    if (tool.fixed_price) {
+        return (
+            <div className="text-sm tabular-nums sm:text-right">
+                {price} <span className="text-xs text-muted-foreground sm:sr-only">per call</span>
+            </div>
+        );
+    }
+
     return (
         <div className="text-sm tabular-nums sm:text-right">
-            {tool.fixed_price ? price : `Up to ${price}`}
-            <span className="block text-xs text-muted-foreground">
-                {tool.fixed_price ? 'per call' : 'for the example call'}
-            </span>
+            Up to {price}
+            <span className="block text-xs text-muted-foreground">for the example call</span>
         </div>
     );
 }

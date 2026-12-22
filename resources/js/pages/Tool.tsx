@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { ProviderLogo } from '@/components/connections/provider';
 import { type CatalogProvider, ProviderAccess, useKeyCheckPoll } from '@/components/connections/provider-access';
+import { RegionBadge } from '@/components/region-badge';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -55,10 +56,12 @@ export default function Tool({ tool, provider, can_manage }: Props) {
                 <div className="flex min-w-0 items-center gap-3">
                     <ProviderLogo id={provider.id} name={provider.name} />
                     <div className="min-w-0">
-                        <h2 className="text-lg font-medium">{tool.name}</h2>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <h2 className="text-lg font-medium">{tool.name}</h2>
+                            <RegionBadge region={provider.data_region} />
+                        </div>
                         <p className="text-sm text-muted-foreground">
                             {provider.name} · {tool.category.label}
-                            {provider.data_region === 'eu' && ' · EU'}
                         </p>
                     </div>
                 </div>
@@ -72,18 +75,20 @@ export default function Tool({ tool, provider, can_manage }: Props) {
                         : `Calls need a ${provider.name} key. Ask an owner or admin of this workspace to connect it.`}
                 </p>
             )}
-            <Example tool={tool} />
-            <section aria-labelledby="parameters" className="grid gap-2">
-                <h3 id="parameters" className="text-base font-medium">
-                    Parameters
-                </h3>
-                {tool.params.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">This tool takes no parameters.</p>
-                ) : (
-                    <Params params={tool.params} />
-                )}
-            </section>
-            <Prices tool={tool} provider={provider} />
+            <div className="flex flex-col gap-6">
+                <Example tool={tool} />
+                <section aria-labelledby="parameters" className="grid gap-2">
+                    <h3 id="parameters" className="text-base font-medium">
+                        Parameters
+                    </h3>
+                    {tool.params.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">This tool takes no parameters.</p>
+                    ) : (
+                        <Params params={tool.params} />
+                    )}
+                </section>
+                <Prices tool={tool} provider={provider} />
+            </div>
         </>
     );
 }
