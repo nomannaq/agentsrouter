@@ -64,6 +64,8 @@ type filters struct {
 	Query     string `json:"q"`
 	Category  string `json:"category"`
 	Connected bool   `json:"connected"`
+	// EU keeps only tools of providers that process data in the EU.
+	EU bool `json:"eu"`
 }
 
 type shownTool struct {
@@ -122,7 +124,8 @@ func Index(r *web.Request) *web.Response {
 
 	// The counts ignore the chosen category, so people see what the others hold.
 	found := slices.DeleteFunc(services.From(r).Catalog.Search(catalog.Filter{Query: form.Query}), func(m catalog.Match) bool {
-		return form.Connected && !providers[m.Provider.ID].Connected
+		return (form.Connected && !providers[m.Provider.ID].Connected) ||
+			(form.EU && m.Provider.DataRegion != catalog.RegionEU)
 	})
 	tools := []listedTool{}
 	for _, match := range found {

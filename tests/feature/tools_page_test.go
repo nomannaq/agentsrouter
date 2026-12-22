@@ -35,13 +35,28 @@ func TestToolsPageListsAndFiltersTools(t *testing.T) {
 	// The other categories keep their counts when one is chosen.
 	client.Get("/tools?category=people").AssertPropCount("tools", people).AssertProp("total", all)
 	client.Get("/tools?connected=true").AssertPropCount("tools", exa).AssertProp("total", exa)
+	inEU := func(category catalog.Category) (n int) {
+		for _, match := range svc.Catalog.Search(catalog.Filter{Category: category}) {
+			if match.Provider.DataRegion == catalog.RegionEU {
+				n++
+			}
+		}
+		return n
+	}
+	euAll, euPeople := inEU(""), inEU(catalog.CategoryPeople)
+	if euPeople == 0 || euPeople == people || euAll == all {
+		t.Fatalf("the EU filter needs tools on both sides: %d of %d, %d of %d people", euAll, all, euPeople, people)
+	}
+	client.Get("/tools?eu=true").AssertPropCount("tools", euAll).AssertProp("total", euAll).AssertProp("filters.eu", true)
+	client.Get("/tools?eu=true&category=people").AssertPropCount("tools", euPeople).AssertProp("total", euAll)
+	client.Get("/tools?eu=true&connected=true").AssertPropCount("tools", 0)
 	client.Get("/tools?q=xylophone").AssertPropCount("tools", 0).AssertPropCount("categories", 0)
 	// A search that can't be one is ignored, like other filters that don't fit.
 	for _, q := range []string{"%ff", strings.Repeat("a", 201)} {
 		client.Get("/tools?q="+q).AssertOK().AssertPropCount("tools", all).AssertProp("filters.q", "")
 	}
 	// An old bookmark shows everything instead of failing.
-	client.Get("/tools?category=gone&connected=maybe").AssertOK().AssertPropCount("tools", all).AssertProp("filters.category", "")
+	client.Get("/tools?category=gone&connected=maybe&eu=maybe").AssertOK().AssertPropCount("tools", all).AssertProp("filters.category", "")
 }
 
 func TestToolsPageShowsATool(t *testing.T) {

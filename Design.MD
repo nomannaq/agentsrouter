@@ -42,6 +42,8 @@ Use the shared [role components](resources/js/components/role-label.tsx) for rol
 
 Use [StatusBadge](resources/js/components/status-badge.tsx) for lifecycle states. Use a matching tint across the fill, outline, icon, and label where colour helps identify the state. Keep inactive states muted and static badges still. The compact treatment takes inspiration from [beUI Animated Badge](https://beui.dev/components/motion/animated-badge) and [Spectrum UI Status Badge](https://ui.spectrumhq.in/docs/status-badge).
 
+The Tools page goes from general to specific: what the page is, then search with the on/off filters (EU data only, Connected only) beside it, then the categories across the full width. A category says what a tool does. Anything else that narrows the list is an on/off filter, so it combines with every category.
+
 Use [RegionBadge](resources/js/components/region-badge.tsx) wherever a provider's data region is shown. It appears only for the EU: a small drawn flag and “EU data” in the neutral badge.
 
 Show provider logos as published, without a frame or fill. A mark that one theme would hide gets a plain tile in that theme.

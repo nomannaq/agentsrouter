@@ -7,7 +7,7 @@ import { RequestProvider } from '@/components/connections/dialogs';
 import { ProviderLogo } from '@/components/connections/provider';
 import { type CatalogProvider, ProviderAccess, useKeyCheckPoll } from '@/components/connections/provider-access';
 import { EmptyState } from '@/components/empty-state';
-import { RegionBadge } from '@/components/region-badge';
+import { EuFlag, RegionBadge } from '@/components/region-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { type Currency, formatMoney } from '@/lib/money';
@@ -26,7 +26,7 @@ export type ListedTool = {
     example_charge_micro: number;
 };
 
-type Filters = { q: string; category: string; connected: boolean };
+type Filters = { q: string; category: string; connected: boolean; eu: boolean };
 
 type Props = {
     tools: ListedTool[];
@@ -39,11 +39,16 @@ type Props = {
 };
 
 // The filters live in the URL, so a view can be shared and survives a reload.
-function visit({ q, category, connected }: Filters) {
+function visit({ q, category, connected, eu }: Filters) {
     router.get(
         '/tools',
         // Shorter words are never searched for, so show everything until there are three letters.
-        { ...(q.trim().length > 2 && { q }), ...(category && { category }), ...(connected && { connected: 'true' }) },
+        {
+            ...(q.trim().length > 2 && { q }),
+            ...(category && { category }),
+            ...(connected && { connected: 'true' }),
+            ...(eu && { eu: 'true' }),
+        },
         { preserveState: true, preserveScroll: true, replace: true, only: ['tools', 'total', 'categories', 'filters'] },
     );
 }
@@ -75,7 +80,10 @@ export default function Tools({ tools, total, categories, providers, filters, ca
                     Calls use your own provider keys, so each provider bills you. The prices here count against your
                     budgets.{!can_manage && ' Ask an owner or admin of this workspace to connect a provider.'}
                 </p>
-                <div className="flex flex-wrap items-center gap-2">
+                <RequestProvider />
+            </div>
+            <div className="grid gap-3">
+                <div className="dashboard-toolbar">
                     <Input
                         type="search"
                         aria-label="Search tools"
@@ -83,32 +91,37 @@ export default function Tools({ tools, total, categories, providers, filters, ca
                         maxLength={200}
                         value={chosen.q}
                         onChange={(event) => change({ q: event.target.value }, 250)}
-                        className="w-full sm:w-56"
+                        className="w-full sm:w-80"
                     />
-                    <RequestProvider />
+                    <div role="group" aria-label="Narrow the list" className="flex flex-wrap gap-2">
+                        <Button
+                            variant={chosen.eu ? 'secondary' : 'outline'}
+                            aria-pressed={chosen.eu}
+                            onClick={() => change({ eu: !chosen.eu })}
+                        >
+                            <span data-icon="inline-start" aria-hidden>
+                                <EuFlag />
+                            </span>
+                            EU data only
+                        </Button>
+                        <Button
+                            variant={chosen.connected ? 'secondary' : 'outline'}
+                            aria-pressed={chosen.connected}
+                            onClick={() => change({ connected: !chosen.connected })}
+                        >
+                            <PlugCircleIcon data-icon="inline-start" aria-hidden />
+                            Connected only
+                        </Button>
+                    </div>
                 </div>
-            </div>
-            <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                {/* Without a width of its own it wraps its buttons, and "Connected only" stays on the first line. */}
-                <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-                    {categories.length > 0 && (
-                        <CategoryFilter
-                            categories={categories}
-                            total={total}
-                            selected={chosen.category}
-                            onSelect={(category) => change({ category })}
-                        />
-                    )}
-                </div>
-                <Button
-                    variant={chosen.connected ? 'secondary' : 'outline'}
-                    size="sm"
-                    aria-pressed={chosen.connected}
-                    onClick={() => change({ connected: !chosen.connected })}
-                >
-                    <PlugCircleIcon data-icon="inline-start" aria-hidden />
-                    Connected only
-                </Button>
+                {categories.length > 0 && (
+                    <CategoryFilter
+                        categories={categories}
+                        total={total}
+                        selected={chosen.category}
+                        onSelect={(category) => change({ category })}
+                    />
+                )}
             </div>
             <p aria-live="polite" className="sr-only">
                 {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
@@ -140,11 +153,12 @@ export default function Tools({ tools, total, categories, providers, filters, ca
     );
 }
 
-function NoTools({ filters: { q, category, connected } }: { filters: Filters }) {
+function NoTools({ filters: { q, category, connected, eu } }: { filters: Filters }) {
+    const which = `${eu ? ' with EU data' : ''}${category ? ' in this category' : ''}`;
     if (connected && !q.trim()) {
         return (
             <EmptyState
-                title={category ? 'No connected tools in this category' : 'No connected tools'}
+                title={`No connected tools${which}`}
                 description="Connect a provider with your own key, and its tools appear here."
             />
         );
@@ -154,8 +168,8 @@ function NoTools({ filters: { q, category, connected } }: { filters: Filters }) 
         <EmptyState
             title={
                 q.trim()
-                    ? `No tools match “${q.trim()}”${category || connected ? ' with these filters' : ''}`
-                    : 'No tools in this category yet'
+                    ? `No tools match “${q.trim()}”${category || connected || eu ? ' with these filters' : ''}`
+                    : `No tools${which} yet`
             }
             description="Try other words, or tell us which provider you need."
         >

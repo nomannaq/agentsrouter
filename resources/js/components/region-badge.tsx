@@ -15,10 +15,11 @@ export function RegionBadge({ region }: { region: string }) {
     );
 }
 
-// Drawn, because Windows shows the flag emoji as the letters "EU".
-function EuFlag() {
+// Drawn, because Windows shows the flag emoji as the letters "EU". size-auto
+// stops a button from making it square.
+export function EuFlag() {
     return (
-        <svg viewBox="0 0 18 12" className="h-2.5 w-[15px] rounded-[1px]">
+        <svg viewBox="0 0 18 12" className="size-auto h-2.5 w-[15px] rounded-[1px]">
             <path fill="#039" d="M0 0h18v12H0z" />
             <path
                 fill="#fc0"
