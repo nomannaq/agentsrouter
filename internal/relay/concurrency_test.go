@@ -44,6 +44,7 @@ func TestForwardConcurrencyLimit(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"results":[]}`)
 	})
+	svc.SetOrgCalls(3)
 	const slotWait = 30 * time.Millisecond
 	svc.SetTestTimeouts(slotWait, 2*time.Second)
 	var running sync.WaitGroup
@@ -77,6 +78,57 @@ func TestForwardConcurrencyLimit(t *testing.T) {
 	running.Wait()
 	if got, err := svc.Forward(ctx, req); err != nil || got.CallID == 0 {
 		t.Errorf("fourth call CallID = %d, error = %v", got.CallID, err)
+	}
+}
+
+// An org that uses up its share is refused, while another org still gets through.
+func TestForwardOrgLimit(t *testing.T) {
+	client, req, cred := fixture(t)
+	ctx, cancel := context.WithTimeout(client.Context(), 5*time.Second)
+	defer cancel()
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	p := provider()
+	p.Tools[0].Timeout = 5 * time.Second
+	svc, _ := serverWithLimit(t, p, cred, 8, func(w http.ResponseWriter, _ *http.Request) {
+		started <- struct{}{}
+		<-release
+		_, _ = io.WriteString(w, `{"results":[]}`)
+	})
+	svc.SetTestTimeouts(30*time.Millisecond, 2*time.Second)
+	var running sync.WaitGroup
+	defer running.Wait()
+	defer unblock()
+	for range 2 {
+		running.Go(func() {
+			if _, err := svc.Forward(db.Concurrent(ctx), req); err != nil {
+				t.Errorf("held call error = %v", err)
+			}
+		})
+	}
+	for range 2 {
+		select {
+		case <-started:
+		case <-ctx.Done():
+			t.Fatal("provider did not receive both held calls")
+		}
+	}
+
+	if _, err := svc.Forward(ctx, req); !errors.Is(err, relay.ErrTooManyCalls) {
+		t.Errorf("third call error = %v, want ErrTooManyCalls", err)
+	}
+	other := req
+	other.OrgID++
+	// It has no key, so passing the slots means failing on the credential.
+	if _, err := svc.Forward(ctx, other); err == nil || errors.Is(err, relay.ErrTooManyCalls) || errors.Is(err, relay.ErrBusy) {
+		t.Errorf("another org's call error = %v, want one from after the slots", err)
+	}
+
+	unblock()
+	running.Wait()
+	if _, err := svc.Forward(ctx, req); err != nil {
+		t.Errorf("call after the others ended: %v", err)
 	}
 }
 

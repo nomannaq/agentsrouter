@@ -208,7 +208,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Expand, then contract: add columns nullable or with a default; drop old columns in a later release.
 - Start migrations that change existing tables with `db.Exec(ctx, "set local lock_timeout = '2s'")`. Plain `set` would leak into later migrations on the same connection.
 - Don't use `.Online()` indexes yet: up to Laravel Go v0.5.0 they make `laravel migrate` wait forever, because the transaction holding its migration lock keeps an old snapshot. On a small table, build the index normally under the lock timeout. On a large one, create it by hand with `create index concurrently` first, and use `if not exists` in the migration.
-- The relay caps concurrent calls per process and waits up to 250 ms for a slot before returning 503 `busy`. Its database operations have a 2 s deadline. See [docs/decisions.md](docs/decisions.md).
+- The relay caps concurrent calls per process and waits up to 250 ms for a slot before returning 503 `busy`. One org gets at most a quarter of the slots, then 429 `too_many_calls`. An API key can send 120 requests a minute (`requestsPerMinute` in `handlers/api/key.go`). Its database operations have a 2 s deadline. See [docs/decisions.md](docs/decisions.md).
 - Large backfills run as batched jobs, not inside a migration.
 
 ## Database access

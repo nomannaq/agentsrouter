@@ -4,7 +4,9 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -21,6 +23,12 @@ const failedKeyAttemptsPerMinute = 10
 
 const failedKeyAttemptsKey = "api-key-failures:"
 
+// requestsPerMinute is how many requests one API key may send. It can send them
+// all at once, and then gets one back every half second.
+const requestsPerMinute = 120
+
+const requestsKey = "api-key-requests:"
+
 type credentialKey struct{}
 
 type credential struct {
@@ -29,7 +37,7 @@ type credential struct {
 }
 
 // Key requires Authorization: Bearer and puts the org and key IDs on the request.
-// Failed keys are counted per network before the lookup; a valid key is not counted.
+// Failed keys are counted per network before the lookup, and requests per valid key after it.
 type Key struct{}
 
 func (Key) Handle(r *web.Request, next web.Next) *web.Response {
@@ -39,13 +47,7 @@ func (Key) Handle(r *web.Request, next web.Next) *web.Response {
 	bucket := failedKeyAttemptsKey + r.IPNetwork()
 
 	if _, err := rate.Check(r, bucket, limit); err != nil {
-		var tooMany *rate.TooManyAttemptsError
-		if !errors.As(err, &tooMany) {
-			return web.Fail(err)
-		}
-
-		return ErrorResponse(http.StatusTooManyRequests, "rate_limited", "Too many failed attempts.").
-			WithHeader("Retry-After", tooMany.Header().Get("Retry-After"))
+		return rateLimited(err, "Too many failed attempts.")
 	}
 
 	key, ok := bearerKey(r.Header.Get("Authorization"))
@@ -65,7 +67,22 @@ func (Key) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 
+	if _, err := rate.Attempt(r, requestsKey+strconv.FormatInt(keyID, 10), rate.PerMinute(requestsPerMinute)); err != nil {
+		return rateLimited(err, fmt.Sprintf("Too many requests. An API key can send %d a minute.", requestsPerMinute))
+	}
+
 	return next(withCredential(r, orgID, keyID))
+}
+
+// rateLimited says when to retry, or fails the request when err isn't a limit.
+func rateLimited(err error, message string) *web.Response {
+	var tooMany *rate.TooManyAttemptsError
+	if !errors.As(err, &tooMany) {
+		return web.Fail(err)
+	}
+
+	return ErrorResponse(http.StatusTooManyRequests, "rate_limited", message).
+		WithHeader("Retry-After", tooMany.Header().Get("Retry-After"))
 }
 
 func withCredential(r *web.Request, orgID, keyID int64) *web.Request {

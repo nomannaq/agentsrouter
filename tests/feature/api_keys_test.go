@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 
@@ -104,6 +105,31 @@ func TestFailedKeyAttemptsCountAnIPv6NetworkTogether(t *testing.T) {
 	}
 	client.WithIP("2001:db8:1:1:ffff::1").WithToken("not-a-key").GetJSON("/v1/key").AssertTooManyRequests()
 	client.WithIP("2001:db8:1:2::1").WithToken("not-a-key").GetJSON("/v1/key").AssertUnauthorized()
+}
+
+func TestRequestsAreLimitedPerKey(t *testing.T) {
+	client := tests.New(t)
+	client.Freeze() // Otherwise the limit gives a request back while the loop runs.
+	user, orgID := tests.VerifiedUser(t, client)
+	var secrets [2]string
+	for i := range secrets {
+		secret, _, err := tests.Accounts(t).CreateKey(client.Context(), orgID, user.ID, fmt.Sprint("ci ", i), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		secrets[i] = secret
+	}
+
+	for range 120 {
+		client.WithToken(secrets[0]).GetJSON("/v1/key").AssertOK()
+	}
+	// Another address doesn't help: the key is what counts.
+	client.WithIP("203.0.113.9").WithToken(secrets[0]).GetJSON("/v1/tools").AssertTooManyRequests().
+		AssertHeaderPresent("Retry-After").
+		AssertJSON(map[string]any{"error": map[string]any{"code": "rate_limited"}})
+	client.WithToken(secrets[1]).GetJSON("/v1/key").AssertOK()
+	client.Travel(time.Second)
+	client.WithToken(secrets[0]).GetJSON("/v1/key").AssertOK()
 }
 
 func TestHealthDoesNotNeedAKey(t *testing.T) {

@@ -29,7 +29,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429":
-          description: Too many failed attempts from this IP.
+          description: This API key sent more than 120 requests in a minute, or this network sent too many wrong keys (rate_limited).
           headers:
             Retry-After: { schema: { type: integer, minimum: 1 } }
           content:
@@ -85,7 +85,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429":
-          description: Too many failed API key attempts from this IP.
+          description: This API key sent more than 120 requests in a minute, or this network sent too many wrong keys (rate_limited).
           headers:
             Retry-After: { schema: { type: integer, minimum: 1 } }
           content:
@@ -118,7 +118,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429":
-          description: Too many failed API key attempts from this IP.
+          description: This API key sent more than 120 requests in a minute, or this network sent too many wrong keys (rate_limited).
           headers:
             Retry-After: { schema: { type: integer, minimum: 1 } }
           content:
@@ -206,7 +206,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429":
-          description: Too many failed API key attempts from this IP.
+          description: |
+            This API key sent more than 120 requests in a minute, or this network sent too many wrong keys
+            (rate_limited). Or the workspace has too many calls running at once (too_many_calls).
           headers:
             Retry-After: { schema: { type: integer, minimum: 1 } }
           content:
@@ -400,6 +402,7 @@ components:
                 - invalid_query
                 - tool_unavailable
                 - busy
+                - too_many_calls
                 - credential_required
                 - budget_exceeded
                 - provider_timeout
