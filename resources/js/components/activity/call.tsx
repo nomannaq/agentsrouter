@@ -38,7 +38,7 @@ const statusHelp: Record<number, string> = {
     401: 'The provider rejected your key. Check it under Tools, on the Providers tab.',
     402: 'The provider asks for payment. Check your balance or plan there.',
     403: 'The provider refused. Your plan there may not include this tool.',
-    404: 'The provider found nothing for these arguments.',
+    404: 'Providers usually send this when they find nothing for the arguments.',
     422: 'The provider didn’t accept the arguments.',
     429: 'You reached the provider’s own limit. Try again later.',
     503: 'The provider was unavailable. Try again later.',

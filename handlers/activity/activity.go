@@ -102,7 +102,7 @@ func Index(r *web.Request) *web.Response {
 	if names.keys[form.Key] == "" {
 		form.Key = 0
 	}
-	if names.providers[form.Provider].ID == "" {
+	if !names.providers[form.Provider].OwnKeyAllowed() { // not one of the choices
 		form.Provider = ""
 	}
 	filter := relay.CallFilter{

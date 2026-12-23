@@ -45,7 +45,7 @@ func TestActivityListsFiltersAndOpensCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := date.Now(ctx)
-	week := recordCall(t, ctx, orgID, keyID, "gone", "old_tool", 200, now.Add(-10*24*time.Hour))
+	old := recordCall(t, ctx, orgID, keyID, "gone", "old_tool", 200, now.Add(-10*24*time.Hour))
 	failed := recordCall(t, ctx, orgID, keyID, "hunter", "nothing", 404, now.Add(-48*time.Hour))
 	latest := recordCall(t, ctx, orgID, keyID, "exa", "search", 200, now.Add(-time.Minute))
 	foreign := recordCall(t, ctx, otherOrg, otherKey, "exa", "search", 200, now)
@@ -70,8 +70,10 @@ func TestActivityListsFiltersAndOpensCalls(t *testing.T) {
 	client.Get(fmt.Sprintf("/activity?range=9y&failed=maybe&provider=nobody&key=%d&cursor=broken&call=x", otherKey)).AssertOK().
 		AssertPropCount("calls.data", 2).AssertProp("filters.key", 0).AssertProp("filters.provider", "").AssertProp("filters.range", "7d")
 
+	client.Get("/activity?provider=decodo").AssertPropCount("calls.data", 2).AssertProp("filters.provider", "") // in the catalog, but can't be called
+
 	// A call opens whatever the filters are.
-	client.Get(fmt.Sprintf("/activity?range=24h&call=%d", week)).AssertProp("call.id", week).AssertProp("call.tool_url", "").
+	client.Get(fmt.Sprintf("/activity?range=24h&call=%d", old)).AssertProp("call.id", old).AssertProp("call.tool_url", "").
 		AssertProp("call.price_lines.0.amount_micro", 70).AssertPropCount("calls.data", 1)
 	client.Get(fmt.Sprintf("/activity?call=%d", latest)).AssertProp("call.tool_url", "/tools/exa/search")
 	client.Get(fmt.Sprintf("/activity?call=%d", foreign)).AssertOK().AssertProp("call", nil).AssertProp("filters.call", foreign)

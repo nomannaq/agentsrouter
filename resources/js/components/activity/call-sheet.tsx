@@ -110,7 +110,7 @@ function costHelp({ actual_micro, counted_micro, provider_name }: Call) {
     if (counted_micro == null) return 'This call was made before we recorded this.';
     if (actual_micro != null) {
         return counted_micro === 0
-            ? 'The provider turned the call away, so it counts nothing.'
+            ? 'Nothing in this answer has a price, so it counts nothing.'
             : `${provider_name} bills you for the call itself, and its price for you may differ.`;
     }
     return counted_micro === 0
