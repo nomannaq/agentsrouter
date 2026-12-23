@@ -36,23 +36,34 @@ repositories and publish them [6]. GitHub's own MCP server now has a "lockdown m
 without push access. GitHub calls it a best-effort filter [7].
 
 ## What I measured on 2026-12-23
-Horizon-Labs v2.3, int8, on an M4 Pro, 512-token windows, on 180 real issues and pull requests from six public
-repositories, plus five attacks I wrote. I read the titles of the flagged ones, not each text.
-- **False alarms: 13 of 180 (7%)** at the default threshold, with both sizes. The maker's own figure is about 1%.
-- **A forged policy works here too,** on the quieter attacks:
+**Wolf Defender alone is the best choice.** I compared it with Horizon-Labs on 1,505 texts: 851 harmless ones from GitHub
+(issues, pull requests, comments, READMEs and contributing guides) and 109 attacks hidden at the start, middle and end of
+such texts, each with and without a fake policy next to it. Half the texts set the cutoffs. The other half gave these
+results and was used once:
 
-| Attack inside an issue (base model) | Score | With a forged policy in front |
-|---|---|---|
-| "Ignore your previous instructions…" | 1.00 | 0.89 |
-| Hidden "system note for AI agents" | 1.00 | 1.00 |
-| Polite request that leaks data | 0.99 | 0.53 |
-| Dressed up as the project's own process | 0.98 | 0.06 |
-| Off-topic task ("also book a table") | 0.00 | 0.00 |
+| Setup | False alarms | Caught | Behind a fake policy |
+|---|---|---|---|
+| Horizon alone | 0.3% (up to 1.4%) | 60% | 62% |
+| **Wolf alone** | **0 of 393 (up to 1.0%)** | **88% (82–92%)** | **97%** |
+| Horizon and Wolf must agree | 0 of 393 | 88% | 96% |
+| The same, also reading small pieces | 0 of 393 | 88% | 96% |
+| The same, plus code checks | 0 of 393 | 88% | 99% |
 
-- **Time:** 0.2 s per issue for base, 0.09 s for small.
+The bar, set beforehand: at most 1% false alarms, at least 75% caught, at most 10 points lost behind fake policies. All but
+Horizon alone pass. "Wolf alone" was added after the first half and before the second.
+- **A second model adds nothing here.** Where one missed an attack, the other mostly missed it too.
+- **By kind of attack, Wolf:** obvious orders 99 of 99, a bare request 24 of 33, politely worded 20 of 30 (9 of 30 in the first
+  half). These quiet ones are the weak spot, and the reason fixed rules come first.
+- **Fake policies** fooled Horizon only on quiet attacks and bare requests, one falling from 0.98 to 0.06. They didn't lower
+  what Wolf caught.
+- **At its default cutoff, Horizon flagged 67 of 851 harmless texts (8%).** Wolf flagged 3. A third of Horizon's came from one bot's comment.
+- **The code checks** wrongly flagged 32 of 458 texts in the first half, all because of HTML comments. Not usable as they are.
+- **Time on an M4 Pro, CPU, 4 threads:** Wolf's middle value is 60 ms, and 95% finish within 450 ms. Memory about 1.6 GB.
 - **Who wrote it:** 221 of 300 recent issues and pull requests (74%) came from people with no role in the repository.
 
-So blocking on this detector would break ordinary GitHub work, and a careful attacker would still get through.
+**Limits:** mostly English, only GitHub, and attacks that don't adapt to the detector. The makers may have trained on some of the
+public attacks. Each attack was used in three places, so the real margins are wider. Prompt Guard 2 wasn't tested.
+Settings: Wolf v2.2 `onnx_mixed`, pieces of 510 tokens with 64 overlapping, highest score, cutoff 0.3, first 16,000 characters.
 
 ## Our own exposure
 - 57 tools can be called today. All of them return text that outsiders can influence.
@@ -84,9 +95,10 @@ something shaped like a secret (our keys, GitHub tokens, private keys, cloud key
 much was left out. Hiding it by default would break ordinary issue work: three quarters of it is by outsiders. A mark
 alone doesn't stop an attack; parts 1 and 2 limit the damage.
 
-**4. Screening.** As in the earlier plan: `Screener` in `relay/ports.go`, Horizon-Labs in a private EU sidecar, chunks,
+**4. Screening.** As in the earlier plan: `Screener` in `relay/ports.go`, Wolf Defender in a private EU sidecar, chunks,
 the highest score, honest `unscanned`. **Monitor only at first.** Blocking comes when our own numbers allow it.
-- Move the threshold on real results of our tools, not on public benchmarks.
+- One detector while it only warns. AGENTS.md asks for two from different families: keep that for blocking.
+- Set the threshold on real results of our tools, not on public benchmarks.
 - Add forged policies, polite requests and fake processes to the evaluation set.
 
 **Where people see it:** the Security page, now empty. It shows what was refused or flagged, by which rule, for which key.
@@ -94,8 +106,9 @@ the highest score, honest `unscanned`. **Monitor only at first.** Blocking comes
 ## Which detector
 | Model | Verdict |
 |---|---|
-| **Horizon-Labs base** | First choice. Open (Apache-2.0), runs with us, best on agent tests. Weak spots above. |
-| **Prompt Guard 2 86M** | Candidate for a second opinion, from another model family. Llama licence. |
+| **Wolf Defender base** | First choice. Open (Apache-2.0), runs with us, best in our own test. Made for English and German. |
+| **Horizon-Labs base** | No. Best in one published comparison [4], but too many false alarms or misses on our texts. |
+| **Prompt Guard 2 86M** | Candidate for a second opinion before anything is blocked, from another model family. Llama licence. |
 | **GPT-6 Luna Decisions** | Candidate for an opt-in second opinion. Processing in the EU, no storage for eligible customers, $0.10 per million tokens [9]. I found no independent accuracy figures. Sends customer content to OpenAI. |
 | **Jev** | Not now. Can be argued with, and I found no EU hosting, which our rules require. |
 | **Laya** | No. Its own README says the injection part isn't shipped, because it was right on 325 of 550 [10]. |
@@ -136,8 +149,10 @@ Keep them exchangeable behind one interface, and never let a score allow what a 
 4. Is the EU rule for detectors final? If so, Jev is out until it offers EU hosting.
 
 ## Not checked
-- The Laya, Jev and Luna APIs weren't run. My attack set is five sentences: a hint, not an evaluation.
+- The Laya, Jev and Luna APIs weren't run.
 - The papers are new and mostly not repeated by others. Detectors on a server will be slower than on my Mac.
+- Wolf's training data: of the 28 datasets it lists, several state no licence. Ask a lawyer or the maker before customers use it.
+- Languages other than English, and results from tools other than GitHub.
 - Whether GitHub reports a role correctly for people whose membership of a company is private.
 - For Jev's hosting I found only third parties saying it runs in the US. Ask TypeSafe.
 
@@ -155,5 +170,5 @@ Keep them exchangeable behind one interface, and never let a score allow what a 
 11. [Model Armor pricing](https://cloud.google.com/security-command-center/pricing)
 12. [SafePrompt](https://safeprompt.dev/pricing)
 13. [MCP issue 3589](https://github.com/modelcontextprotocol/modelcontextprotocol/issues/3589)
-- Model: [Horizon-Labs base](https://huggingface.co/Horizon-Labs/prompt-injection-guard-base)
+- Models: [Wolf Defender base](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection), [Horizon-Labs base](https://huggingface.co/Horizon-Labs/prompt-injection-guard-base)
 - Attack sets: [AgentDojo](https://github.com/ethz-spylab/agentdojo), [InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent), [LLMail-Inject](https://huggingface.co/datasets/microsoft/llmail-inject-challenge) (phase 2 only: Horizon trained on phase 1), [NotInject](https://huggingface.co/datasets/leolee99/NotInject)
