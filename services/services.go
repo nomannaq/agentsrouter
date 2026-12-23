@@ -33,6 +33,13 @@ func New(env *config.Env, app *laravel.App) Services {
 		panic(err)
 	}
 
+	// Nobody can sign in to these yet.
+	for _, provider := range tools.Providers() {
+		if provider.UsesAccount() {
+			tools = tools.Without(provider.ID)
+		}
+	}
+
 	// The panics never include the value. A short or empty key is refused
 	// because HMAC would still produce hashes with it.
 	secret, err := base64.StdEncoding.DecodeString(env.String("API_KEY_SECRET"))

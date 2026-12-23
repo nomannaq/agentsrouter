@@ -41,7 +41,7 @@ func approvedForOwnKeys(t *testing.T) int {
 	}
 	n := 0
 	for _, p := range tools.Providers() {
-		if p.OwnKeyAllowed() {
+		if p.OwnKeyAllowed() && !p.UsesAccount() {
 			n++
 		}
 	}

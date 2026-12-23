@@ -39,7 +39,7 @@ type Tool struct {
 // Price is what a call costs at most, for the tool's example.
 type Price struct {
 	Currency money.Currency `json:"currency"`
-	// Fixed says every call costs the same.
+	// Fixed says every call costs the same. A fixed price of 0 is a free tool.
 	Fixed           bool        `json:"fixed"`
 	ExampleMaxMicro money.Micro `json:"example_max_micro"`
 }

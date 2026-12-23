@@ -36,6 +36,8 @@ func TestSearchFindsTheRightTool(t *testing.T) {
 		"serpap":                             "serpapi/google-search",
 		"scrapecreat":                        "scrapecreators/tiktok-profile",
 		"ip":                                 "serpapi/google-maps",
+		"github issues":                      "github/list-issues",
+		"open pull requests":                 "github/list-pull-requests",
 		"in":                                 "sociavault/instagram-profile",
 	} {
 		got := ids(c.Search(Filter{Query: query}))
@@ -138,8 +140,11 @@ func TestExampleCharge(t *testing.T) {
 	c := embedded(t)
 	for _, m := range c.Search(Filter{}) {
 		amount, err := m.Tool.ExampleCharge()
-		if err != nil || amount <= 0 {
+		if err != nil || (amount == 0) != m.Tool.Pricing.Free {
 			t.Errorf("%s/%s: example costs %d, %v", m.Provider.ID, m.Tool.ID, amount, err)
+		}
+		if m.Tool.Pricing.Free {
+			continue
 		}
 		if m.Tool.Pricing.Fixed() && amount != m.Tool.Pricing.Price[0].AmountMicro {
 			t.Errorf("%s/%s: fixed price %d, example costs %d", m.Provider.ID, m.Tool.ID, m.Tool.Pricing.Price[0].AmountMicro, amount)

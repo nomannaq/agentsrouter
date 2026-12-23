@@ -28,7 +28,7 @@ func Apply(req *http.Request, p catalog.Provider, secret []byte) error {
 	}
 	key := string(secret)
 	switch p.Auth.Type {
-	case catalog.AuthBearer:
+	case catalog.AuthBearer, catalog.AuthAccount:
 		req.Header.Set("Authorization", "Bearer "+key)
 	case catalog.AuthHeader:
 		req.Header.Set(p.Auth.Name, key)

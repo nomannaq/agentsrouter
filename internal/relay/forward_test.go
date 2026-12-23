@@ -127,9 +127,29 @@ func serverWithBudgets(t *testing.T, p catalog.Provider, cred relay.Credentials,
 	return svc, upstream
 }
 
+func TestAFreeToolCountsNothing(t *testing.T) {
+	client, req, cred := fixture(t)
+	p := provider()
+	p.Tools[0].Pricing = catalog.Pricing{Currency: money.EUR, Free: true, VerifiedAt: "2026-12-23", Price: []catalog.PriceLine{}}
+	svc, _ := server(t, p, cred, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "[]") })
+	resp, err := svc.Forward(client.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests.InOrg(t, client.Context(), req.OrgID)
+	call, err := db.SelectOne[struct {
+		Lines   string `db:"price_lines"`
+		Maximum int64  `db:"max_charge_micro"`
+		Counted int64  `db:"counted_micro"`
+	}](client.Context(), "select price_lines::text, max_charge_micro, counted_micro from calls where id = ?", resp.CallID)
+	if err != nil || call.Lines != "[]" || call.Maximum != 0 || call.Counted != 0 {
+		t.Errorf("recorded %+v, %v", call, err)
+	}
+}
+
 func TestForwardAuthAndEchoes(t *testing.T) {
 	for _, auth := range []catalog.Auth{
-		{Type: catalog.AuthBearer}, {Type: catalog.AuthHeader, Name: "X-Api-Key"}, {Type: catalog.AuthQuery, Name: "api_key"},
+		{Type: catalog.AuthBearer}, {Type: catalog.AuthAccount}, {Type: catalog.AuthHeader, Name: "X-Api-Key"}, {Type: catalog.AuthQuery, Name: "api_key"},
 	} {
 		t.Run(string(auth.Type), func(t *testing.T) {
 			client, req, cred := fixture(t)
@@ -153,7 +173,7 @@ func TestForwardAuthAndEchoes(t *testing.T) {
 				}
 				want := map[string][]string{"Authorization": nil, "X-Api-Key": nil, "api_key": nil}
 				switch auth.Type {
-				case catalog.AuthBearer:
+				case catalog.AuthBearer, catalog.AuthAccount:
 					want["Authorization"] = []string{"Bearer " + fakeSecret}
 				case catalog.AuthHeader:
 					want["X-Api-Key"] = []string{fakeSecret}

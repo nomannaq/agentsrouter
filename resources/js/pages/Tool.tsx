@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatMoney } from '@/lib/money';
 import { applies, type PriceLine, priceName } from '@/lib/price-lines';
-import type { ListedTool } from '@/pages/Tools';
+import { isFree, type ListedTool } from '@/pages/Tools';
 
 type Param = {
     /** Nested parameters are named like place.city or urls[]. */
@@ -196,6 +196,19 @@ function Params({ params }: { params: Param[] }) {
 
 function Prices({ tool, provider }: Pick<Props, 'tool' | 'provider'>) {
     const money = (micro: number) => formatMoney(micro, tool.currency);
+
+    if (isFree(tool)) {
+        return (
+            <section aria-labelledby="price" className="grid gap-2">
+                <h3 id="price" className="text-base font-medium">
+                    Price
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                    Free. {provider.name} doesn’t charge for it, and it counts nothing against your budgets.
+                </p>
+            </section>
+        );
+    }
 
     return (
         <section aria-labelledby="price" className="grid gap-2">

@@ -69,7 +69,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if err != nil {
 		return ForwardResponse{}, invalidArgs(err)
 	}
-	if len(tool.Pricing.Price) == 0 {
+	if len(tool.Pricing.Price) == 0 && !tool.Pricing.Free {
 		return ForwardResponse{}, ErrUnpriced
 	}
 	maximum, err := catalog.MaxCharge(tool.Pricing.Price, args)

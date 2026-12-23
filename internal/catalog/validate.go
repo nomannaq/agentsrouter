@@ -42,6 +42,10 @@ func validate(file string, p Provider, now time.Time) []error {
 		if p.Auth.Name != "" {
 			v.add("bearer forbids auth.name")
 		}
+	case AuthAccount:
+		if p.Auth.Name != "" || p.KeyHint != "" || p.KeyCheck != nil {
+			v.add("account forbids auth.name, key_hint and key_check")
+		}
 	case AuthHeader:
 		if !headerPattern.MatchString(p.Auth.Name) || reservedHeader(p.Auth.Name) {
 			v.add("auth.name must be a header name we don't control")
@@ -68,6 +72,9 @@ func validate(file string, p Provider, now time.Time) []error {
 	}
 	if p.Auth.Type != AuthBasic && p.Auth.Secret != "" {
 		v.add("auth.secret requires basic auth")
+	}
+	if p.UsesAccount() == blank(p.Access) {
+		v.add("access is required with account auth, and only there")
 	}
 	switch p.DataRegion {
 	case RegionEU, RegionUS, RegionGlobal:
@@ -276,8 +283,8 @@ func (v *problems) tool(t Tool, now time.Time) {
 	v.pricing(t.Pricing, params, now)
 }
 
-// path allows {name} only as a whole segment filled from a required string
-// param. RequestPath escapes the value, so it stays inside that segment.
+// path allows {name} only as a whole segment filled from a required string or
+// integer param. RequestPath escapes the value, so it stays inside that segment.
 func (v *problems) path(path string, params map[string]Param) {
 	for _, segment := range strings.Split(path, "/") {
 		if !strings.ContainsAny(segment, "{}") {
@@ -288,8 +295,8 @@ func (v *problems) path(path string, params map[string]Param) {
 			v.add("invalid path placeholder")
 			continue
 		}
-		if p := params[m[1]]; p.Type != ParamString || !p.Required {
-			v.add("path placeholder %s needs a required string param", m[0])
+		if p := params[m[1]]; (p.Type != ParamString && p.Type != ParamInteger) || !p.Required {
+			v.add("path placeholder %s needs a required string or integer param", m[0])
 		}
 	}
 	rest := placeholder.ReplaceAllString(path, "x")
@@ -321,6 +328,12 @@ func (v *problems) pricing(pricing Pricing, params map[string]Param, now time.Ti
 	// A reviewer east of UTC may already be on the next calendar day.
 	if err != nil || date.After(now.UTC().AddDate(0, 0, 1)) {
 		v.add("invalid or future verified_at")
+	}
+	if pricing.Free {
+		if len(pricing.Cost) != 0 || len(pricing.Price) != 0 {
+			v.add("a free tool has no cost or price")
+		}
+		return
 	}
 	v.lines("cost", pricing.Cost, params)
 	v.lines("price", pricing.Price, params)

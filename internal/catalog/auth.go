@@ -10,6 +10,8 @@ func (a Auth) ValidKey(key []byte) bool {
 	case AuthBasic:
 		_, _, ok := a.BasicCredentials(string(key))
 		return ok
+	case AuthAccount:
+		return false
 	default:
 		return false
 	}

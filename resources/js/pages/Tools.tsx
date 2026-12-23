@@ -27,6 +27,11 @@ export type ListedTool = {
     example_charge_micro: number;
 };
 
+/** A tool its provider doesn't charge for. */
+export function isFree({ fixed_price, example_charge_micro }: ListedTool) {
+    return fixed_price && example_charge_micro === 0;
+}
+
 type Filters = { q: string; category: string; connected: boolean; eu: boolean };
 
 type Props = {
@@ -275,6 +280,8 @@ function ToolRow({
 
 // The price of a tool without a fixed one is the most its example call can cost.
 function ToolPrice({ tool }: { tool: ListedTool }) {
+    if (isFree(tool)) return <div className="text-sm sm:text-right">Free</div>;
+
     return (
         <div className="text-sm whitespace-nowrap tabular-nums sm:text-right">
             {!tool.fixed_price && <span className="text-xs text-muted-foreground">Varies, e.g. </span>}

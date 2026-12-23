@@ -97,6 +97,7 @@ func TestApprovals(t *testing.T) {
 		"enrichlayer":      {BYOK: BYOKAllowed, BYOKEvidence: "https://enrichlayer.com/integrations/clay-setup", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
 		"exa":              {BYOK: BYOKAllowed, BYOKEvidence: "https://exa.ai/docs/get-started/exa-mcp", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
 		"findymail":        {BYOK: BYOKDenied, BYOKEvidence: "https://www.findymail.com/acceptable-use-policy/", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
+		"github":           {BYOK: BYOKAllowed, BYOKEvidence: "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms", Resale: ResaleNone, ReviewedAt: "2026-12-23"},
 		"hlrlookup":        {BYOK: BYOKDenied, BYOKEvidence: "https://www.hlr-lookups.com/en/terms-of-service", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
 		"hunter":           {BYOK: BYOKAllowed, BYOKEvidence: "https://hunter.io/terms-of-service/", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
 		"icypeas":          {BYOK: BYOKAllowed, BYOKEvidence: "https://api-doc.icypeas.com/authentication", Resale: ResaleNone, ReviewedAt: "2026-12-20"},
@@ -460,6 +461,13 @@ func TestCharges(t *testing.T) {
 	}
 	// Every tool's prices are checked here, not just its schema.
 	for _, tool := range c.Tools() {
+		if tool.Pricing.Free {
+			charge, err := tool.ExampleCharge()
+			if err != nil || charge != 0 || tool.Pricing.Price == nil {
+				t.Errorf("%s/%s: a free tool charges %d with price %v, %v", tool.ProviderID, tool.ID, charge, tool.Pricing.Price, err)
+			}
+			continue
+		}
 		if !tested[tool.ProviderID+"/"+tool.ID] {
 			t.Errorf("%s/%s has no TestCharges row", tool.ProviderID, tool.ID)
 		}

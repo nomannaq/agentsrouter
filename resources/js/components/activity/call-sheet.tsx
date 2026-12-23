@@ -88,26 +88,28 @@ function Details({ call }: { call: ShownCall }) {
                     </Rows>
                     <p className="text-muted-foreground">{costHelp(call)}</p>
                 </section>
-                <section aria-labelledby="call-prices" className="grid gap-2">
-                    <h3 id="call-prices" className="font-medium">
-                        Prices at the time
-                    </h3>
-                    <Rows>
-                        {call.price_lines.map((line) => (
-                            <Row
-                                key={line.name}
-                                label={
-                                    <>
-                                        <span className="block text-foreground">{priceName(line.name)}</span>
-                                        <span className="text-xs">{applies(line)}</span>
-                                    </>
-                                }
-                            >
-                                <span className="tabular-nums">{money(line.amount_micro)}</span>
-                            </Row>
-                        ))}
-                    </Rows>
-                </section>
+                {call.price_lines.length > 0 && (
+                    <section aria-labelledby="call-prices" className="grid gap-2">
+                        <h3 id="call-prices" className="font-medium">
+                            Prices at the time
+                        </h3>
+                        <Rows>
+                            {call.price_lines.map((line) => (
+                                <Row
+                                    key={line.name}
+                                    label={
+                                        <>
+                                            <span className="block text-foreground">{priceName(line.name)}</span>
+                                            <span className="text-xs">{applies(line)}</span>
+                                        </>
+                                    }
+                                >
+                                    <span className="tabular-nums">{money(line.amount_micro)}</span>
+                                </Row>
+                            ))}
+                        </Rows>
+                    </section>
+                )}
                 <p className="text-xs text-muted-foreground">
                     We don’t store what was sent or what came back, so they can’t be shown here.
                 </p>
@@ -116,7 +118,8 @@ function Details({ call }: { call: ShownCall }) {
     );
 }
 
-function costHelp({ actual_micro, counted_micro, provider_name }: Call) {
+function costHelp({ actual_micro, counted_micro, maximum_micro, provider_name }: Call) {
+    if (maximum_micro === 0) return 'This tool is free.';
     if (counted_micro == null) return 'This call was made before we recorded this.';
     if (actual_micro != null) {
         return counted_micro === 0

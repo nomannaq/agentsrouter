@@ -293,6 +293,7 @@ components:
         - social
         - finance
         - location
+        - code
     DataRegion:
       type: string
       enum: [eu, us, global, unknown]
@@ -337,7 +338,7 @@ components:
       required: [currency, fixed, example_max_micro]
       properties:
         currency: { type: string, enum: [USD, EUR] }
-        fixed: { type: boolean, description: Whether every call costs the same. }
+        fixed: { type: boolean, description: Whether every call costs the same. A fixed price of 0 is a free tool. }
         example_max_micro:
           type: integer
           format: int64
