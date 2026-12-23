@@ -29,9 +29,10 @@ const logos = new Map(
     Object.entries(logoFiles).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url as string]),
 );
 
-// Marks without a background of their own that one theme would hide. They get a tile there.
+// Marks without a background of their own that one theme would hide. They get a tile or are inverted there.
 const tiles: Record<string, string> = {
     airscale: 'dark:bg-white dark:p-1',
+    github: 'dark:invert',
     scrapedo: 'bg-neutral-900 p-1 dark:bg-transparent dark:p-0',
 };
 

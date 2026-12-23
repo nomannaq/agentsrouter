@@ -40,8 +40,8 @@ const reasons: Record<Exclude<Call['outcome'], 'completed'>, { short: string; lo
         long: 'The answer was compressed in a way we can’t read, so it wasn’t passed on.',
     },
     no_provider_key: {
-        short: 'No provider key',
-        long: 'The workspace had no working key for this provider, so the call wasn’t sent.',
+        short: 'Not connected',
+        long: 'There was no working key for this provider, or no account this app or key may use, so the call wasn’t sent.',
     },
     over_budget: {
         short: 'Over budget',
@@ -56,7 +56,7 @@ export function refused({ outcome }: Call) {
 
 const statusHelp: Record<number, string> = {
     400: 'The provider didn’t accept the arguments.',
-    401: 'The provider rejected your key. Check it under Tools, on the Providers tab.',
+    401: 'The provider rejected your key or sign-in. Check it under Tools.',
     402: 'The provider asks for payment. Check your balance or plan there.',
     403: 'The provider refused. Your plan there may not include this tool.',
     404: 'Providers usually send this when they find nothing for the arguments.',

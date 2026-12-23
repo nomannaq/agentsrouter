@@ -30,9 +30,10 @@ type Tool struct {
 	Category     catalog.Category `json:"category"`
 	DataRegion   catalog.Region   `json:"data_region"`
 	Price        Price            `json:"price"`
-	// Connected says the workspace has a provider key that calls can use.
+	// Connected says a call with this API key works: the workspace has a provider
+	// key, or the key may use an account that its owner signed in to.
 	Connected bool `json:"connected"`
-	// ConnectURL is where a person adds that key. It is set only while there is none.
+	// ConnectURL is where a person adds or connects it. It is set only while there is none.
 	ConnectURL string `json:"connect_url,omitempty"`
 }
 
@@ -161,15 +162,24 @@ func connectURL(ctx context.Context, provider, tool string) string {
 	return fmt.Sprintf("%s/tools/%s/%s?workspace=%d", config.From(ctx).App.URL, url.PathEscape(provider), url.PathEscape(tool), orgID)
 }
 
+// connectedProviders says which providers the current API key can call.
 func connectedProviders(ctx context.Context) (map[string]bool, error) {
-	orgID, _ := api.Current(ctx)
-	keys, err := services.From(ctx).Accounts.ProviderKeys(ctx, orgID)
+	orgID, keyID := api.Current(ctx)
+	svc := services.From(ctx).Accounts
+	keys, err := svc.ProviderKeys(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	linked, err := svc.LinkedProviders(ctx, orgID, keyID)
 	if err != nil {
 		return nil, err
 	}
 	connected := make(map[string]bool, len(keys))
 	for _, key := range keys {
 		connected[key.ProviderID] = key.State.Usable()
+	}
+	for _, id := range linked {
+		connected[id] = true
 	}
 
 	return connected, nil

@@ -53,6 +53,9 @@ type listedProvider struct {
 	Homepage   string `json:"homepage"`
 	KeyHint    string `json:"key_hint,omitempty"`
 	DataRegion string `json:"data_region"`
+	// UsesAccount says people sign in to it on the Apps page instead of saving a
+	// key. Connected is then about the person who looks at the page.
+	UsesAccount bool `json:"uses_account"`
 	// KeyState is empty when the workspace has no key for the provider.
 	KeyState  accounts.ProviderKeyState `json:"key_state"`
 	Connected bool                      `json:"connected"`
@@ -236,7 +239,7 @@ func list(match catalog.Match) (listedTool, error) {
 }
 
 // listProviders returns the providers with callable tools, by ID, with the
-// state of the workspace's key for each.
+// state of the workspace's key or the person's account for each.
 func listProviders(r *web.Request) (map[string]listedProvider, error) {
 	orgID, _ := orgs.Current(r)
 	svc := services.From(r)
@@ -248,6 +251,16 @@ func listProviders(r *web.Request) (map[string]listedProvider, error) {
 	for _, key := range keys {
 		byProvider[key.ProviderID] = key
 	}
+	linked, err := svc.Accounts.LinkedAccounts(r, orgID)
+	if err != nil {
+		return nil, err
+	}
+	signedIn := map[string]bool{}
+	for _, account := range linked {
+		if account.UserID == models.CurrentUser(r).ID && account.State == accounts.LinkedAccountActive {
+			signedIn[account.ProviderID] = true
+		}
+	}
 
 	now := date.Now(r)
 	listed := map[string]listedProvider{}
@@ -257,14 +270,15 @@ func listProviders(r *web.Request) (map[string]listedProvider, error) {
 		}
 		key := byProvider[provider.ID]
 		listed[provider.ID] = listedProvider{
-			ID:         provider.ID,
-			Name:       provider.Name,
-			Homepage:   provider.Homepage,
-			KeyHint:    provider.KeyHint,
-			DataRegion: string(provider.DataRegion),
-			KeyState:   key.State,
-			Connected:  key.State.Usable(),
-			Checking:   providers.Checking(provider, key, now),
+			ID:          provider.ID,
+			Name:        provider.Name,
+			Homepage:    provider.Homepage,
+			KeyHint:     provider.KeyHint,
+			DataRegion:  string(provider.DataRegion),
+			UsesAccount: provider.UsesAccount(),
+			KeyState:    key.State,
+			Connected:   key.State.Usable() || signedIn[provider.ID],
+			Checking:    providers.Checking(provider, key, now),
 		}
 	}
 

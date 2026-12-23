@@ -184,8 +184,8 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "403":
           description: |
-            The workspace needs a usable provider key (credential_required). The message has the link where
-            a person can add it.
+            The workspace needs a usable provider key, or the key's owner has to sign in to the provider and let
+            the key use their account (credential_required). The message has the link where a person can do it.
           headers:
             X-AR-Call-ID:
               description: The ID of the recorded call. Missing if it couldn't be recorded.
@@ -312,12 +312,15 @@ components:
         price: { $ref: "#/components/schemas/Price" }
         connected:
           type: boolean
-          description: Whether the workspace has a provider key that calls can use. Without one a call answers credential_required.
+          description: |
+            Whether a call with this API key works: the workspace has a provider key, or, for a tool that reads
+            someone's own account such as GitHub, the key's owner signed in and lets it. If not, a call answers
+            credential_required.
         connect_url:
           type: string
           format: uri
           description: |
-            Only when `connected` is false. Give it to a person in the workspace, who can add the key there.
+            Only when `connected` is false. Give it to a person in the workspace, who can add the key or sign in there.
             It names your API key's workspace, so someone in several is asked to switch to the right one.
             Never ask for the key itself.
     ToolDetail:

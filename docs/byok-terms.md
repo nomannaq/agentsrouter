@@ -154,6 +154,11 @@ Verdicts and quotes from each provider's own documents, gathered by research age
 - Also: "or put their API key in your secret store for you." (Which path is yours?) — https://www.hirebase.org/agents
 - Note: §4 expressly allows connected apps to act on the customer's plan, subject to data-use limits, while §6 broadly limits sharing keys and outside account use. The agent guide supports a customer-authorized secret-store flow, and the proposed relay should qualify as a connected app or contractor acting for the customer.
 
+### github — allowed
+- Quote: "through a third party product that accesses GitHub" (§H, API Terms)
+- Source: https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms
+- Note: People sign in through our GitHub App with their own account. Reviewed 2026-12-23.
+
 ### hlrlookup — forbidden
 - Quote: "You may not allow any third party, related or unrelated, to use your account." (§1, What we expect from you)
 - Source: https://www.hlr-lookups.com/en/terms-of-service

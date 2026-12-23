@@ -110,7 +110,7 @@ func CallProblem(ctx context.Context, err error, provider, tool string) (Problem
 			"This workspace has too many calls running. Retry when one of them finishes.", "1"}, true
 	case errors.Is(err, relay.ErrCredentialRequired):
 		return Problem{Status: http.StatusForbidden, Code: "credential_required",
-			Message: "Someone in the workspace must connect this provider first: " + connectURL(ctx, provider, tool)}, true
+			Message: connectMessage(ctx, provider) + connectURL(ctx, provider, tool)}, true
 	case errors.Is(err, relay.ErrBudgetExceeded):
 		return Problem{Status: http.StatusPaymentRequired, Code: "budget_exceeded", Message: budgetMessage(err)}, true
 	case errors.Is(err, relay.ErrProviderTimeout):
@@ -128,6 +128,16 @@ func CallProblem(ctx context.Context, err error, provider, tool string) (Problem
 	default:
 		return Problem{}, false
 	}
+}
+
+// connectMessage says who can fix a missing key or account.
+func connectMessage(ctx context.Context, providerID string) string {
+	provider, _ := services.From(ctx).Catalog.Provider(providerID)
+	if !provider.UsesAccount() {
+		return "Someone in the workspace must connect this provider first: "
+	}
+
+	return "The person who created this API key or connected this app must sign in to " + provider.Name + " and let it use their account: "
 }
 
 const noSuchTool = "No such tool."

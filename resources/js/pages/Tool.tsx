@@ -65,13 +65,7 @@ export default function Tool({ tool, provider, can_manage, linked_workspace }: P
                 {!linked_workspace && <ProviderAccess provider={provider} canManage={can_manage} />}
             </div>
             <p className="max-w-prose text-sm">{tool.description}</p>
-            {!linked_workspace && !provider.connected && (
-                <p className="max-w-prose text-sm text-muted-foreground">
-                    {can_manage
-                        ? `Calls need your own ${provider.name} key.`
-                        : `Calls need a ${provider.name} key. Ask an owner or admin of this workspace to connect it.`}
-                </p>
-            )}
+            {!linked_workspace && <Needs provider={provider} canManage={can_manage} />}
             <div className="flex flex-col gap-6">
                 <Example tool={tool} />
                 <section aria-labelledby="parameters" className="grid gap-2">
@@ -87,6 +81,26 @@ export default function Tool({ tool, provider, can_manage, linked_workspace }: P
                 <Prices tool={tool} provider={provider} />
             </div>
         </>
+    );
+}
+
+/** What is still missing before a call works. */
+function Needs({ provider, canManage }: { provider: CatalogProvider; canManage: boolean }) {
+    if (!provider.uses_account && provider.connected) return null;
+
+    return (
+        <p className="max-w-prose text-sm text-muted-foreground">
+            {provider.uses_account ? (
+                <>
+                    Calls read the {provider.name} account of the person who made the API key or connected the AI app,
+                    and only if they allowed it. <TextLink href="/tools/apps">Choose which may use yours</TextLink>
+                </>
+            ) : canManage ? (
+                `Calls need your own ${provider.name} key.`
+            ) : (
+                `Calls need a ${provider.name} key. Ask an owner or admin of this workspace to connect it.`
+            )}
+        </p>
     );
 }
 

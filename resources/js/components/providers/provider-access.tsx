@@ -1,8 +1,9 @@
-import { usePoll } from '@inertiajs/react';
+import { Link, usePoll } from '@inertiajs/react';
 import { CheckCircleIcon, ClockCircleIcon } from '@solar-icons/react/linear';
 import { useEffect } from 'react';
 
 import { TextLink } from '@/components/text-link';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 import { Connect } from './dialogs';
@@ -14,6 +15,8 @@ export type CatalogProvider = {
     homepage: string;
     key_hint?: string;
     data_region: string;
+    /** People sign in to it on the Apps tab. Then connected is about the person looking. */
+    uses_account: boolean;
     /** Empty when the workspace has no key for the provider. */
     key_state: ProviderKey['state'] | '';
     connected: boolean;
@@ -38,6 +41,19 @@ export function ProviderAccess({ provider, canManage }: { provider: CatalogProvi
     }
     if (!canManage) {
         return <span className="text-sm text-muted-foreground">Not connected</span>;
+    }
+    if (provider.uses_account) {
+        return (
+            <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<Link href="/tools/apps" />}
+                aria-label={`Connect ${provider.name}`}
+            >
+                Connect
+            </Button>
+        );
     }
     if (provider.key_state === 'invalid') {
         return <Connect provider={provider} replace />;

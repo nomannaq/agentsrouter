@@ -53,8 +53,8 @@ function Details({ call }: { call: ShownCall }) {
                     </div>
                     {!call.succeeded && <p className="text-muted-foreground">{failureHelp(call)}</p>}
                     {call.outcome === 'no_provider_key' && (
-                        <TextLink href="/tools/providers" className="w-fit">
-                            Provider keys
+                        <TextLink href={call.tool_url || '/tools'} className="w-fit">
+                            Connect it
                         </TextLink>
                     )}
                     {call.outcome === 'over_budget' && (

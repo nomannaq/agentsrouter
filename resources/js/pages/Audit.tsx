@@ -20,6 +20,8 @@ type AuditEvent = {
     actor_name: string | null;
     target_label: string | null;
     role: string | null;
+    /** Whose account it was, when not the actor's own. */
+    owner_name: string | null;
     budget: BudgetChange | null;
     created_at: string;
 };
@@ -107,6 +109,15 @@ function describe(event: AuditEvent): ReactNode {
             return <>enabled the {named(event.target_label, 'provider')} key</>;
         case 'provider_key.deleted':
             return <>deleted the {named(event.target_label, 'provider')} key</>;
+        case 'account.linked':
+            return <>signed in to {named(event.target_label, 'an app')} for their agents</>;
+        case 'account.unlinked':
+            return (
+                <>
+                    disconnected {event.owner_name == null ? 'their' : <>{named(event.owner_name, '')}’s</>}{' '}
+                    {named(event.target_label, 'app')} account
+                </>
+            );
         case 'budget.set':
         case 'budget.removed':
             return event.budget ? describeBudget(event.budget, event.target_label) : event.action;

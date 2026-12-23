@@ -125,7 +125,7 @@ func Index(r *web.Request) *web.Response {
 
 	listed := []listedProvider{}
 	for _, provider := range svc.Catalog.Providers() {
-		if provider.OwnKeyAllowed() {
+		if provider.OwnKeyAllowed() && !provider.UsesAccount() {
 			listed = append(listed, listedProvider{
 				ID:         provider.ID,
 				Name:       provider.Name,
