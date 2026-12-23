@@ -108,12 +108,7 @@ function AppItem({ app, keys, canManage }: { app: App; keys: Key[]; canManage: b
                     <div className="grid min-w-0 gap-1">
                         <div className="flex flex-wrap items-center gap-2">
                             <h2 className="text-base font-medium">{app.name}</h2>
-                            {account &&
-                                (account.state === 'active' ? (
-                                    <StatusBadge status="active" label="Connected" />
-                                ) : (
-                                    <StatusBadge status="expired" />
-                                ))}
+                            {account && <StatusBadge status={account.state} />}
                         </div>
                         <p className="max-w-prose text-sm text-muted-foreground">{app.access}</p>
                         <p className="text-sm">
