@@ -17,7 +17,7 @@ Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor 
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`, or do both over MCP at `/v1/mcp`, with an API key or by signing in (OAuth); people browse them and connect providers on the Tools page, and find out how to connect an app on Connections. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`, or do both over MCP at `/v1/mcp`, with an API key or by signing in (OAuth); people browse them and connect providers on the Tools page, and find out how to connect an app on Connections. Activity lists every call, whether it worked and what it cost. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -69,7 +69,7 @@ internal/
   money/            the amount type (`Micro`) and `Currency`, shared by every domain
   orgdb/            runs a domain's queries as one org, under row-level security
   accounts/         orgs, members, roles, API keys, connected apps (OAuth), stored provider keys
-  relay/            provider key checks, BYOK forwarding and call records
+  relay/            provider key checks, BYOK forwarding, call records and what Activity shows of them
   billing/          budgets and reservations (reserve / settle / release / expire); (planned) balance, ledger, Stripe top-ups
   security/         (planned) prompt-injection screening of tool results
   oauth/            checks an app that signs someone in: its public details, return address, PKCE. No database
@@ -164,7 +164,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Every money mutation carries an idempotency key with a unique index. Insert with `ON CONFLICT DO NOTHING RETURNING`; never "try and catch the error" (it aborts the transaction).
 - Reserve the catalog's maximum price before forwarding; settle the actual price after; release the rest. A tool with no published price is refused, never served free.
 - Reserve and settle are durable database writes. Never settle from an in-memory queue: a crash would lose the charge. A scheduled sweep ends reservations left behind by a crash as `expired`, which counts the maximum: we reserve just before sending, so most of those calls reached the provider.
-- Every call row stores the price lines it was charged with, not just a catalog version. Prices change with each deploy, and old invoices must stay explainable.
+- Every call row stores what it counted against budgets (`counted_micro`, null only for old rows) and the price lines it was charged with, not just a catalog version. Prices change with each deploy, and old invoices must stay explainable.
 - A response that can't be priced is not charged to the balance (budgets still count it, see below): release the reservation and record an `unpriced` entry.
 - Budgets count what a call may have cost: the actual price when known, the maximum when the request was sent but the answer is missing, unreadable or unpriced, and nothing when it was never sent. A 401, 403, 429 or 503 costs nothing. Only `actualCharge` and `budgetCharge` in `relay/forward.go` decide this.
 - Usage rows are always locked in the same order: reservation, API key, workspace. Another order deadlocks.

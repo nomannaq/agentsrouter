@@ -62,5 +62,5 @@ the linked plans.
 ### Legal and product
 8. **Customer terms, privacy policy and DPA** before launch: we hold customers' provider keys and relay their data. Who drafts them, and do they list providers as sub-processors?
 9. **Should "Request a provider" notify someone** (email or Slack), or is the SQL query enough for now?
-10. **How long to keep `calls` and `reservations`?** Both get a row per call and nothing removes them yet.
+10. **How long to keep `calls` and `reservations`?** Both get a row per call and nothing removes them yet. Activity shows at most the last 30 days, or any one call by its ID.
 11. **Who is told when the queue or the scheduler stops?** The sweep for lost calls then stops too, so their held amounts stay and budgets fill early. Needs monitoring before launch.

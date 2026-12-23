@@ -10,6 +10,7 @@ import (
 )
 
 var (
+	ErrCallNotFound        = errors.New("call not found")
 	ErrToolNotFound        = errors.New("tool not found")
 	ErrInvalidArgs         = errors.New("invalid arguments")
 	ErrUnpriced            = errors.New("tool has no usable price")

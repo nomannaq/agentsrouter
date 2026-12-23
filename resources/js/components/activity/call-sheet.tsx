@@ -1,0 +1,132 @@
+import { type ReactNode, useState } from 'react';
+
+import { CopyButton } from '@/components/copy-button';
+import { ProviderLogo } from '@/components/providers/provider';
+import { TextLink } from '@/components/text-link';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { formatExactly } from '@/lib/dates';
+import { formatMoney } from '@/lib/money';
+import { applies, type PriceLine, priceName } from '@/lib/price-lines';
+
+import { type Call, CallStatus, countedPrice, failure, failureHelp, formatDuration } from './call';
+
+export type ShownCall = Call & {
+    /** Empty when the tool is no longer offered. */
+    tool_url: string;
+    price_lines: PriceLine[];
+};
+
+/** One call beside the list. It is open while there is a call. */
+export function CallSheet({ call, onClose }: { call: ShownCall | null; onClose: () => void }) {
+    // The last call stays in the panel while it closes.
+    const [shown, setShown] = useState(call);
+    if (call && call !== shown) setShown(call);
+
+    return (
+        <Sheet open={call != null} onOpenChange={(open) => !open && onClose()}>
+            <SheetContent className="gap-0 overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+                {shown && <Details call={shown} />}
+            </SheetContent>
+        </Sheet>
+    );
+}
+
+function Details({ call }: { call: ShownCall }) {
+    const money = (micro: number) => formatMoney(micro, call.currency);
+
+    return (
+        <>
+            <SheetHeader className="flex-row items-center gap-3 border-b pr-12">
+                <ProviderLogo id={call.provider_id} name={call.provider_name} />
+                <div className="min-w-0">
+                    <SheetTitle>
+                        {call.tool_url ? <TextLink href={call.tool_url}>{call.tool_name}</TextLink> : call.tool_name}
+                    </SheetTitle>
+                    <SheetDescription>{call.provider_name}</SheetDescription>
+                </div>
+            </SheetHeader>
+            <div className="grid gap-6 p-4">
+                <div className="grid gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <CallStatus call={call} />
+                        <span>{failure(call)}</span>
+                    </div>
+                    {!call.succeeded && <p className="text-muted-foreground">{failureHelp(call)}</p>}
+                </div>
+                <Rows>
+                    <Row label="Call ID">
+                        <span className="font-mono text-xs">{call.id}</span>
+                        <CopyButton text={String(call.id)} what="call ID" label="" variant="ghost" size="icon-sm" />
+                    </Row>
+                    <Row label="Time">{formatExactly(call.created_at)}</Row>
+                    <Row label="App or key">{call.key_name || 'A deleted key'}</Row>
+                    <Row label="Duration">{formatDuration(call.duration_ms)}</Row>
+                    <Row label="Provider status">{call.status ?? 'No answer'}</Row>
+                    <Row label="Prompt injection">Not screened</Row>
+                </Rows>
+                <section aria-labelledby="call-cost" className="grid gap-2">
+                    <h3 id="call-cost" className="font-medium">
+                        Cost
+                    </h3>
+                    <Rows>
+                        <Row label="Counted against budgets">
+                            <span className="font-medium tabular-nums">{countedPrice(call)}</span>
+                        </Row>
+                        <Row label="Most it could cost">
+                            <span className="tabular-nums">{money(call.maximum_micro)}</span>
+                        </Row>
+                    </Rows>
+                    <p className="text-muted-foreground">{costHelp(call)}</p>
+                </section>
+                <section aria-labelledby="call-prices" className="grid gap-2">
+                    <h3 id="call-prices" className="font-medium">
+                        Prices at the time
+                    </h3>
+                    <Rows>
+                        {call.price_lines.map((line) => (
+                            <Row
+                                key={line.name}
+                                label={
+                                    <>
+                                        <span className="block text-foreground">{priceName(line.name)}</span>
+                                        <span className="text-xs">{applies(line)}</span>
+                                    </>
+                                }
+                            >
+                                <span className="tabular-nums">{money(line.amount_micro)}</span>
+                            </Row>
+                        ))}
+                    </Rows>
+                </section>
+                <p className="text-xs text-muted-foreground">
+                    We don’t store what was sent or what came back, so they can’t be shown here.
+                </p>
+            </div>
+        </>
+    );
+}
+
+function costHelp({ actual_micro, counted_micro, provider_name }: Call) {
+    if (counted_micro == null) return 'This call was made before we recorded this.';
+    if (actual_micro != null) {
+        return counted_micro === 0
+            ? 'Nothing in this answer has a price, so it counts nothing.'
+            : `${provider_name} bills you for the call itself, and its price for you may differ.`;
+    }
+    return counted_micro === 0
+        ? 'The call never reached the provider, so it counts nothing.'
+        : 'We couldn’t work out the price from the answer, so the most it could cost is counted.';
+}
+
+function Rows({ children }: { children: ReactNode }) {
+    return <dl className="divide-y rounded-lg border">{children}</dl>;
+}
+
+function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
+    return (
+        <div className="flex min-h-10 items-center justify-between gap-4 px-3 py-1.5">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="flex min-w-0 items-center gap-1 text-right wrap-anywhere">{children}</dd>
+        </div>
+    );
+}
