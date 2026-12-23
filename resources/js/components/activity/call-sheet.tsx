@@ -8,7 +8,7 @@ import { formatExactly } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { applies, type PriceLine, priceName } from '@/lib/price-lines';
 
-import { type Call, CallStatus, countedPrice, failure, failureHelp, duration, refused } from './call';
+import { type Call, CallStatus, countedPrice, duration, failure, failureHelp, refused } from './call';
 
 export type ShownCall = Call & {
     /** Empty when the tool is no longer offered. */
