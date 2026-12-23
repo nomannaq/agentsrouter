@@ -90,7 +90,7 @@ func (s *Service) PutProviderKey(ctx context.Context, orgID int64, actor Actor, 
 		if row.Inserted {
 			action = AuditProviderKeyCreated
 		}
-		return recordProviderKey(ctx, orgID, actor.UserID, action, row.ID, providerID)
+		return recordProvider(ctx, orgID, actor.UserID, action, row.ID, providerID)
 	})
 	if err != nil {
 		return 0, fmt.Errorf("accounts: put provider key: %w", err)
@@ -192,7 +192,7 @@ func changeProviderKeyState(ctx context.Context, orgID int64, actor Actor, id in
 			where id = ? and org_id = ? and state = any(?)
 			returning provider_id`, string(to), date.Now(ctx), id, orgID, from)
 		if err == nil {
-			return recordProviderKey(ctx, orgID, actor.UserID, action, id, providerID)
+			return recordProvider(ctx, orgID, actor.UserID, action, id, providerID)
 		}
 		if !db.IsNotFound(err) {
 			return err
@@ -230,7 +230,7 @@ func (s *Service) DeleteProviderKey(ctx context.Context, orgID int64, actor Acto
 		if err != nil {
 			return err
 		}
-		return recordProviderKey(ctx, orgID, actor.UserID, AuditProviderKeyDeleted, id, providerID)
+		return recordProvider(ctx, orgID, actor.UserID, AuditProviderKeyDeleted, id, providerID)
 	})
 	if err != nil {
 		return fmt.Errorf("accounts: delete provider key: %w", err)

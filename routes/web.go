@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/activity"
+	"app/handlers/apps"
 	"app/handlers/audit"
 	"app/handlers/authorizations"
 	"app/handlers/budgets"
@@ -116,6 +117,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Get("/tools", tools.Index).Name("tools").WithHead(head.Head{Title: "Tools"})
 		route.Get("/tools/{provider}/{tool}", tools.Show).Name("tools.show")
+		route.Get("/tools/apps", apps.Index).Name("apps").WithHead(head.Head{Title: "Apps"})
+		// Signing in at an app such as GitHub: Store goes there and Callback comes back.
+		route.Post("/tools/apps/{provider}", apps.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("sign-in-to-app"))
+		route.Get("/tools/apps/{provider}/callback", apps.Callback).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("sign-in-to-app-back"))
+		route.Patch("/tools/apps/{id}", apps.Update).Where("id", routing.Number)
+		route.Delete("/tools/apps/{id}", apps.Destroy).Where("id", routing.Number)
 		route.Middleware(providers.NoStore{}).Group(func(route *routing.Router) {
 			route.Get("/tools/providers", providers.Index).Name("providers").WithHead(head.Head{Title: "Providers"})
 			route.Post("/tools/providers", providers.Store).

@@ -14,6 +14,9 @@ const (
 	AuthHeader AuthType = "header"
 	AuthQuery  AuthType = "query"
 	AuthBasic  AuthType = "basic"
+	// AuthAccount is a bearer token from a person signing in to their own
+	// account at the provider, such as GitHub. Nobody pastes a key.
+	AuthAccount AuthType = "account"
 )
 
 type BasicSecret string
@@ -70,6 +73,7 @@ const (
 	CategorySocial            Category = "social"             // posts, profiles and metrics from social platforms
 	CategoryFinance           Category = "finance"            // stock, crypto and financial market data
 	CategoryLocation          Category = "location"           // places, local businesses, maps, IP lookup, weather
+	CategoryCode              Category = "code"               // issues, pull requests and repositories
 )
 
 // Categories lists every category.
@@ -77,6 +81,7 @@ func Categories() []Category {
 	return []Category{
 		CategorySearch, CategoryScraping, CategoryScreenshots, CategoryPeople, CategoryEmailVerification,
 		CategoryPhone, CategoryCompanies, CategoryEcommerce, CategorySocial, CategoryFinance, CategoryLocation,
+		CategoryCode,
 	}
 }
 
@@ -105,6 +110,8 @@ func (c Category) Label() string {
 		return "Finance & markets"
 	case CategoryLocation:
 		return "Places, maps & IP"
+	case CategoryCode:
+		return "Code & issues"
 	default:
 		return ""
 	}
@@ -145,8 +152,14 @@ type Provider struct {
 	DataRegionSource string    `yaml:"data_region_source"`
 	Approval         Approval  `json:"-"`
 	KeyCheck         *KeyCheck `yaml:"key_check" json:"-"`
-	Tools            []Tool
+	// Access tells people what an app they sign in to lets their agents see.
+	// Only providers with AuthAccount have it.
+	Access string
+	Tools  []Tool
 }
+
+// UsesAccount reports whether people sign in to the provider instead of saving a key.
+func (p Provider) UsesAccount() bool { return p.Auth.Type == AuthAccount }
 
 type Approval struct {
 	BYOK           BYOK   `yaml:"byok" json:"-"`
@@ -225,8 +238,11 @@ type Pricing struct {
 	Source     string
 	VerifiedAt string `yaml:"verified_at"`
 	Currency   money.Currency
-	Cost       []PriceLine `json:"-"`
-	Price      []PriceLine
+	// Free is a tool the provider doesn't charge for. It has no lines, so that a
+	// forgotten price is never served free by accident.
+	Free  bool
+	Cost  []PriceLine `json:"-"`
+	Price []PriceLine
 }
 
 type PriceLine struct {

@@ -8,6 +8,10 @@ the linked plans.
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-23 | **People link their own account at an app; nobody else can use it.** A shared account would let every agent in the workspace read one person's private data. Sharing can come later, as a choice. Starting with GitHub, read only. | `internal/accounts/linked_accounts.go` |
+| 2026-12-23 | **An app's tools are ordinary catalog entries on its normal API,** with a little code per app for signing in. Passing calls on to the app's own MCP server would bring tools we haven't reviewed or described, and errors, limits and Activity would work differently. | `internal/linking`, catalog |
+| 2026-12-23 | **Disconnecting cancels one token, not the person's whole permission at GitHub,** which would also disconnect them in their other workspaces. We delete the refresh token, so nothing can use what is left. | `internal/linking/github.go` |
+| 2026-12-23 | **No customer gets apps before screening works and keys can be limited to chosen tools.** An issue anyone can write could otherwise tell an agent to send private data out through another tool. Apps stay off in production until then. | Environment |
 | 2026-12-23 | **“Connections” are the apps people connect; provider keys are the Providers tab of Tools.** Tools and the old Connections page repeated each other, and people look for “how do I use this in Claude” under Connections. API keys stay a page of their own, for code and for apps that can't sign in. | Dashboard menu |
 | 2026-12-22 | **We are our own OAuth server for connected apps,** with the authorization code flow and PKCE only. Laravel Go has none; `ory/fosite` had its last release in December 2024 and lacks Client ID Metadata Documents; `zitadel/oidc` is built for full OpenID Connect; an outside service would hold our customers' sign-ins. | `internal/accounts/oauth.go` |
 | 2026-12-22 | **A connected app is a row in `api_keys`,** so budgets, limits and call records need no second kind of caller. The same person connecting the same app again keeps the row and its budget. | `api_keys.kind` |

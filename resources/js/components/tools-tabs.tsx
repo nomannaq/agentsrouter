@@ -5,12 +5,13 @@ import { cn } from '@/lib/utils';
 const tabs = [
     { title: 'Tools', url: '/tools' },
     { title: 'Providers', url: '/tools/providers' },
+    { title: 'Apps', url: '/tools/apps' },
 ] as const;
 
-/** The two views of the Tools page: what agents can call, and the provider keys that make it work. */
+/** The views of the Tools page: what agents can call, and the provider keys and accounts that make it work. */
 export function ToolsTabs({ active }: { active: (typeof tabs)[number]['title'] }) {
     return (
-        <nav aria-label="Tools and providers" className="flex gap-6 border-b">
+        <nav aria-label="Tools, providers and apps" className="flex gap-6 border-b">
             {tabs.map(({ title, url }) => (
                 <Link
                     key={url}

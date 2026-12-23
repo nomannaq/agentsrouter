@@ -23,8 +23,8 @@ func (lookupFunc) ReportUse(context.Context, int64, relay.Credential, catalog.Ke
 	return nil
 }
 
-func (f lookupFunc) ProviderKey(ctx context.Context, orgID int64, providerID string) (relay.Credential, error) {
-	return f(ctx, orgID, providerID)
+func (f lookupFunc) Credential(ctx context.Context, orgID, _ int64, provider catalog.Provider) (relay.Credential, error) {
+	return f(ctx, orgID, provider.ID)
 }
 
 func TestForwardConcurrencyLimit(t *testing.T) {
@@ -135,12 +135,12 @@ func TestForwardOrgLimit(t *testing.T) {
 func TestForwardReleasesSlotOnError(t *testing.T) {
 	client, req, cred := fixture(t)
 	var lookups int
-	credentials := lookupFunc(func(ctx context.Context, orgID int64, providerID string) (relay.Credential, error) {
+	credentials := lookupFunc(func(ctx context.Context, orgID int64, _ string) (relay.Credential, error) {
 		lookups++
 		if lookups == 1 {
 			return relay.Credential{}, relay.ErrNoCredential
 		}
-		return cred.ProviderKey(ctx, orgID, providerID)
+		return cred.Credential(ctx, orgID, 0, catalog.Provider{})
 	})
 	svc, _ := serverWithLimit(t, provider(), credentials, 1, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"results":[]}`)

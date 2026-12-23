@@ -1,0 +1,181 @@
+id: github
+name: GitHub
+homepage: https://github.com
+base_url: https://api.github.com
+auth: { type: account }
+access: Reads issues, pull requests with their changed code, and basic repository details. It can't change anything.
+data_region: unknown
+# GitHub's API terms cover use "through a third party product that accesses GitHub", on the person's own account.
+approval:
+  byok: allowed
+  byok_evidence: https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms
+  reviewed_at: 2026-12-23
+# Parameters are from GitHub's API description of version 2026-03-10
+# (https://github.com/github/rest-api-description). GitHub refuses requests without a User-Agent.
+# Defaults are smaller than GitHub's 30 results: an issue is about 5 KB and a pull request about 20 KB.
+#
+# Left out: everything that writes, files and commits (they need the Contents permission),
+# and the less common filters (milestone, type, issue_field_values, mentioned, since).
+tools:
+  - id: search-issues
+    name: Search issues and pull requests
+    description: "Search GitHub issues or pull requests by words, repository, author, label or state, across every repository you can see. Returns titles, text and links."
+    category: code
+    method: GET
+    path: /search/issues
+    timeout: 30s
+    guard: scan
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: agentsrouter
+      X-GitHub-Api-Version: "2026-03-10"
+    params:
+      - { name: q, type: string, required: true, max_length: 256, description: "Search words and GitHub qualifiers. Must contain is:issue or is:pull-request, such as: login bug is:issue is:open repo:owner/name" }
+      - { name: sort, type: string, enum: [created, updated, comments], description: "Order by. Leave it out for the best match first" }
+      - { name: order, type: string, enum: [desc, asc], default: desc, description: "Direction, when sort is set" }
+      - { name: per_page, type: integer, min: 1, max: 100, default: 10, description: "Results per page" }
+      - { name: page, type: integer, min: 1, max: 1000, default: 1, description: "Page of results" }
+    example: { q: "login bug is:issue is:open repo:cli/cli" }
+    pricing: { free: true, currency: USD, source: "https://docs.github.com/en/rest/search/search?apiVersion=2026-03-10#search-issues-and-pull-requests", verified_at: 2026-12-23 }
+  - id: list-repositories
+    name: List repositories
+    description: "List the GitHub repositories your account can open, with their owner, description and last update."
+    category: code
+    method: GET
+    path: /user/repos
+    timeout: 30s
+    guard: scan
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: agentsrouter
+      X-GitHub-Api-Version: "2026-03-10"
+    params:
+      - { name: visibility, type: string, enum: [all, public, private], default: all, description: "Which repositories" }
+      - { name: sort, type: string, enum: [updated, pushed, created, full_name], default: updated, description: "Order by" }
+      - { name: per_page, type: integer, min: 1, max: 100, default: 10, description: "Results per page" }
+      - { name: page, type: integer, min: 1, max: 1000, default: 1, description: "Page of results" }
+    example: { sort: updated }
+    pricing: { free: true, currency: USD, source: "https://docs.github.com/en/rest/repos/repos?apiVersion=2026-03-10#list-repositories-for-the-authenticated-user", verified_at: 2026-12-23 }
+  - id: list-issues
+    name: List issues
+    description: "List the issues of one GitHub repository, newest first. Pull requests are included and have a pull_request field."
+    category: code
+    method: GET
+    path: /repos/{owner}/{repo}/issues
+    timeout: 30s
+    guard: scan
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: agentsrouter
+      X-GitHub-Api-Version: "2026-03-10"
+    params:
+      - { name: owner, type: string, required: true, max_length: 100, description: "Account or organisation that owns the repository" }
+      - { name: repo, type: string, required: true, max_length: 100, description: "Repository name, without the owner" }
+      - { name: state, type: string, enum: [open, closed, all], default: open, description: "State" }
+      - { name: labels, type: string, max_length: 500, description: "Only with all of these labels, separated by commas" }
+      - { name: assignee, type: string, max_length: 100, description: "Only assigned to this user. none: assigned to nobody" }
+      - { name: sort, type: string, enum: [created, updated, comments], default: created, description: "Order by" }
+      - { name: direction, type: string, enum: [desc, asc], default: desc, description: "Direction" }
+      - { name: per_page, type: integer, min: 1, max: 100, default: 10, description: "Results per page" }
+      - { name: page, type: integer, min: 1, max: 1000, default: 1, description: "Page of results" }
+    example: { owner: cli, repo: cli, labels: bug }
+    pricing: { free: true, currency: USD, source: "https://docs.github.com/en/rest/issues/issues?apiVersion=2026-03-10#list-repository-issues", verified_at: 2026-12-23 }
+  - id: get-issue
+    name: Read an issue
+    description: "Read one GitHub issue: its text, state, labels, author and assignees. Its comments are a separate tool."
+    category: code
+    method: GET
+    path: /repos/{owner}/{repo}/issues/{issue_number}
+    timeout: 30s
+    guard: scan
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: agentsrouter
+      X-GitHub-Api-Version: "2026-03-10"
+    params:
+      - { name: owner, type: string, required: true, max_length: 100, description: "Account or organisation that owns the repository" }
+      - { name: repo, type: string, required: true, max_length: 100, description: "Repository name, without the owner" }
+      - { name: issue_number, type: integer, required: true, min: 1, max: 9999999999, description: "Number of the issue" }
+    example: { owner: cli, repo: cli, issue_number: 15394 }
+    pricing: { free: true, currency: USD, source: "https://docs.github.com/en/rest/issues/issues?apiVersion=2026-03-10#get-an-issue", verified_at: 2026-12-23 }
+  - id: list-comments
+    name: List comments
+    description: "Read the comments on a GitHub issue or pull request, oldest first. Comments on single lines of code are not included."
+    category: code
+    method: GET
+    path: /repos/{owner}/{repo}/issues/{issue_number}/comments
+    timeout: 30s
+    guard: scan
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: agentsrouter
+      X-GitHub-Api-Version: "2026-03-10"
+    params:
+      - { name: owner, type: string, required: true, max_length: 100, description: "Account or organisation that owns the repository" }
+      - { name: repo, type: string, required: true, max_length: 100, description: "Repository name, without the owner" }
+      - { name: issue_number, type: integer, required: true, min: 1, max: 9999999999, description: "Number of the issue or pull request" }
+      - { name: per_page, type: integer, min: 1, max: 100, default: 20, description: "Results per page" }
+      - { name: page, type: integer, min: 1, max: 1000, default: 1, description: "Page of results" }
+    example: { owner: cli, repo: cli, issue_number: 15394 }
+    pricing: { free: true, currency: USD, source: "https://docs.github.com/en/rest/issues/comments?apiVersion=2026-03-10#list-issue-comments", verified_at: 2026-12-23 }
+  - id: list-pull-requests
+    name: List pull requests
+    description: "List the pull requests of one GitHub repository, newest first, with their branches and state. Each is long, so ask for a few at a time."
+    category: code
+    method: GET
+    path: /repos/{owner}/{repo}/pulls
+    timeout: 30s
+    guard: scan
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: agentsrouter
+      X-GitHub-Api-Version: "2026-03-10"
+    params:
+      - { name: owner, type: string, required: true, max_length: 100, description: "Account or organisation that owns the repository" }
+      - { name: repo, type: string, required: true, max_length: 100, description: "Repository name, without the owner" }
+      - { name: state, type: string, enum: [open, closed, all], default: open, description: "State" }
+      - { name: base, type: string, max_length: 255, description: "Only into this branch" }
+      - { name: sort, type: string, enum: [created, updated, popularity, long-running], default: created, description: "Order by" }
+      - { name: direction, type: string, enum: [desc, asc], default: desc, description: "Direction" }
+      - { name: per_page, type: integer, min: 1, max: 100, default: 5, description: "Results per page" }
+      - { name: page, type: integer, min: 1, max: 1000, default: 1, description: "Page of results" }
+    example: { owner: cli, repo: cli }
+    pricing: { free: true, currency: USD, source: "https://docs.github.com/en/rest/pulls/pulls?apiVersion=2026-03-10#list-pull-requests", verified_at: 2026-12-23 }
+  - id: get-pull-request
+    name: Read a pull request
+    description: "Read one GitHub pull request: its text, branches, state, and whether it can be merged. Its changed files are a separate tool."
+    category: code
+    method: GET
+    path: /repos/{owner}/{repo}/pulls/{pull_number}
+    timeout: 30s
+    guard: scan
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: agentsrouter
+      X-GitHub-Api-Version: "2026-03-10"
+    params:
+      - { name: owner, type: string, required: true, max_length: 100, description: "Account or organisation that owns the repository" }
+      - { name: repo, type: string, required: true, max_length: 100, description: "Repository name, without the owner" }
+      - { name: pull_number, type: integer, required: true, min: 1, max: 9999999999, description: "Number of the pull request" }
+    example: { owner: cli, repo: cli, pull_number: 1 }
+    pricing: { free: true, currency: USD, source: "https://docs.github.com/en/rest/pulls/pulls?apiVersion=2026-03-10#get-a-pull-request", verified_at: 2026-12-23 }
+  - id: list-pull-request-files
+    name: List changed files
+    description: "List the files a GitHub pull request changes, with the changed lines of code of each."
+    category: code
+    method: GET
+    path: /repos/{owner}/{repo}/pulls/{pull_number}/files
+    timeout: 30s
+    guard: scan
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: agentsrouter
+      X-GitHub-Api-Version: "2026-03-10"
+    params:
+      - { name: owner, type: string, required: true, max_length: 100, description: "Account or organisation that owns the repository" }
+      - { name: repo, type: string, required: true, max_length: 100, description: "Repository name, without the owner" }
+      - { name: pull_number, type: integer, required: true, min: 1, max: 9999999999, description: "Number of the pull request" }
+      - { name: per_page, type: integer, min: 1, max: 100, default: 10, description: "Results per page" }
+      - { name: page, type: integer, min: 1, max: 1000, default: 1, description: "Page of results" }
+    example: { owner: cli, repo: cli, pull_number: 1 }
+    pricing: { free: true, currency: USD, source: "https://docs.github.com/en/rest/pulls/pulls?apiVersion=2026-03-10#list-pull-requests-files", verified_at: 2026-12-23 }

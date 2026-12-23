@@ -23,6 +23,10 @@ import (
 
 const maxResponseBody = 10 << 20
 
+// accountTimeout is the time to find a linked account. It is longer than for a
+// provider key, because the app may have to give us a new token first.
+const accountTimeout = 15 * time.Second
+
 // ForwardRequest identifies a tool call. OrgID and APIKeyID come from the
 // verified credential. Args is the caller's raw JSON object.
 type ForwardRequest struct {
@@ -41,7 +45,7 @@ type ForwardResponse struct {
 }
 
 // Forward validates and prices a tool call, sends it using the workspace's
-// provider key, and records the attempt. It withholds the result if recording fails.
+// provider key or the linked account, and records the attempt. It withholds the result if recording fails.
 // It also records a call refused with ErrCredentialRequired or ErrBudgetExceeded.
 // The other refusals leave no record: a broken agent could fill the table with them.
 // Errors may wrap ErrToolNotFound, ErrInvalidArgs, ErrUnpriced,
@@ -69,7 +73,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if err != nil {
 		return ForwardResponse{}, invalidArgs(err)
 	}
-	if len(tool.Pricing.Price) == 0 {
+	if len(tool.Pricing.Price) == 0 && !tool.Pricing.Free {
 		return ForwardResponse{}, ErrUnpriced
 	}
 	maximum, err := catalog.MaxCharge(tool.Pricing.Price, args)
@@ -88,8 +92,12 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if s.credentials == nil {
 		return ForwardResponse{}, errors.New("relay: no credentials configured")
 	}
-	queryCtx, cancelQuery := context.WithTimeout(ctx, s.queryTimeout)
-	cred, err := s.credentials.ProviderKey(queryCtx, req.OrgID, req.ProviderID)
+	lookupTimeout := s.queryTimeout
+	if provider.UsesAccount() {
+		lookupTimeout = accountTimeout
+	}
+	queryCtx, cancelQuery := context.WithTimeout(ctx, lookupTimeout)
+	cred, err := s.credentials.Credential(queryCtx, req.OrgID, req.APIKeyID, provider)
 	queryErr := queryCtx.Err()
 	cancelQuery()
 	if errors.Is(err, ErrNoCredential) {
@@ -137,7 +145,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if outcome == outcomeCompleted {
 		// A lost report is harmless. The next call reports again.
 		req.Args = nil
-		key := Credential{ID: cred.ID, Revision: cred.Revision}
+		key := Credential{ID: cred.ID, Revision: cred.Revision, Account: cred.Account}
 		status := callKeyStatus(resp.Status)
 		s.reports.Go(func() { s.reportUse(ctx, req, key, status) })
 	}
@@ -270,10 +278,11 @@ type keyUse struct {
 
 func (s *Service) reportUse(ctx context.Context, req ForwardRequest, cred Credential, status catalog.KeyStatus) {
 	s.reportMu.Lock()
-	use := s.keyUses[cred.ID]
+	stored := credentialKey{account: cred.Account, id: cred.ID}
+	use := s.keyUses[stored]
 	if use == nil {
 		use = &keyUse{}
-		s.keyUses[cred.ID] = use
+		s.keyUses[stored] = use
 	}
 	s.reportMu.Unlock()
 

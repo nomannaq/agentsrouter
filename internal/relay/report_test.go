@@ -48,7 +48,7 @@ func TestReportUseThrottlesSuccessfulReports(t *testing.T) {
 			reporter.fail = step.fail
 			cred.Revision = step.revision
 			if step.expire {
-				s.keyUses[cred.ID].at = time.Now().Add(-time.Minute)
+				s.keyUses[credentialKey{id: cred.ID}].at = time.Now().Add(-time.Minute)
 			}
 			s.reportUse(t.Context(), req, cred, step.status)
 			if reporter.calls != step.want {
@@ -76,8 +76,8 @@ func TestReportUseSkipsWhileAReportIsInFlight(t *testing.T) {
 	reporter := &useReporter{}
 	s := New(nil, reporter, nil, 1)
 	cred := Credential{ID: 1, Revision: 1}
-	s.keyUses[cred.ID] = &keyUse{}
-	s.keyUses[cred.ID].mu.Lock() // a report is in flight
+	s.keyUses[credentialKey{id: cred.ID}] = &keyUse{}
+	s.keyUses[credentialKey{id: cred.ID}].mu.Lock() // a report is in flight
 	done := make(chan struct{})
 	go func() {
 		s.reportUse(t.Context(), ForwardRequest{OrgID: 1}, cred, catalog.KeyValid)
@@ -98,7 +98,7 @@ func TestReportUseSkipsWhileAReportIsInFlight(t *testing.T) {
 		t.Fatal("a rejection skipped the report in flight instead of waiting")
 	case <-time.After(50 * time.Millisecond):
 	}
-	s.keyUses[cred.ID].mu.Unlock()
+	s.keyUses[credentialKey{id: cred.ID}].mu.Unlock()
 	<-rejected
 	if reporter.calls != 1 {
 		t.Errorf("report attempts = %d, want 1 (the rejection)", reporter.calls)

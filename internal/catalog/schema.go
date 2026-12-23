@@ -26,7 +26,7 @@ const segmentPattern = `^[^./\\%?#\x00-\x1f\x7f][^/\\%?#\x00-\x1f\x7f]*$`
 func (t Tool) InputSchema() Schema {
 	schema := objectSchema(t.Params)
 	for _, match := range placeholder.FindAllStringSubmatch(t.Path, -1) {
-		if param, ok := schema.Properties[match[1]]; ok {
+		if param, ok := schema.Properties[match[1]]; ok && param.Type == string(ParamString) {
 			param.Pattern = segmentPattern
 			schema.Properties[match[1]] = param
 		}

@@ -8,21 +8,26 @@ import (
 	"app/internal/accounts"
 	"app/internal/billing"
 	"app/internal/catalog"
+	"app/internal/linking"
 	"app/internal/money"
 	"app/internal/relay"
 )
 
-// RelayCredentials adapts stored workspace keys to the relay's credential port.
-func RelayCredentials(a *accounts.Service) relay.Credentials {
-	return relayCredentials{accounts: a}
+// RelayCredentials adapts stored workspace keys and linked accounts to the relay's credential port.
+func RelayCredentials(a *accounts.Service, l *linking.Service) relay.Credentials {
+	return relayCredentials{accounts: a, refresh: refreshAccess(l)}
 }
 
 type relayCredentials struct {
 	accounts *accounts.Service
+	refresh  accounts.RefreshAccess
 }
 
-func (c relayCredentials) ProviderKey(ctx context.Context, orgID int64, providerID string) (relay.Credential, error) {
-	key, err := c.accounts.ProviderKeyForCall(ctx, orgID, providerID)
+func (c relayCredentials) Credential(ctx context.Context, orgID, apiKeyID int64, provider catalog.Provider) (relay.Credential, error) {
+	if provider.UsesAccount() {
+		return c.linkedAccount(ctx, orgID, apiKeyID, provider.ID)
+	}
+	key, err := c.accounts.ProviderKeyForCall(ctx, orgID, provider.ID)
 	switch {
 	case errors.Is(err, accounts.ErrProviderKeyNotFound),
 		errors.Is(err, accounts.ErrProviderKeyUnusable),
@@ -34,7 +39,23 @@ func (c relayCredentials) ProviderKey(ctx context.Context, orgID int64, provider
 	return relay.Credential{ID: key.ID, Revision: key.CredentialRevision, Secret: key.Secret}, nil
 }
 
+func (c relayCredentials) linkedAccount(ctx context.Context, orgID, apiKeyID int64, providerID string) (relay.Credential, error) {
+	account, err := c.accounts.LinkedAccountForCall(ctx, orgID, apiKeyID, providerID, c.refresh)
+	switch {
+	case errors.Is(err, accounts.ErrLinkedAccountNotFound), errors.Is(err, accounts.ErrLinkedAccountExpired):
+		return relay.Credential{}, relay.ErrNoCredential
+	case errors.Is(err, accounts.ErrRefreshFailed):
+		return relay.Credential{}, fmt.Errorf("%w: %w", relay.ErrProviderUnreachable, err)
+	case err != nil:
+		return relay.Credential{}, err
+	}
+	return relay.Credential{ID: account.ID, Revision: account.CredentialRevision, Account: true, Secret: account.Secret}, nil
+}
+
 func (c relayCredentials) ReportUse(ctx context.Context, orgID int64, cred relay.Credential, status catalog.KeyStatus) error {
+	if cred.Account {
+		return c.accounts.RecordLinkedAccountUse(ctx, orgID, cred.ID, cred.Revision, status)
+	}
 	return c.accounts.RecordProviderKeyUse(ctx, orgID, cred.ID, cred.Revision, status)
 }
 

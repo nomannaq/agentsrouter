@@ -97,7 +97,7 @@ func TestToolsAreListed(t *testing.T) {
 func TestUnknownToolFiltersAreRefused(t *testing.T) {
 	f := newToolFixture(t)
 	const unknownCategory = "Unknown category. Use search, scraping, screenshots, people, email-verification, phone, " +
-		"companies, ecommerce, social, finance or location."
+		"companies, ecommerce, social, finance, location or code."
 	for query, message := range map[string]string{
 		"?categorie=people":              "Unknown filter. Use q, category, data_region, provider or connected.",
 		"?category=persons":              unknownCategory,

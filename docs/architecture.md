@@ -14,7 +14,8 @@ Green is built, grey is planned, orange is an open decision. The source is an Er
   - `relay` runs one call: resolve the tool, pick a credential, forward, screen, settle. It reaches `billing` and `security` only through interfaces that `services` connects.
   - `catalog` describes tools and prices, from `internal/catalog/tools/*.yaml` built into the program.
   - `injectors` add the credential in the shape each provider expects.
-  - `accounts` holds orgs, members, roles, API keys, connected apps and stored provider keys.
+  - `accounts` holds orgs, members, roles, API keys, connected apps, stored provider keys and the accounts people linked.
+  - `linking` signs people in to apps such as GitHub, and refreshes that access; `accounts` stores it.
   - `oauth` checks an app that wants to sign someone in, before `accounts` connects it.
   - `billing` holds balance, ledger, budgets and top-ups.
   - `security` screens tool results for prompt injection, using detectors that run in the EU.

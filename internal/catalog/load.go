@@ -111,6 +111,9 @@ func normalize(p *Provider) {
 	for i := range p.Tools {
 		p.Tools[i].ProviderID = p.ID
 		normalizeParams(p.Tools[i].Params)
+		if p.Tools[i].Pricing.Free && p.Tools[i].Pricing.Price == nil {
+			p.Tools[i].Pricing.Price = []PriceLine{} // so that JSON says [] and not null
+		}
 		for name, value := range p.Tools[i].Fixed {
 			p.Tools[i].Fixed[name] = normalizeValue(value)
 		}
@@ -141,6 +144,16 @@ func normalizeValue(v any) any {
 		}
 	}
 	return v
+}
+
+// Without returns the catalog without some providers, such as those people
+// can't sign in to because this server isn't set up for it.
+func (c *Catalog) Without(ids ...string) *Catalog {
+	providers := maps.Clone(c.providers)
+	for _, id := range ids {
+		delete(providers, id)
+	}
+	return &Catalog{providers: providers}
 }
 
 // Tools returns copies ordered by provider ID, then by position in the file.

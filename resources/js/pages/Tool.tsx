@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatMoney } from '@/lib/money';
 import { applies, type PriceLine, priceName } from '@/lib/price-lines';
-import type { ListedTool } from '@/pages/Tools';
+import { isFree, type ListedTool } from '@/pages/Tools';
 
 type Param = {
     /** Nested parameters are named like place.city or urls[]. */
@@ -65,13 +65,7 @@ export default function Tool({ tool, provider, can_manage, linked_workspace }: P
                 {!linked_workspace && <ProviderAccess provider={provider} canManage={can_manage} />}
             </div>
             <p className="max-w-prose text-sm">{tool.description}</p>
-            {!linked_workspace && !provider.connected && (
-                <p className="max-w-prose text-sm text-muted-foreground">
-                    {can_manage
-                        ? `Calls need your own ${provider.name} key.`
-                        : `Calls need a ${provider.name} key. Ask an owner or admin of this workspace to connect it.`}
-                </p>
-            )}
+            {!linked_workspace && <Needs provider={provider} canManage={can_manage} />}
             <div className="flex flex-col gap-6">
                 <Example tool={tool} />
                 <section aria-labelledby="parameters" className="grid gap-2">
@@ -87,6 +81,26 @@ export default function Tool({ tool, provider, can_manage, linked_workspace }: P
                 <Prices tool={tool} provider={provider} />
             </div>
         </>
+    );
+}
+
+/** What is still missing before a call works. */
+function Needs({ provider, canManage }: { provider: CatalogProvider; canManage: boolean }) {
+    if (!provider.uses_account && provider.connected) return null;
+
+    return (
+        <p className="max-w-prose text-sm text-muted-foreground">
+            {provider.uses_account ? (
+                <>
+                    Calls read the {provider.name} account of the person who made the API key or connected the AI app,
+                    and only if they allowed it. <TextLink href="/tools/apps">Choose which may use yours</TextLink>
+                </>
+            ) : canManage ? (
+                `Calls need your own ${provider.name} key.`
+            ) : (
+                `Calls need a ${provider.name} key. Ask an owner or admin of this workspace to connect it.`
+            )}
+        </p>
     );
 }
 
@@ -196,6 +210,19 @@ function Params({ params }: { params: Param[] }) {
 
 function Prices({ tool, provider }: Pick<Props, 'tool' | 'provider'>) {
     const money = (micro: number) => formatMoney(micro, tool.currency);
+
+    if (isFree(tool)) {
+        return (
+            <section aria-labelledby="price" className="grid gap-2">
+                <h3 id="price" className="text-base font-medium">
+                    Price
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                    Free. {provider.name} doesn’t charge for it, and it counts nothing against your budgets.
+                </p>
+            </section>
+        );
+    }
 
     return (
         <section aria-labelledby="price" className="grid gap-2">

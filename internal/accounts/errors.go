@@ -44,3 +44,14 @@ var (
 	// ErrProviderKeyUnusable means the key is invalid or disabled.
 	ErrProviderKeyUnusable = errors.New("provider key is unusable")
 )
+
+var (
+	// ErrLinkedAccountNotFound means there is no such account, or this key or person can't use it.
+	ErrLinkedAccountNotFound = errors.New("linked account not found")
+	// ErrLinkedAccountExpired means the person has to sign in to the app again.
+	ErrLinkedAccountExpired = errors.New("linked account expired")
+	// ErrAccessRefused means the app doesn't accept the refresh token anymore.
+	ErrAccessRefused = errors.New("access refused by the app")
+	// ErrRefreshFailed means the app couldn't refresh the access now. It may later.
+	ErrRefreshFailed = errors.New("access could not be refreshed")
+)

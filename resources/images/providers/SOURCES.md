@@ -25,6 +25,7 @@ Logos are the providers’ trademarks, used only to identify them.
 | financialdatasets | financialdatasets.svg | <https://www.financialdatasets.ai/favicon.svg> | 2026-12-20 |
 | findymail | findymail.png | <https://app.findymail.com/favicon.ico> | 2026-12-20 |
 | firecrawl | firecrawl.png | <https://www.firecrawl.dev/favicon.png> | 2026-12-20 |
+| github | github.svg | <https://github.githubassets.com/favicons/favicon.svg> | 2026-12-23 |
 | handelsregister | handelsregister.png | <https://handelsregister.ai/favicon.ico> | 2026-12-20 |
 | hasdata | hasdata.svg | <https://hasdata.com/favicon.svg> | 2026-12-20 |
 | hirebase | hirebase.png | <https://www.hirebase.org/apple-icon.png?apple-icon.854dba89.png> | 2026-12-20 |
@@ -89,4 +90,4 @@ The Traject Data product icons and the Findymail icon come from first-party app 
 
 ## Providers without a logo
 
-All 82 providers have a logo.
+All 83 providers have a logo.

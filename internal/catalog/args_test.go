@@ -107,6 +107,17 @@ func TestNestedArgs(t *testing.T) {
 	}
 }
 
+func TestRequestPathTakesNumbers(t *testing.T) {
+	tool := Tool{Path: "/issues/{n}/comments", Params: []Param{{Name: "n", Type: ParamInteger, Required: true, Min: new(int64(1)), Max: new(int64(99))}}}
+	args := parse(t, tool, `{"n":42}`)
+	if path, err := tool.RequestPath(args); err != nil || path != "/issues/42/comments" {
+		t.Errorf("RequestPath = %q, %v", path, err)
+	}
+	if schema := tool.InputSchema().Properties["n"]; schema.Pattern != "" {
+		t.Errorf("a number has the pattern %q", schema.Pattern)
+	}
+}
+
 func TestRequestPathPlaceholder(t *testing.T) {
 	tool := Tool{Path: "/find/{q}"}
 	for _, tc := range []struct{ q, want string }{

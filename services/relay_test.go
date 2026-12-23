@@ -21,16 +21,16 @@ func TestRelayCredentials(t *testing.T) {
 	_, other := tests.VerifiedUser(t, client)
 	svc := tests.Accounts(t)
 	actor := accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}
-	adapter := services.RelayCredentials(svc)
+	adapter := services.RelayCredentials(svc, services.From(ctx).Linking)
 	id, err := svc.PutProviderKey(ctx, org, actor, provider, []byte("synthetic-key"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	tests.InOrg(t, ctx, org)
-	got, err := adapter.ProviderKey(ctx, org, provider)
+	got, err := adapter.Credential(ctx, org, 0, catalog.Provider{ID: provider})
 	defer clear(got.Secret)
 	if err != nil {
-		t.Fatalf("ProviderKey: got error %v, want nil", err)
+		t.Fatalf("Credential: got error %v, want nil", err)
 	}
 	if got.ID != id {
 		t.Errorf("credential ID: got %d, want %d", got.ID, id)
@@ -64,7 +64,7 @@ func TestRelayCredentials(t *testing.T) {
 		{org, "test-provider-b"},
 		{org, "unapproved"},
 	} {
-		key, err := adapter.ProviderKey(ctx, tc.org, tc.provider)
+		key, err := adapter.Credential(ctx, tc.org, 0, catalog.Provider{ID: tc.provider})
 		if !errors.Is(err, relay.ErrNoCredential) {
 			t.Errorf("org %d, provider %q: got error %v, want %v", tc.org, tc.provider, err, relay.ErrNoCredential)
 		}
@@ -87,7 +87,7 @@ func TestRelayCredentials(t *testing.T) {
 		if err := tc.setup(); err != nil {
 			t.Fatalf("set key state to %s: %v", tc.state, err)
 		}
-		key, err := adapter.ProviderKey(ctx, org, provider)
+		key, err := adapter.Credential(ctx, org, 0, catalog.Provider{ID: provider})
 		if !errors.Is(err, relay.ErrNoCredential) {
 			t.Errorf("%s key: got error %v, want %v", tc.state, err, relay.ErrNoCredential)
 		}
@@ -100,7 +100,7 @@ func TestRelayCredentials(t *testing.T) {
 	if _, err := db.Exec(ctx, "update provider_keys set state = ?, key_version = 256 where id = ?", accounts.ProviderKeyUnverified, id); err != nil {
 		t.Fatal(err)
 	}
-	key, err := adapter.ProviderKey(ctx, org, provider)
+	key, err := adapter.Credential(ctx, org, 0, catalog.Provider{ID: provider})
 	if !errors.Is(err, accounts.ErrSealedKey) {
 		t.Errorf("unopenable key: got error %v, want %v", err, accounts.ErrSealedKey)
 	}

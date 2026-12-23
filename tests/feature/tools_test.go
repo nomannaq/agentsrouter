@@ -36,8 +36,8 @@ func (toolCredentials) ReportUse(context.Context, int64, relay.Credential, catal
 	return nil
 }
 
-func (f toolCredentials) ProviderKey(ctx context.Context, orgID int64, provider string) (relay.Credential, error) {
-	return f(ctx, orgID, provider)
+func (f toolCredentials) Credential(ctx context.Context, orgID, _ int64, provider catalog.Provider) (relay.Credential, error) {
+	return f(ctx, orgID, provider.ID)
 }
 
 func toolProvider() catalog.Provider {
@@ -535,7 +535,7 @@ func TestToolCallWithStoredProviderKey(t *testing.T) {
 			}))
 			defer upstream.Close()
 			reported := make(chan error, 1)
-			f.useProvider(provider, upstream, observedToolCredentials{services.RelayCredentials(svc.Accounts), reported})
+			f.useProvider(provider, upstream, observedToolCredentials{services.RelayCredentials(svc.Accounts, svc.Linking), reported})
 			res := f.post("/v1/tools/exa/answer", `{"query":"test question"}`)
 			select {
 			case err := <-reported:

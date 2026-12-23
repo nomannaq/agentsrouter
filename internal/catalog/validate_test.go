@@ -140,6 +140,48 @@ func TestBasicAuthValidation(t *testing.T) {
 	}
 }
 
+func TestAccountAuthValidation(t *testing.T) {
+	account := strings.Replace(valid, "auth: {type: bearer}", "auth: {type: account}\naccess: Reads things", 1)
+	c, err := load(fixture(account))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := c.Provider("demo"); !p.UsesAccount() || p.Auth.ValidKey([]byte("pasted")) {
+		t.Error("an account provider takes a pasted key")
+	}
+	if _, ok := c.Without("demo").Provider("demo"); ok {
+		t.Error("Without kept the provider")
+	}
+	for _, data := range []string{
+		strings.Replace(account, "\naccess: Reads things", "", 1),
+		strings.Replace(account, "access:", "key_hint: Paste it\naccess:", 1),
+		strings.Replace(account, "type: account", "type: account, name: X-Key", 1),
+		strings.Replace(valid, "auth: {type: bearer}", "auth: {type: bearer}\naccess: Reads things", 1),
+	} {
+		if _, err := load(fixture(data)); err == nil {
+			t.Errorf("accepted:\n%s", data[:160])
+		}
+	}
+}
+
+func TestFreeToolValidation(t *testing.T) {
+	head, _, _ := strings.Cut(valid, "      cost: &lines")
+	if _, err := load(fixture(head)); err == nil {
+		t.Error("accepted a tool with no price that isn't marked free")
+	}
+	c, err := load(fixture(head + "      free: true\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, tool, _ := c.Tool("demo", "find")
+	if charge, err := tool.ExampleCharge(); err != nil || charge != 0 || !tool.Pricing.Fixed() {
+		t.Errorf("a free call costs %d, %v", charge, err)
+	}
+	if _, err := load(fixture(valid + "      free: true\n")); err == nil {
+		t.Error("accepted a free tool with a price")
+	}
+}
+
 func TestValidation(t *testing.T) {
 	if _, err := load(fixture(valid)); err != nil {
 		t.Fatal(err)

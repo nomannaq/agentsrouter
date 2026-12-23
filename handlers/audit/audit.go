@@ -22,6 +22,8 @@ type listedEvent struct {
 	ActorName   *string `json:"actor_name"`
 	TargetLabel *string `json:"target_label"`
 	Role        *string `json:"role"`
+	// OwnerName is whose linked account it was, when not the actor's own.
+	OwnerName *string `json:"owner_name"`
 	// Budget is set for budget changes only.
 	Budget    *listedBudgetChange `json:"budget"`
 	CreatedAt time.Time           `json:"created_at"`
@@ -49,7 +51,8 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	for i, row := range rows {
-		if row.TargetLabel == nil || !strings.HasPrefix(string(row.Action), "provider_key.") {
+		aboutProvider := strings.HasPrefix(string(row.Action), "provider_key.") || strings.HasPrefix(string(row.Action), "account.")
+		if row.TargetLabel == nil || !aboutProvider {
 			continue
 		}
 		if provider, ok := svc.Catalog.Provider(*row.TargetLabel); ok {
@@ -81,6 +84,7 @@ func listEvents(rows []accounts.AuditEvent) []listedEvent {
 			ActorName:   row.ActorName,
 			TargetLabel: row.TargetLabel,
 			Role:        role,
+			OwnerName:   row.OwnerName,
 			Budget:      budget,
 			CreatedAt:   row.CreatedAt,
 		})

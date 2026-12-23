@@ -65,7 +65,11 @@ func (t Tool) RequestPath(args Args) (string, error) {
 	}
 	var err error
 	path := placeholder.ReplaceAllStringFunc(t.Path, func(m string) string {
-		s, ok := args.values[m[1:len(m)-1]].(string)
+		value := args.values[m[1:len(m)-1]]
+		if n, ok := value.(int64); ok {
+			return strconv.FormatInt(n, 10)
+		}
+		s, ok := value.(string)
 		if !ok || s == "" || strings.HasPrefix(s, ".") || strings.ContainsAny(s, `/\%?#`) ||
 			strings.IndexFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
 			err = ErrInvalidArgs

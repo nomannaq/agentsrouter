@@ -27,6 +27,11 @@ export type ListedTool = {
     example_charge_micro: number;
 };
 
+/** A tool its provider doesn't charge for. */
+export function isFree({ fixed_price, example_charge_micro }: ListedTool) {
+    return fixed_price && example_charge_micro === 0;
+}
+
 type Filters = { q: string; category: string; connected: boolean; eu: boolean };
 
 type Props = {
@@ -89,8 +94,9 @@ export default function Tools({ tools, total, categories, providers, filters, ca
             <ToolsTabs active="Tools" />
             <div className="dashboard-toolbar">
                 <p className="max-w-prose text-sm text-muted-foreground">
-                    Calls use your own provider keys, so each provider bills you. The prices here count against your
-                    budgets.{!can_manage && ' Ask an owner or admin of this workspace to connect a provider.'}
+                    Calls use your own provider keys and accounts, so each provider bills you. The prices here count
+                    against your budgets.
+                    {!can_manage && ' Ask an owner or admin of this workspace to connect a provider.'}
                 </p>
                 <RequestProvider />
             </div>
@@ -171,7 +177,7 @@ function NoTools({ filters: { q, category, connected, eu } }: { filters: Filters
         return (
             <EmptyState
                 title={`No connected tools${which}`}
-                description="Connect a provider with your own key, and its tools appear here."
+                description="Connect a provider with your own key, or an app with your account, and its tools appear here."
             />
         );
     }
@@ -275,6 +281,8 @@ function ToolRow({
 
 // The price of a tool without a fixed one is the most its example call can cost.
 function ToolPrice({ tool }: { tool: ListedTool }) {
+    if (isFree(tool)) return <div className="text-sm sm:text-right">Free</div>;
+
     return (
         <div className="text-sm whitespace-nowrap tabular-nums sm:text-right">
             {!tool.fixed_price && <span className="text-xs text-muted-foreground">Varies, e.g. </span>}

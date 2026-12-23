@@ -233,6 +233,7 @@ Each YAML's comment says what it leaves out and why. The larger gaps:
 - serpapi: engines other than Google.
 - brave: local POIs.
 - pdl: IP and job title enrichment.
+- github: reading files and commits (needs the Contents permission), and everything that writes.
 - hunter: enrichment endpoints.
 - linkup: structured output (JSON schema object).
 - valyu: proprietary datasets (SEC filings, patents; up to 4.8 credits per result).

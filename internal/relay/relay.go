@@ -29,8 +29,13 @@ type Service struct {
 	queryTimeout time.Duration
 	reports      sync.WaitGroup
 	reportMu     sync.Mutex
-	// One entry per stored key reported by this process.
-	keyUses map[int64]*keyUse
+	// One entry per stored key or linked account reported by this process.
+	keyUses map[credentialKey]*keyUse
+}
+
+type credentialKey struct {
+	account bool
+	id      int64
 }
 
 type toolKey struct{ provider, tool string }
@@ -52,7 +57,7 @@ func New(providers []catalog.Provider, credentials Credentials, budgets Budgets,
 		orgCalls:     max(1, maxCalls/4),
 		slotWait:     250 * time.Millisecond,
 		queryTimeout: 2 * time.Second,
-		keyUses:      make(map[int64]*keyUse),
+		keyUses:      make(map[credentialKey]*keyUse),
 	}
 	for _, p := range providers {
 		s.providers[p.ID] = p
