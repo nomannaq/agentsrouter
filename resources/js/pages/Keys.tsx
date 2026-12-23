@@ -3,6 +3,7 @@ import { AddIcon } from '@solar-icons/react/linear';
 import { useEffect, useRef, useState } from 'react';
 
 import { CopyButton } from '@/components/copy-button';
+import { LastUsed } from '@/components/activity/last-used';
 import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
 import {
@@ -142,7 +143,9 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
                                     {'…'}
                                 </TableCell>
                                 <TableCell>{formatWhen(key.created_at)}</TableCell>
-                                <TableCell>{key.last_used_at ? formatWhen(key.last_used_at) : 'Never'}</TableCell>
+                                <TableCell>
+                                    <LastUsed id={key.id} name={key.name} at={key.last_used_at} />
+                                </TableCell>
                                 <TableCell>
                                     <StatusBadge status={key.revoked_at ? 'revoked' : 'active'} />
                                 </TableCell>

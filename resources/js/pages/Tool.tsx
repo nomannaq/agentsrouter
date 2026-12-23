@@ -8,14 +8,8 @@ import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatMoney } from '@/lib/money';
+import { applies, type PriceLine, priceName } from '@/lib/price-lines';
 import type { ListedTool } from '@/pages/Tools';
-
-type PriceLine = {
-    name: string;
-    amount_micro: number;
-    when?: { param: string; in: string[] };
-    units?: { param: string; free: number; per: number };
-};
 
 type Param = {
     /** Nested parameters are named like place.city or urls[]. */
@@ -198,25 +192,6 @@ function Params({ params }: { params: Param[] }) {
             </TableBody>
         </Table>
     );
-}
-
-function priceName(name: string) {
-    const words = name.replaceAll('_', ' ');
-    return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-function applies({ when, units }: PriceLine) {
-    const parts = [];
-    if (units) {
-        parts.push(units.per === 1 ? 'for each' : `for every ${number.format(units.per)}, or part of it`);
-        if (units.free > 0) parts.push(`after the first ${number.format(units.free)}`);
-        parts.push(`up to your ${units.param}`);
-    } else {
-        parts.push('once per call');
-    }
-    if (when) parts.push(`when ${when.param} is ${when.in.join(' or ')}`);
-    const text = parts.join(', ');
-    return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function Prices({ tool, provider }: Pick<Props, 'tool' | 'provider'>) {

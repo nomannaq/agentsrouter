@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/activity"
 	"app/handlers/audit"
 	"app/handlers/authorizations"
 	"app/handlers/budgets"
@@ -126,7 +127,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(5).WithBucket("request-provider"))
 		route.Get("/connections", connections.Index).Name("connections").WithHead(head.Head{Title: "Connections"})
 		route.Delete("/connections/{id}", connections.Destroy).Where("id", routing.Number)
-		route.Get("/activity", page("Activity")).Name("activity").WithHead(head.Head{Title: "Activity"})
+		route.Get("/activity", activity.Index).Name("activity").WithHead(head.Head{Title: "Activity"})
 		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
 		route.Get("/keys", keys.Index).Name("keys").WithHead(head.Head{Title: "API keys"})
 		route.Post("/keys", keys.Store).

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/pagination"
 
 	"app/internal/catalog"
 	"app/internal/money"
@@ -123,6 +124,14 @@ func TestForwardCountsAgainstBudgets(t *testing.T) {
 			tests.InOrg(t, client.Context(), req.OrgID)
 			assertCount(t, client.Context(), 1)
 			wantUsed(t, client, req.OrgID, 0, tc.want)
+			// Activity shows what the budget counted.
+			page, err := svc.Calls(client.Context(), req.OrgID, relay.CallFilter{}, pagination.Page{Size: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := page.Items()[0].Counted; got == nil || *got != tc.want {
+				t.Errorf("recorded as counted: %v, want %d", got, tc.want)
+			}
 		})
 	}
 }

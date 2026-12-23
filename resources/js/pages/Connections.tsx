@@ -1,5 +1,6 @@
 import { Form, usePoll } from '@inertiajs/react';
 
+import { LastUsed } from '@/components/activity/last-used';
 import { ConnectApp, type ConnectedApp } from '@/components/connections/connect-app';
 import { EmptyState } from '@/components/empty-state';
 import { TextLink } from '@/components/text-link';
@@ -82,7 +83,9 @@ function Connected({ apps, canManage }: { apps: ConnectedApp[]; canManage: boole
                             <TableCell>{app.host}</TableCell>
                             <TableCell>{app.owner_name}</TableCell>
                             <TableCell>{formatWhen(app.created_at)}</TableCell>
-                            <TableCell>{app.last_used_at ? formatWhen(app.last_used_at) : 'Never'}</TableCell>
+                            <TableCell>
+                                <LastUsed id={app.id} name={app.name} at={app.last_used_at} />
+                            </TableCell>
                             {canManage && (
                                 <TableCell className="text-right">
                                     <Disconnect app={app} />
