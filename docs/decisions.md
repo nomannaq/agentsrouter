@@ -8,6 +8,7 @@ the linked plans.
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-23 | **Wolf Defender base is our prompt-injection detector in production,** hosted by us in the EU, on CPU. In our own test it flagged none of 393 harmless texts and caught 88% of the attacks, against 60% for Horizon-Labs. It misses many politely worded attacks, so at first it only warns, and fixed rules do the protecting. | [Screening research](research/screening.md), `internal/security` |
 | 2026-12-23 | **People link their own account at an app; nobody else can use it.** A shared account would let every agent in the workspace read one person's private data. Sharing can come later, as a choice. Starting with GitHub, read only. | `internal/accounts/linked_accounts.go` |
 | 2026-12-23 | **An app's tools are ordinary catalog entries on its normal API,** with a little code per app for signing in. Passing calls on to the app's own MCP server would bring tools we haven't reviewed or described, and errors, limits and Activity would work differently. | `internal/linking`, catalog |
 | 2026-12-23 | **Disconnecting cancels one token, not the person's whole permission at GitHub,** which would also disconnect them in their other workspaces. We delete the refresh token, so nothing can use what is left. | `internal/linking/github.go` |
@@ -62,6 +63,10 @@ the linked plans.
 5. **Who to ask first for a resale licence?** Terms that already allow resale with conditions: scrapecreators (outright), theirstack (proxy allowed; tell customers the source, no cross-customer caching, pass its limits on in our terms), anymailfinder (only inside our product, never named as the source), scrapingdog (data redistribution allowed; key forwarding not mentioned). See the [reselling audit](catalog-backlog.md#reselling-terms-audit-2026-12-20).
 6. **BYOK confirmation emails:** the 33 restricted, 3 silent (openweather, searchapi, thecompaniesapi), and the approved providers whose evidence is only local MCP clients or n8n (aiark, numlookupapi, scrapingdog, serply, sociavault, octen, serpapi, exa, scrapecreators, scrapegraphai, search1api, tinyfish, valyu). A written yes is stronger evidence; one template can ask about resale too.
 7. **Conditions on approved providers:** mailboxvalidator and tinyfish limit use to the customer's internal business; trestle ties data use to the customer's order. Do our customer terms need to say so?
+
+### Screening
+12. **May we use Wolf Defender commercially without worry?** The model is Apache-2.0, but several datasets its maker lists state no licence. Ask Patronus Studio or a lawyer before customers use it.
+13. **How well does it do on web pages, search results and other languages?** We tested GitHub text, mostly English. Test before launch.
 
 ### Legal and product
 8. **Customer terms, privacy policy and DPA** before launch: we hold customers' provider keys and relay their data. Who drafts them, and do they list providers as sub-processors?
