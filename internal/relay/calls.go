@@ -27,11 +27,15 @@ const (
 	outcomeUnreachable outcome = "unreachable"
 	outcomeTooLarge    outcome = "too_large"
 	outcomeUndecodable outcome = "undecodable"
+	// We refused these two before sending anything to the provider.
+	outcomeNoProviderKey outcome = "no_provider_key"
+	outcomeOverBudget    outcome = "over_budget"
 )
 
 func parseOutcome(value string) (outcome, error) {
 	switch result := outcome(value); result {
-	case outcomeCompleted, outcomeTimeout, outcomeCanceled, outcomeUnreachable, outcomeTooLarge, outcomeUndecodable:
+	case outcomeCompleted, outcomeTimeout, outcomeCanceled, outcomeUnreachable, outcomeTooLarge, outcomeUndecodable,
+		outcomeNoProviderKey, outcomeOverBudget:
 		return result, nil
 	default:
 		return "", fmt.Errorf("relay: invalid call outcome %q", value)
@@ -88,27 +92,10 @@ type call struct {
 // recordCall stores the call and ends its reservation in one transaction, so
 // neither can exist without the other.
 func (s *Service) recordCall(ctx context.Context, req ForwardRequest, cred Credential, record call) (int64, error) {
-	lines, err := json.Marshal(record.pricing.Price)
-	if err != nil {
-		return 0, err
-	}
-	var counted money.Micro
-	if record.counted != nil {
-		counted = *record.counted
-	}
 	var id int64
-	err = orgdb.TransactionWithAttempts(ctx, req.OrgID, recordAttempts, func(ctx context.Context) error {
+	err := orgdb.TransactionWithAttempts(ctx, req.OrgID, recordAttempts, func(ctx context.Context) error {
 		var err error
-		id, err = db.SelectOne[int64](ctx, `
-			insert into calls (
-				org_id, api_key_id, provider_id, tool_id, credential_source, provider_key_id,
-				credential_revision, outcome, provider_status, duration_ms, currency, price_lines,
-				pricing_verified_at, max_charge_micro, actual_charge_micro, counted_micro, guard_action, created_at
-			) values (?, nullif(?, 0), ?, ?, ?, ?, ?, ?, nullif(?, 0), ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)
-			returning id`,
-			req.OrgID, req.APIKeyID, req.ProviderID, req.ToolID, credentialOwn, cred.ID,
-			cred.Revision, record.outcome, record.status, record.duration, record.pricing.Currency, string(lines),
-			record.pricing.VerifiedAt, record.maximum, record.actual, counted, guardPass, date.Now(ctx))
+		id, err = insertCall(ctx, req, cred, record)
 		if err != nil {
 			return err
 		}
@@ -118,6 +105,48 @@ func (s *Service) recordCall(ctx context.Context, req ForwardRequest, cred Crede
 		return 0, err
 	}
 	return id, nil
+}
+
+// refuse records a call that is not sent, so people can see why in Activity,
+// and returns reason with the call's ID. Without a record the call is refused
+// all the same. There is no reservation to end.
+func (s *Service) refuse(ctx context.Context, req ForwardRequest, cred Credential, record call, reason error) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.queryTimeout)
+	defer cancel()
+	var id int64
+	err := orgdb.Transaction(ctx, req.OrgID, func(ctx context.Context) error {
+		var err error
+		id, err = insertCall(ctx, req, cred, record)
+		return err
+	})
+	if err != nil {
+		slog.ErrorContext(ctx, "record refused call", "org_id", req.OrgID, "key_id", req.APIKeyID,
+			"provider_id", req.ProviderID, "tool_id", req.ToolID, "outcome", record.outcome, "error", err)
+		return reason
+	}
+	return &CallError{CallID: id, Err: reason}
+}
+
+// insertCall needs a transaction for the org.
+func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record call) (int64, error) {
+	lines, err := json.Marshal(record.pricing.Price)
+	if err != nil {
+		return 0, err
+	}
+	var counted money.Micro
+	if record.counted != nil {
+		counted = *record.counted
+	}
+	return db.SelectOne[int64](ctx, `
+		insert into calls (
+			org_id, api_key_id, provider_id, tool_id, credential_source, provider_key_id,
+			credential_revision, outcome, provider_status, duration_ms, currency, price_lines,
+			pricing_verified_at, max_charge_micro, actual_charge_micro, counted_micro, guard_action, created_at
+		) values (?, nullif(?, 0), ?, ?, ?, nullif(?, 0), nullif(?, 0), ?, nullif(?, 0), ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)
+		returning id`,
+		req.OrgID, req.APIKeyID, req.ProviderID, req.ToolID, credentialOwn, cred.ID,
+		cred.Revision, record.outcome, record.status, record.duration, record.pricing.Currency, string(lines),
+		record.pricing.VerifiedAt, record.maximum, record.actual, counted, guardPass, date.Now(ctx))
 }
 
 func (s *Service) endReservation(ctx context.Context, req ForwardRequest, record call) error {

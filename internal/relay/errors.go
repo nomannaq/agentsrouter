@@ -27,7 +27,7 @@ var (
 	ErrResponseUndecodable = errors.New("provider response encoding is unsupported")
 )
 
-// CallError carries the ID of a recorded call that failed.
+// CallError carries the ID of a recorded call that failed or was refused.
 type CallError struct {
 	CallID int64
 	Err    error

@@ -421,13 +421,6 @@ func TestForwardRefusesBeforeCalling(t *testing.T) {
 				p.Tools[0].Pricing.Price = nil
 			},
 		},
-		{
-			name: "no credential",
-			want: relay.ErrCredentialRequired,
-			setup: func(_ *catalog.Provider, _ *relay.ForwardRequest, cred *fakeCredentials) {
-				cred.err = relay.ErrNoCredential
-			},
-		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, req, cred := provider(), req, cred

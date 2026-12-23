@@ -17,7 +17,8 @@ import (
 // failedSQL picks the calls that Succeeded reports false for.
 const failedSQL = "(outcome <> 'completed' or provider_status not between 200 and 299)"
 
-// RecordedCall is a call that was sent to a provider, or that we tried to send.
+// RecordedCall is a call that we sent to a provider, tried to send, or refused
+// for want of a provider key or budget.
 type RecordedCall struct {
 	ID        int64     `db:"id"`
 	CreatedAt time.Time `db:"created_at"`

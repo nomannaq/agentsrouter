@@ -393,6 +393,7 @@ func TestToolCallRelayErrors(t *testing.T) {
 					return relay.Credential{}, relay.ErrNoCredential
 				})
 			},
+			wantCallID: true,
 		},
 		{
 			status:     http.StatusGatewayTimeout,

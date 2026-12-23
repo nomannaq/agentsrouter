@@ -8,7 +8,7 @@ import { formatExactly } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { applies, type PriceLine, priceName } from '@/lib/price-lines';
 
-import { type Call, CallStatus, countedPrice, failure, failureHelp, formatDuration } from './call';
+import { type Call, CallStatus, countedPrice, duration, failure, failureHelp, refused } from './call';
 
 export type ShownCall = Call & {
     /** Empty when the tool is no longer offered. */
@@ -52,6 +52,16 @@ function Details({ call }: { call: ShownCall }) {
                         <span>{failure(call)}</span>
                     </div>
                     {!call.succeeded && <p className="text-muted-foreground">{failureHelp(call)}</p>}
+                    {call.outcome === 'no_provider_key' && (
+                        <TextLink href="/tools/providers" className="w-fit">
+                            Provider keys
+                        </TextLink>
+                    )}
+                    {call.outcome === 'over_budget' && (
+                        <TextLink href="/billing" className="w-fit">
+                            Budgets
+                        </TextLink>
+                    )}
                 </div>
                 <Rows>
                     <Row label="Call ID">
@@ -60,8 +70,8 @@ function Details({ call }: { call: ShownCall }) {
                     </Row>
                     <Row label="Time">{formatExactly(call.created_at)}</Row>
                     <Row label="App or key">{call.key_name || 'A deleted key'}</Row>
-                    <Row label="Duration">{formatDuration(call.duration_ms)}</Row>
-                    <Row label="Provider status">{call.status ?? 'No answer'}</Row>
+                    <Row label="Duration">{duration(call)}</Row>
+                    <Row label="Provider status">{call.status ?? (refused(call) ? 'Not sent' : 'No answer')}</Row>
                     <Row label="Prompt injection">Not screened</Row>
                 </Rows>
                 <section aria-labelledby="call-cost" className="grid gap-2">

@@ -1,7 +1,7 @@
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { type FormEvent, useEffect } from 'react';
 
-import { type Call, CallStatus, countedPrice, failure, formatDuration } from '@/components/activity/call';
+import { type Call, CallStatus, countedPrice, duration, failure } from '@/components/activity/call';
 import { CallSheet, type ShownCall } from '@/components/activity/call-sheet';
 import { EmptyState } from '@/components/empty-state';
 import { ProviderLogo } from '@/components/providers/provider';
@@ -72,8 +72,8 @@ export default function Activity({ calls, totals, call, filters, keys, providers
     return (
         <>
             <p className="max-w-prose text-sm text-muted-foreground">
-                Every call your apps and API keys sent to a provider, whether it worked, and what it counted against
-                your budgets. New calls appear by themselves.
+                Every call your apps and API keys made, whether it worked, and what it counted against your budgets. New
+                calls appear by themselves.
             </p>
             <div className="grid gap-3">
                 <div className="dashboard-toolbar">
@@ -295,7 +295,7 @@ function CallTable({ calls, href }: { calls: Call[]; href: ReturnType<typeof use
                         <TableCell className="max-w-56 truncate">
                             {call.key_name || <span className="text-muted-foreground">A deleted key</span>}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">{formatDuration(call.duration_ms)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{duration(call)}</TableCell>
                         <TableCell className="text-right tabular-nums">{countedPrice(call)}</TableCell>
                     </TableRow>
                 ))}

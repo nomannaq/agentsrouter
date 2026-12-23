@@ -10,7 +10,15 @@ export type Call = {
     provider_name: string;
     tool_name: string;
     succeeded: boolean;
-    outcome: 'completed' | 'timeout' | 'canceled' | 'unreachable' | 'too_large' | 'undecodable';
+    outcome:
+        | 'completed'
+        | 'timeout'
+        | 'canceled'
+        | 'unreachable'
+        | 'too_large'
+        | 'undecodable'
+        | 'no_provider_key'
+        | 'over_budget';
     /** The provider's HTTP status, or null when it never answered. */
     status: number | null;
     duration_ms: number;
@@ -31,7 +39,20 @@ const reasons: Record<Exclude<Call['outcome'], 'completed'>, { short: string; lo
         short: 'Answer unreadable',
         long: 'The answer was compressed in a way we can’t read, so it wasn’t passed on.',
     },
+    no_provider_key: {
+        short: 'No provider key',
+        long: 'The workspace had no working key for this provider, so the call wasn’t sent.',
+    },
+    over_budget: {
+        short: 'Over budget',
+        long: 'The most this call could cost didn’t fit in a monthly budget, so the call wasn’t sent.',
+    },
 };
+
+/** We turned the call away ourselves, before sending it. */
+export function refused({ outcome }: Call) {
+    return outcome === 'no_provider_key' || outcome === 'over_budget';
+}
 
 const statusHelp: Record<number, string> = {
     400: 'The provider didn’t accept the arguments.',
@@ -58,6 +79,7 @@ export function failureHelp({ succeeded, outcome, status }: Call) {
 }
 
 export function CallStatus({ call }: { call: Call }) {
+    if (refused(call)) return <StatusBadge status="refused" />;
     return call.succeeded ? (
         <StatusBadge status="active" label="Success" />
     ) : (
@@ -75,6 +97,9 @@ export function countedPrice({ actual_micro, counted_micro, currency }: Call) {
 const milliseconds = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'millisecond' });
 const seconds = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'second', maximumFractionDigits: 1 });
 
-export function formatDuration(ms: number) {
+/** How long the provider took. */
+export function duration(call: Call) {
+    const ms = call.duration_ms;
+    if (refused(call)) return 'Not sent';
     return ms < 1000 ? milliseconds.format(ms) : seconds.format(ms / 1000);
 }

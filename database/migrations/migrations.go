@@ -38,4 +38,5 @@ var All = []db.Migration{
 	{Name: "2026_12_22_205836_create_oauth_functions", Run: createOauthFunctions},
 	{Name: "2026_12_22_205840_add_app_actions_to_audit_events", Run: addAppActionsToAuditEvents},
 	{Name: "2026_12_22_235909_add_counted_micro_to_calls", Run: addCountedMicroToCalls},
+	{Name: "2026_12_23_001728_add_refusals_to_calls", Run: addRefusalsToCalls},
 }
