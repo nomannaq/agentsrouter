@@ -12,6 +12,7 @@ import (
 	"app/internal/accounts"
 	"app/internal/billing"
 	"app/internal/catalog"
+	"app/internal/linking"
 	"app/internal/oauth"
 	"app/internal/relay"
 )
@@ -23,6 +24,7 @@ type Services struct {
 	Accounts *accounts.Service
 	Billing  *billing.Service
 	Relay    *relay.Service
+	Linking  *linking.Service
 	OAuth    *oauth.Service
 }
 
@@ -33,9 +35,15 @@ func New(env *config.Env, app *laravel.App) Services {
 		panic(err)
 	}
 
-	// Nobody can sign in to these yet.
+	links, err := linking.New(linking.Config{GitHub: linking.GitHub{
+		ClientID: env.String("GITHUB_CLIENT_ID"), ClientSecret: env.String("GITHUB_CLIENT_SECRET"), Slug: env.String("GITHUB_APP_SLUG"),
+	}})
+	if err != nil {
+		panic("set all of GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and GITHUB_APP_SLUG, or none")
+	}
+	// An app is offered only where people can sign in to it.
 	for _, provider := range tools.Providers() {
-		if provider.UsesAccount() {
+		if provider.UsesAccount() && !links.Configured(provider.ID) {
 			tools = tools.Without(provider.ID)
 		}
 	}
@@ -56,7 +64,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	}
 	accountsSvc, err := accounts.New(secret, providerKeys, func(id string) bool {
 		p, ok := tools.Provider(id)
-		return ok && p.OwnKeyAllowed()
+		return ok && p.OwnKeyAllowed() && !p.UsesAccount()
 	})
 	if err != nil {
 		panic(err)
@@ -69,7 +77,8 @@ func New(env *config.Env, app *laravel.App) Services {
 		Catalog:  tools,
 		Accounts: accountsSvc,
 		Billing:  billingSvc,
-		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc), RelayBudgets(billingSvc), relayMaxCalls(env)),
+		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc, links), RelayBudgets(billingSvc), relayMaxCalls(env)),
+		Linking:  links,
 		OAuth:    oauth.New(),
 	}
 }

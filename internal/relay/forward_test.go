@@ -62,7 +62,7 @@ func rejectReport(t *testing.T) func(context.Context, int64, relay.Credential, c
 	}
 }
 
-func (f fakeCredentials) ProviderKey(context.Context, int64, string) (relay.Credential, error) {
+func (f fakeCredentials) Credential(context.Context, int64, int64, catalog.Provider) (relay.Credential, error) {
 	return relay.Credential{ID: f.id, Revision: fakeCredentialRevision, Secret: []byte(cmp.Or(f.secret, fakeSecret))}, f.err
 }
 

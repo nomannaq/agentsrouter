@@ -1,6 +1,9 @@
 package accounts
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // InvitationState is where an invitation is in its lifecycle.
 // The invitations check allows these values.
@@ -104,6 +107,42 @@ func providerKeyFrom(to ProviderKeyState) []string {
 			if candidate == to {
 				from = append(from, string(state))
 			}
+		}
+	}
+	return from
+}
+
+// LinkedAccountState is where a linked account is in its lifecycle.
+// The linked_accounts check allows these values.
+type LinkedAccountState string
+
+const (
+	LinkedAccountActive LinkedAccountState = "active"
+	// LinkedAccountExpired means the app refused our access. Signing in again makes it active.
+	LinkedAccountExpired LinkedAccountState = "expired"
+)
+
+var linkedAccountTransitions = map[LinkedAccountState][]LinkedAccountState{
+	LinkedAccountActive:  {LinkedAccountExpired},
+	LinkedAccountExpired: {LinkedAccountActive},
+}
+
+// ParseLinkedAccountState checks a state read from outside the program.
+func ParseLinkedAccountState(s string) (LinkedAccountState, error) {
+	switch state := LinkedAccountState(s); state {
+	case LinkedAccountActive, LinkedAccountExpired:
+		return state, nil
+	default:
+		return "", fmt.Errorf("accounts: parse linked account state: %q", s)
+	}
+}
+
+// linkedAccountFrom lists the states that may move to the target state.
+func linkedAccountFrom(to LinkedAccountState) []string {
+	var from []string
+	for state, next := range linkedAccountTransitions {
+		if slices.Contains(next, to) {
+			from = append(from, string(state))
 		}
 	}
 	return from

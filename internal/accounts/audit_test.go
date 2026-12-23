@@ -293,8 +293,8 @@ func TestAuditActionCheckMatchesGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if patterns := quoted(providerDef); !patterns["provider_key.%"] || len(patterns) != 1 {
-		t.Fatalf("provider ID check %s must apply only to provider-key actions", providerDef)
+	if patterns := quoted(providerDef); !patterns["provider_key.%"] || !patterns["account.%"] || len(patterns) != 2 {
+		t.Fatalf("provider ID check %s must apply only to provider keys and linked accounts", providerDef)
 	}
 
 	roleDef, err := db.SelectOne[string](ctx, "select pg_get_constraintdef(oid) from pg_constraint where conname = 'audit_events_role_check'")
@@ -404,6 +404,7 @@ func auditActions() []accounts.AuditAction {
 		accounts.AuditProviderKeyDisabled,
 		accounts.AuditProviderKeyEnabled,
 		accounts.AuditProviderKeyDeleted, accounts.AuditBudgetSet, accounts.AuditBudgetRemoved,
+		accounts.AuditAccountLinked, accounts.AuditAccountUnlinked,
 	}
 }
 

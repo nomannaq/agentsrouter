@@ -24,6 +24,7 @@ linters:
             - "**/internal/injectors/**"
             - "**/internal/money/**"
             - "**/internal/oauth/**"
+            - "**/internal/linking/**"
           deny:
             - pkg: go.laravel.com
               desc: decisions stay plain Go, with no database, queue or request
@@ -39,6 +40,14 @@ linters:
           deny:
             - pkg: app/internal
               desc: oauth checks what apps send; accounts owns the codes and tokens
+        linking-stores-nothing:
+          files:
+            - "**/internal/linking/**"
+          deny:
+            - pkg: app/internal/accounts
+              desc: linking talks to apps; accounts owns the tokens
+            - pkg: app/internal/relay
+              desc: linking talks to apps; the relay makes the calls
         orgdb-imports-no-domains:
           files:
             - "**/internal/orgdb/**"

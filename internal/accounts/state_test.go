@@ -108,3 +108,25 @@ func TestProviderKeyUsable(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkedAccountTransitions(t *testing.T) {
+	allowed := map[LinkedAccountState]LinkedAccountState{
+		LinkedAccountActive: LinkedAccountExpired, LinkedAccountExpired: LinkedAccountActive,
+	}
+	if len(linkedAccountTransitions) != len(allowed) {
+		t.Fatalf("transition table has %d states, want %d", len(linkedAccountTransitions), len(allowed))
+	}
+	for from, only := range allowed {
+		if parsed, err := ParseLinkedAccountState(string(from)); err != nil || parsed != from {
+			t.Errorf("parse %q = %q, %v", from, parsed, err)
+		}
+		for to := range allowed {
+			if got := slices.Contains(linkedAccountFrom(to), string(from)); got != (to == only) {
+				t.Errorf("%s to %s = %t", from, to, got)
+			}
+		}
+	}
+	if _, err := ParseLinkedAccountState("pending"); err == nil {
+		t.Error("expected an unknown state to fail")
+	}
+}

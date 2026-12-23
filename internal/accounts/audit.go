@@ -35,6 +35,8 @@ const (
 	AuditProviderKeyDeleted  AuditAction = "provider_key.deleted"
 	AuditBudgetSet           AuditAction = "budget.set"
 	AuditBudgetRemoved       AuditAction = "budget.removed"
+	AuditAccountLinked       AuditAction = "account.linked"
+	AuditAccountUnlinked     AuditAction = "account.unlinked"
 )
 
 // ParseAuditAction checks an action read from outside the program.
@@ -80,6 +82,10 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditBudgetSet, nil
 	case AuditBudgetRemoved:
 		return AuditBudgetRemoved, nil
+	case AuditAccountLinked:
+		return AuditAccountLinked, nil
+	case AuditAccountUnlinked:
+		return AuditAccountUnlinked, nil
 	default:
 		return "", fmt.Errorf("accounts: parse audit action: %q", s)
 	}
@@ -94,6 +100,8 @@ type AuditEvent struct {
 	TargetID    *int64
 	TargetLabel *string
 	Role        *Role
+	// OwnerName is whose linked account was changed, when that isn't the actor's own.
+	OwnerName *string
 	// Budget is set for budget changes only.
 	Budget    *BudgetChange
 	CreatedAt time.Time
@@ -116,6 +124,7 @@ type auditEventRow struct {
 	TargetID    *int64    `db:"target_id"`
 	TargetLabel *string   `db:"target_label"`
 	Role        *string   `db:"role"`
+	OwnerName   *string   `db:"owner_name"`
 	CreatedAt   time.Time `db:"created_at"`
 
 	Currency *string      `db:"currency"`
@@ -152,6 +161,8 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 					else audit_events.provider_id
 				end as target_label,
 				audit_events.role,
+				case when audit_events.action like 'account.%' and audit_events.target_id is distinct from audit_events.actor_user_id
+					then targets.name end as owner_name,
 				audit_events.currency,
 				audit_events.old_limit_micro,
 				audit_events.new_limit_micro,
@@ -166,7 +177,7 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 				and invitations.org_id = audit_events.org_id
 				and audit_events.action in ('invitation.sent', 'invitation.revoked', 'invitation.accepted', 'invitation.declined')
 			left join users as targets on targets.id = audit_events.target_id
-				and audit_events.action in ('member.role_changed', 'member.removed', 'member.left')
+				and audit_events.action in ('member.role_changed', 'member.removed', 'member.left', 'account.linked', 'account.unlinked')
 			where audit_events.org_id = ?
 			order by audit_events.created_at desc, audit_events.id desc
 			limit 100`, orgID)
@@ -230,6 +241,7 @@ func auditEventFrom(row auditEventRow) (AuditEvent, error) {
 		TargetID:    row.TargetID,
 		TargetLabel: row.TargetLabel,
 		Role:        role,
+		OwnerName:   row.OwnerName,
 		Budget:      budget,
 		CreatedAt:   row.CreatedAt,
 	}, nil
@@ -257,12 +269,13 @@ func (s *Service) RecordBudgetChange(ctx context.Context, orgID, actorID int64, 
 	return nil
 }
 
-// recordProviderKey inserts one audit row inside the provider key change's transaction.
-func recordProviderKey(ctx context.Context, orgID, actorID int64, action AuditAction, keyID int64, providerID string) error {
+// recordProvider inserts one audit row inside the transaction that changes a
+// provider key or a linked account. The target is the key, or the account's owner.
+func recordProvider(ctx context.Context, orgID, actorID int64, action AuditAction, targetID int64, providerID string) error {
 	_, err := db.Exec(ctx, `
 		insert into audit_events (org_id, actor_user_id, action, target_id, provider_id, created_at)
 		values (?, ?, ?, ?, ?, ?)`,
-		orgID, actorID, string(action), keyID, providerID, date.Now(ctx))
+		orgID, actorID, string(action), targetID, providerID, date.Now(ctx))
 	return err
 }
 

@@ -39,4 +39,7 @@ var All = []db.Migration{
 	{Name: "2026_12_22_205840_add_app_actions_to_audit_events", Run: addAppActionsToAuditEvents},
 	{Name: "2026_12_22_235909_add_counted_micro_to_calls", Run: addCountedMicroToCalls},
 	{Name: "2026_12_23_001728_add_refusals_to_calls", Run: addRefusalsToCalls},
+	{Name: "2026_12_23_024154_create_linked_accounts_table", Run: createLinkedAccountsTable},
+	{Name: "2026_12_23_024157_create_linked_account_keys_table", Run: createLinkedAccountKeysTable},
+	{Name: "2026_12_23_024200_add_account_actions_to_audit_events", Run: addAccountActionsToAuditEvents},
 }

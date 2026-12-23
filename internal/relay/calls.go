@@ -137,6 +137,11 @@ func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record
 	if record.counted != nil {
 		counted = *record.counted
 	}
+	// The key and the provider say whose account it was.
+	providerKeyID := cred.ID
+	if cred.Account {
+		providerKeyID = 0
+	}
 	return db.SelectOne[int64](ctx, `
 		insert into calls (
 			org_id, api_key_id, provider_id, tool_id, credential_source, provider_key_id,
@@ -144,7 +149,7 @@ func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record
 			pricing_verified_at, max_charge_micro, actual_charge_micro, counted_micro, guard_action, created_at
 		) values (?, nullif(?, 0), ?, ?, ?, nullif(?, 0), nullif(?, 0), ?, nullif(?, 0), ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)
 		returning id`,
-		req.OrgID, req.APIKeyID, req.ProviderID, req.ToolID, credentialOwn, cred.ID,
+		req.OrgID, req.APIKeyID, req.ProviderID, req.ToolID, credentialOwn, providerKeyID,
 		cred.Revision, record.outcome, record.status, record.duration, record.pricing.Currency, string(lines),
 		record.pricing.VerifiedAt, record.maximum, record.actual, counted, guardPass, date.Now(ctx))
 }
