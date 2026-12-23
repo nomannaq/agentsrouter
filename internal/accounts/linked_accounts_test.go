@@ -388,3 +388,26 @@ func newMember(t *testing.T, client *laraveltest.Client, org int64, role account
 	addMember(t, client.Context(), org, user.ID, role, time.Now())
 	return user.ID
 }
+
+// The page saves what it was shown, so a revoked key there would fail every save.
+func TestARevokedKeyLeavesALinkedAccount(t *testing.T) {
+	f := link(t, tokens("one", 0))
+	ctx := f.client.Context()
+	other := createKey(t, ctx, f.svc, f.org, f.actor.UserID)
+	if err := f.svc.AllowKeys(ctx, f.org, f.actor, f.accountID, []int64{f.key, other}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.RevokeKey(ctx, f.org, f.actor.UserID, f.key); err != nil {
+		t.Fatal(err)
+	}
+	linked, err := f.svc.LinkedAccounts(ctx, f.org)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := linked[0].KeyIDs; !slices.Equal(got, []int64{other}) {
+		t.Errorf("keys %v, want only %d", got, other)
+	}
+	if err := f.svc.AllowKeys(ctx, f.org, f.actor, f.accountID, linked[0].KeyIDs); err != nil {
+		t.Errorf("save what was shown: %v", err)
+	}
+}

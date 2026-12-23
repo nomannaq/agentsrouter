@@ -41,7 +41,8 @@ type LinkedAccount struct {
 	State      LinkedAccountState `db:"state"`
 	CreatedAt  time.Time          `db:"created_at"`
 	LastUsedAt *time.Time         `db:"last_used_at"`
-	KeyIDs     []int64            `db:"-"`
+	// KeyIDs leaves out revoked keys: AllowKeys refuses them.
+	KeyIDs []int64 `db:"-"`
 }
 
 // AccountTokens is the access an app gave us. Refresh is empty and ExpiresIn
@@ -140,7 +141,11 @@ func (s *Service) LinkedAccounts(ctx context.Context, orgID int64) ([]LinkedAcco
 		allowed, err := db.Select[struct {
 			AccountID int64 `db:"linked_account_id"`
 			KeyID     int64 `db:"api_key_id"`
-		}](ctx, "select linked_account_id, api_key_id from linked_account_keys where org_id = ? order by api_key_id", orgID)
+		}](ctx, `
+			select linked_account_id, api_key_id
+			from linked_account_keys join api_keys on api_keys.org_id = linked_account_keys.org_id and api_keys.id = api_key_id
+			where linked_account_keys.org_id = ? and revoked_at is null
+			order by api_key_id`, orgID)
 		if err != nil {
 			return err
 		}
