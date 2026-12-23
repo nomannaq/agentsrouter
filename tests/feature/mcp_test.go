@@ -487,7 +487,7 @@ func TestMCPCallsCountAgainstTheBudget(t *testing.T) {
 			t.Fatalf("call = %s", got.text())
 		}
 	}
-	if got := f.mcpTool(t, newestMCP, "call_tool", call); !got.IsError || !strings.HasPrefix(got.text(), "budget_exceeded: ") {
+	if got := f.mcpTool(t, newestMCP, "call_tool", call); !got.IsError || !strings.HasPrefix(got.text(), "budget_exceeded: ") || got.Meta["agentsrouter.io/call_id"] == nil {
 		t.Errorf("over budget = %+v", got)
 	}
 }

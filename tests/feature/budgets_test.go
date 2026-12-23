@@ -49,7 +49,7 @@ func TestToolCallOverBudget(t *testing.T) {
 		"code":    "budget_exceeded",
 		"message": "This call doesn't fit in this API key's monthly budget of 1.00 USD. It resets at 2027-04-01T00:00:00Z.",
 	}})
-	assertToolErrorHeaders(t, res, false)
+	assertToolErrorHeaders(t, res, true)
 
 	f.setLimit(t, 0, 700_000)
 	f.setLimit(t, f.apiKeyID, 9_000_000)

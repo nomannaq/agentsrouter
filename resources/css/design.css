@@ -302,7 +302,7 @@
     --role-dot: var(--success);
 }
 
-[data-slot='badge'][data-status='pending'] {
+[data-slot='badge']:is([data-status='pending'], [data-status='refused']) {
     --badge-fill: var(--warning-subtle);
     --badge-border: var(--warning-border);
     --badge-text: var(--warning);

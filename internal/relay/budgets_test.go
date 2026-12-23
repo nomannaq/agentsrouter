@@ -150,7 +150,7 @@ func TestForwardRefusesOverBudget(t *testing.T) {
 	if _, err := svc.Forward(ctx, req); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 { // The refused call gives its slot back.
+	for range 2 { // The refused call gives its slot back, and leaves a record.
 		_, err := svc.Forward(ctx, req)
 		exceeded, ok := errors.AsType[*relay.BudgetExceededError](err)
 		if !ok || !errors.Is(err, relay.ErrBudgetExceeded) {
@@ -159,13 +159,62 @@ func TestForwardRefusesOverBudget(t *testing.T) {
 		if exceeded.APIKeyID != 0 || exceeded.Currency != money.EUR || exceeded.Limit != 60 || !exceeded.ResetsAt.After(time.Now()) {
 			t.Errorf("exceeded = %+v, want the workspace's 60 EUR", exceeded)
 		}
+		assertRefused(t, ctx, svc, req, err, "over_budget")
 	}
 	if got := requests.Load(); got != 1 {
 		t.Errorf("provider requests = %d, want 1", got)
 	}
 	wantUsed(t, client, req.OrgID, 0, 20)
 	tests.InOrg(t, ctx, req.OrgID)
-	assertCount(t, ctx, 1)
+	assertCount(t, ctx, 3)
+}
+
+// assertRefused checks the record of a call that was never sent.
+func assertRefused(t *testing.T, ctx context.Context, svc *relay.Service, req relay.ForwardRequest, err error, outcome string) {
+	t.Helper()
+	refused, ok := errors.AsType[*relay.CallError](err)
+	if !ok {
+		t.Fatalf("error = %v, want one with the recorded call's ID", err)
+	}
+	call, lines, err := svc.Call(ctx, req.OrgID, refused.CallID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(call.Outcome) != outcome || call.Succeeded() || call.Status != nil || call.Actual != nil ||
+		call.Counted == nil || *call.Counted != 0 || call.Maximum != 50 || len(lines) != 1 ||
+		call.APIKeyID == nil || *call.APIKeyID != req.APIKeyID {
+		t.Errorf("recorded %+v, want %s that counts nothing", call, outcome)
+	}
+}
+
+func TestForwardRecordsACallWithoutAProviderKey(t *testing.T) {
+	client, req, cred := fixture(t)
+	cred.err = relay.ErrNoCredential
+	svc, _ := server(t, provider(), cred, func(http.ResponseWriter, *http.Request) {
+		t.Error("provider called without a key")
+	})
+	_, err := svc.Forward(client.Context(), req)
+	if !errors.Is(err, relay.ErrCredentialRequired) {
+		t.Fatalf("error = %v, want ErrCredentialRequired", err)
+	}
+	assertRefused(t, client.Context(), svc, req, err, "no_provider_key")
+	wantUsed(t, client, req.OrgID, 0, 0)
+}
+
+// Recording is only a note for people. The agent still learns why it was refused.
+func TestForwardRefusesWithoutARecord(t *testing.T) {
+	client, req, cred := fixture(t)
+	cred.err = relay.ErrNoCredential
+	req.APIKeyID = -1 // breaks the foreign key
+	svc, _ := server(t, provider(), cred, func(http.ResponseWriter, *http.Request) {
+		t.Error("provider called without a key")
+	})
+	_, err := svc.Forward(client.Context(), req)
+	if _, recorded := errors.AsType[*relay.CallError](err); recorded || !errors.Is(err, relay.ErrCredentialRequired) {
+		t.Errorf("error = %v, want ErrCredentialRequired without a call ID", err)
+	}
+	tests.InOrg(t, client.Context(), req.OrgID)
+	assertCount(t, client.Context(), 0)
 }
 
 // An agent that keeps retrying a rate limit spends nothing.

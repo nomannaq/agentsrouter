@@ -175,6 +175,10 @@ paths:
             (budget_exceeded). The provider was not called. The message names the budget and when it
             resets. Retrying before then fails again, unless running calls finish below their maximum
             price or someone raises the budget.
+          headers:
+            X-AR-Call-ID:
+              description: The ID of the recorded call. Missing if it couldn't be recorded.
+              schema: { type: integer, format: int64 }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -182,6 +186,10 @@ paths:
           description: |
             The workspace needs a usable provider key (credential_required). The message has the link where
             a person can add it.
+          headers:
+            X-AR-Call-ID:
+              description: The ID of the recorded call. Missing if it couldn't be recorded.
+              schema: { type: integer, format: int64 }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

@@ -42,6 +42,8 @@ type ForwardResponse struct {
 
 // Forward validates and prices a tool call, sends it using the workspace's
 // provider key, and records the attempt. It withholds the result if recording fails.
+// It also records a call refused with ErrCredentialRequired or ErrBudgetExceeded.
+// The other refusals leave no record: a broken agent could fill the table with them.
 // Errors may wrap ErrToolNotFound, ErrInvalidArgs, ErrUnpriced,
 // ErrCredentialRequired, ErrBudgetExceeded, ErrProviderTimeout, ErrCanceled,
 // ErrProviderUnreachable, ErrResponseTooLarge, or ErrResponseUndecodable.
@@ -91,7 +93,8 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	queryErr := queryCtx.Err()
 	cancelQuery()
 	if errors.Is(err, ErrNoCredential) {
-		return ForwardResponse{}, ErrCredentialRequired
+		return ForwardResponse{}, s.refuse(ctx, req, Credential{},
+			call{outcome: outcomeNoProviderKey, pricing: tool.Pricing, maximum: maximum}, ErrCredentialRequired)
 	}
 	if err != nil {
 		// Our own deadline, not the caller leaving: a slow or starved database.
@@ -106,6 +109,10 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	}
 	// Reserve last: from here on every path ends in recordCall, which ends the reservation.
 	reservationID, err := s.reserve(ctx, req, tool, maximum)
+	if errors.Is(err, ErrBudgetExceeded) {
+		return ForwardResponse{}, s.refuse(ctx, req, cred,
+			call{outcome: outcomeOverBudget, pricing: tool.Pricing, maximum: maximum}, err)
+	}
 	if err != nil {
 		return ForwardResponse{}, err
 	}
