@@ -263,7 +263,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Forms use Inertia's `<Form>` with `components/form-field.tsx`. One-time messages use `inertia.Flash(r, "status", ...)`.
 - `components/ui/` is shadcn-generated: don't hand-edit. Add one with `npx shadcn@latest add <name>`. Regenerating `sidebar` overwrites our `hooks/use-mobile.ts`; restore it.
 - Use Inertia's `Link`, not `<a>`, between pages.
-- The menu is `lib/nav.ts`, with the pages about the workspace itself (`workspacePages`) in the menu at the bottom. The top bar shows the page title from it as the `h1`, so pages don't repeat it. The browser title is set in `routes/web.go` with `WithHead`.
+- The menu is `lib/nav.ts`, with the pages about the workspace itself (`workspacePages`) in the menu at the bottom. The layout takes the page's `h1` from it, visible only on a phone, because elsewhere the sidebar already shows the page. So pages don't add their own. The browser title is set in `routes/web.go` with `WithHead`.
 - Every empty state uses `components/empty-state.tsx` (box with a dotted border, no fill): an empty page, list or table, or a placeholder for something not built yet. Don't make another one. Don't use it for loading (`Skeleton`) or errors.
 - Money is formatted from micro-unit integers and their currency in `lib/money.ts`; never do arithmetic on floats.
 - Dates with a time use `formatWhen` in `lib/dates.ts`, dates without one `formatDay`. Anything to copy uses `components/copy-button.tsx`, or `copy-code.tsx` with the text in a box.
