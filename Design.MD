@@ -69,7 +69,7 @@ Use Tailwind's 4 px spacing scale. Use 8 px between closely related elements, 12
 - Centre the wordmark above the auth panel. On Log in and Forgot password, centre the heading and supporting links. Use 16 px between form rows and 24 px between the intro, form, and secondary action below it.
 - Keep Remember me hidden on Log in. Separate the full-width outlined Sign up button from the primary action with a dotted divider and centred “OR”.
 - On Forgot password, centre the explanatory text and leave 8 px between it and the heading. Place the centred Back to log in link below the form.
-- The wordmark is at the top of the sidebar, on the same background and without a line below it. Everything about the workspace and the person is in one [menu](resources/js/components/workspace-menu.tsx) at the bottom: its button shows the active workspace’s avatar and name, with the person’s role and name below. The menu has the email, the workspaces, Members, Settings and Log out. On Members and Settings the button is filled, because no link above it is active. The [sidebar](resources/js/components/app-sidebar.tsx) uses a bordered rectangle for the active page. It slides behind the link on route changes while keeping its shape. With reduced motion it moves immediately. The [indicator component](resources/js/components/liquid-nav.tsx) measures the active link and `design.css` draws the frame.
+- The wordmark is at the top of the sidebar, on the same background and without a line below it. Everything about the workspace and the person is in one [menu](resources/js/components/workspace-menu.tsx) at the bottom: its button shows the active workspace’s avatar and name, with the person’s role and name below. The menu has the email, the workspaces, Members, Settings and Log out. On Members and Settings the button is filled, because no link above it is active. The [sidebar](resources/js/components/app-sidebar.tsx) uses a bordered rectangle for the active page. It slides behind the link on route changes while keeping its shape. With reduced motion it moves immediately. `ActiveLink` in [motion.tsx](resources/js/components/motion.tsx) moves it and `design.css` draws the frame.
 - [Members → Invite](resources/js/pages/Members.tsx) is the reference implementation for a trigger-to-popover morph. On desktop, the shell expands from the Invite button while the email and role fields stay in place and fade in. Validation messages stay with the fields, and a successful submission closes the form. Preserve Escape dismissal and focus return. Narrow screens use the shared framed dialog and the same Inertia form. Reduced motion skips the desktop morph.
 - [API keys → Create key](resources/js/pages/Keys.tsx) uses the shared framed dialog for the name form and the one-time reveal. The reveal shows the key in a full-width, read-only monospace field and puts **Copy** in the footer. Preserve the one-time reveal and copy feedback.
 - [Home](resources/js/pages/Home.tsx) has two states. Before the first call: the steps, the agents to connect, then questions to try. After it: this month’s numbers, the latest calls, then any steps left and the questions. Needs attention comes first in both, and only when there is something: one line each, with a link to the page that fixes it.
@@ -86,15 +86,23 @@ Use Tailwind's 4 px spacing scale. Use 8 px between closely related elements, 12
 | Button, input, and select trigger colour changes | `--duration-instant`, 50 ms |
 | Small fades and overlay exits | `--duration-fast`, 120 ms |
 | Menu and select opening | `--duration-base`, 200 ms |
-| Active sidebar indicator | `--duration-sidebar-indicator`, 260 ms |
+| Active sidebar indicator, and the line under the active tab | `slide`, 260 ms |
+| Another page of the menu | 200 ms fade, rising 8 px |
+| Something that opens in place, and form errors | 200 ms open, 120 ms close |
+| An icon when something gets done | 350 ms spring, once |
+| An icon fading to its filled version on hover, on keyboard focus, or while it is on | 200 ms |
 | Dialog and sheet opening | `--duration-slow`, 320 ms |
 | Morph opening and closing | 205 ms open, 145 ms close |
-| Arrival in a workspace | 2.2 s, once |
+| Arrival in a workspace | 700 ms, once |
 | Morph content reveal, when needed | 145 ms fade beginning 10 ms after the morph starts |
 
-Use these timings and `ease-out` for morphing animations across the app. The sidebar indicator uses the shared `--ease-out` curve. With reduced motion, show the final state immediately.
+Use these timings and `ease-out` for morphing animations across the app. With reduced motion, show the final state immediately.
 
-[Arrival](resources/js/components/pixel-reveal.tsx) uncovers the page in pixels, once, over 2.2 seconds: after logging in, after creating a workspace, on entering the dashboard, and after switching workspaces. It never plays on a reload, between pages of one workspace, or on the login and consent pages. The sidebar stays still, and the halo appears only where there is room for it, as around the onboarding card. Don't use it for anything else.
+Use [Motion](https://motion.dev/docs/react) (`motion/react`) for what React shows, hides or moves, through the parts in [motion.tsx](resources/js/components/motion.tsx): `Reveal` opens and closes something in place, `Pop` is for an icon when something gets done, `FillIcon` fades an outlined icon to its filled version, and `ActiveLink` is the box in the sidebar. `MotionDefaults` in `app.tsx` sets the timing and turns everything off with reduced motion, fades included. Colour changes on hover, and the generated popups in `components/ui/`, stay CSS, with the same timings from `design.css`.
+
+[Arrival](resources/js/components/arrival.tsx) covers the whole window, sidebar included, with a grid that opens from the center, once, over 700 ms. Each cell fades, with a faint tint of the accent colour, and its lines go last. Keep it this quiet: no solid accent colour. It plays after logging in, after creating a workspace, on entering the dashboard, and after switching workspaces. It never plays on a reload, between pages of one workspace, or on the login and consent pages. Don't use it for anything else.
+
+Use `FillIcon` for an icon inside a link, button or menu item, with the outline and the filled version of the same Solar icon. The icon of the current page or a chosen filter stays filled. Plus signs, check marks, dots and arrows stay as they are, because they have nothing to fill, and so do the icons in table rows and in dialogs that confirm something destructive.
 
 Use quiet easing and otherwise keep table rows, logs, money, form layouts, and destructive and security screens still. Every animation needs a `prefers-reduced-motion` fallback.
 

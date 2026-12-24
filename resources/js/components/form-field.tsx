@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 
+import { Reveal } from '@/components/motion';
 import { PasswordInput } from '@/components/password-input';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,16 +9,16 @@ type FieldControlProps = { id: string; label: string; error?: string; children: 
 
 export function FieldControl({ id, label, error, children }: FieldControlProps) {
     return (
-        <div className="grid gap-2">
+        <div className="grid">
             <div data-slot="form-control" className="relative">
                 <Label htmlFor={id}>{label}</Label>
                 {children}
             </div>
-            {error && (
-                <p id={`${id}-error`} className="text-sm wrap-anywhere text-destructive">
+            <Reveal show={Boolean(error)}>
+                <p id={`${id}-error`} className="pt-2 text-sm wrap-anywhere text-destructive">
                     {error}
                 </p>
-            )}
+            </Reveal>
         </div>
     );
 }

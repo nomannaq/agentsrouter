@@ -1,3 +1,4 @@
+import * as filled from '@solar-icons/react/bold';
 import {
     Buildings2Icon,
     CameraIcon,
@@ -14,26 +15,27 @@ import {
     WidgetIcon,
 } from '@solar-icons/react/linear';
 
+import { FillIcon } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 
 // Keyed by catalog.Category; a category without an entry shows no icon in the filter.
-const categoryIcons: Record<string, typeof MagnifierIcon> = {
-    search: MagnifierIcon,
-    scraping: CodeIcon,
-    screenshots: CameraIcon,
-    people: UsersGroupRoundedIcon,
-    'email-verification': LetterIcon,
-    phone: PhoneIcon,
-    companies: Buildings2Icon,
-    ecommerce: Cart3Icon,
-    social: ChatRoundDotsIcon,
-    finance: ChartSquareIcon,
-    location: MapPointIcon,
-    code: GitBranchIcon,
+const categoryIcons: Record<string, [outline: typeof MagnifierIcon, filled: typeof MagnifierIcon]> = {
+    search: [MagnifierIcon, filled.MagnifierIcon],
+    scraping: [CodeIcon, filled.CodeIcon],
+    screenshots: [CameraIcon, filled.CameraIcon],
+    people: [UsersGroupRoundedIcon, filled.UsersGroupRoundedIcon],
+    'email-verification': [LetterIcon, filled.LetterIcon],
+    phone: [PhoneIcon, filled.PhoneIcon],
+    companies: [Buildings2Icon, filled.Buildings2Icon],
+    ecommerce: [Cart3Icon, filled.Cart3Icon],
+    social: [ChatRoundDotsIcon, filled.ChatRoundDotsIcon],
+    finance: [ChartSquareIcon, filled.ChartSquareIcon],
+    location: [MapPointIcon, filled.MapPointIcon],
+    code: [GitBranchIcon, filled.GitBranchIcon],
 };
 
 export function CategoryIcon({ category, className }: { category: string; className?: string }) {
-    const Icon = categoryIcons[category] ?? WidgetIcon;
+    const [Icon] = categoryIcons[category] ?? [WidgetIcon];
 
     return <Icon aria-hidden className={className} />;
 }
@@ -55,7 +57,7 @@ export function CategoryFilter({
     return (
         <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2">
             <CategoryButton
-                icon={WidgetIcon}
+                icons={[WidgetIcon, filled.WidgetIcon]}
                 label="All"
                 count={total}
                 selected={!selected}
@@ -64,7 +66,7 @@ export function CategoryFilter({
             {categories.map(({ value, label, count }) => (
                 <CategoryButton
                     key={value}
-                    icon={categoryIcons[value]}
+                    icons={categoryIcons[value]}
                     label={label}
                     count={count}
                     selected={selected === value}
@@ -76,13 +78,13 @@ export function CategoryFilter({
 }
 
 function CategoryButton({
-    icon: Icon,
+    icons,
     label,
     count,
     selected,
     onClick,
 }: {
-    icon?: typeof MagnifierIcon;
+    icons?: (typeof categoryIcons)[string];
     label: string;
     count: number;
     selected: boolean;
@@ -90,7 +92,7 @@ function CategoryButton({
 }) {
     return (
         <Button variant={selected ? 'secondary' : 'outline'} size="sm" aria-pressed={selected} onClick={onClick}>
-            {Icon && <Icon data-icon="inline-start" />}
+            {icons && <FillIcon outline={icons[0]} filled={icons[1]} on={selected} data-icon="inline-start" />}
             {label}
             <span className="text-muted-foreground tabular-nums">{count}</span>
         </Button>

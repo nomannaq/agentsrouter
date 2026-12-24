@@ -1,5 +1,6 @@
 import { Popover } from '@base-ui/react/popover';
 import { Form, router, usePage } from '@inertiajs/react';
+import * as filled from '@solar-icons/react/bold';
 import {
     CloseCircleIcon,
     LetterIcon,
@@ -11,6 +12,7 @@ import {
 import { useRef, useState, type ReactNode } from 'react';
 
 import { FieldControl, FormField } from '@/components/form-field';
+import { FillIcon } from '@/components/motion';
 import { RoleBadge, RoleIcon, RoleLabel } from '@/components/role-label';
 import { StatusBadge } from '@/components/status-badge';
 import {
@@ -175,7 +177,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                 {can_manage && (
                     <Invite.Root open={inviteOpen} onOpenChange={setInviteOpen}>
                         <Invite.Trigger render={<Button ref={inviteTrigger} />}>
-                            <UserPlusIcon data-icon="inline-start" />
+                            <FillIcon outline={UserPlusIcon} filled={filled.UserPlusIcon} data-icon="inline-start" />
                             Invite
                         </Invite.Trigger>
                         <Invite.Content>

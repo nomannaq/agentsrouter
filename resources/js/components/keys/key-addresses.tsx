@@ -2,6 +2,7 @@ import { Form } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
 import { FieldControl } from '@/components/form-field';
+import { Reveal } from '@/components/motion';
 import { ShortList } from '@/components/short-list';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -55,7 +56,7 @@ export function AddressChoice({
     const id = useId();
 
     return (
-        <fieldset className="grid gap-3">
+        <fieldset className="grid">
             <legend className="mb-3 text-sm font-medium">Where may it be used from?</legend>
             <div className="flex items-center gap-2">
                 <Checkbox
@@ -67,8 +68,8 @@ export function AddressChoice({
                     Anywhere
                 </Label>
             </div>
-            {!value.anywhere && (
-                <div className="grid gap-2 border-t pt-3">
+            <Reveal show={!value.anywhere}>
+                <div className="mt-3 grid gap-2 border-t pt-3">
                     <FieldControl id={`${id}-addresses`} label="IP addresses or ranges" error={error}>
                         <Textarea
                             id={`${id}-addresses`}
@@ -90,7 +91,7 @@ export function AddressChoice({
                         The public addresses of your servers, one per line, such as 203.0.113.7 or 198.51.100.0/24.
                     </p>
                 </div>
-            )}
+            </Reveal>
         </fieldset>
     );
 }

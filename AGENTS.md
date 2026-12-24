@@ -269,7 +269,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Dates with a time use `formatWhen` in `lib/dates.ts`, dates without one `formatDay`. Anything to copy uses `components/copy-button.tsx`, or `copy-code.tsx` with the text in a box.
 - Live data uses Inertia polling every few seconds. No Reverb in v1.
 - Whether a provider is connected, and the button to connect it, comes from `components/providers/provider-access.tsx`. Saving a key returns to the page the form was on.
-- Follow [Design.MD](Design.MD) for theme tokens, corners, frames, navigation, form dialogs, and motion. Apply shared visual changes in `resources/css/design.css` through `data-slot` selectors and keep the design reference in step with the implementation.
+- Follow [Design.MD](Design.MD) for theme tokens, corners, frames, navigation, form dialogs, and motion. Animations use Motion (`motion/react`) through `components/motion.tsx`. Apply shared visual changes in `resources/css/design.css` through `data-slot` selectors and keep the design reference in step with the implementation.
 
 ## Adding things
 

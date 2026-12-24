@@ -2,6 +2,7 @@ import { Form, router, usePage } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
 import { EmptyState } from '@/components/empty-state';
+import { Reveal } from '@/components/motion';
 import { RequestProvider } from '@/components/providers/dialogs';
 import { ProviderLogo } from '@/components/providers/provider';
 import { StatusBadge } from '@/components/status-badge';
@@ -195,58 +196,62 @@ function AllowedKeys({ account, keys }: { account: Account; keys: Key[] }) {
     }
 
     return (
-        <fieldset className="grid gap-3" aria-describedby={errors.key_ids ? `${id}-error` : undefined}>
+        <fieldset className="grid" aria-describedby={errors.key_ids ? `${id}-error` : undefined}>
             <legend className="mb-3 text-sm font-medium">
                 Which of your agents and keys may read this account?
                 {account.key_ids.length === 0 && (
                     <span className="font-normal text-muted-foreground"> None yet, so nothing can use it.</span>
                 )}
             </legend>
-            {keys.map((key) => (
-                <div key={key.id} className="grid gap-3">
-                    <div className="flex items-center gap-2">
-                        <Checkbox
-                            id={`${id}-${key.id}`}
-                            checked={chosen.includes(key.id)}
-                            onCheckedChange={(on) => {
-                                setChosen(toggle(chosen, key.id, on));
-                                if (!on) setSendOut(toggle(sendOut, key.id, false));
-                            }}
-                        />
-                        <Label htmlFor={`${id}-${key.id}`} className="font-normal wrap-anywhere">
-                            {key.name}
-                            <span className="text-muted-foreground">{key.kind === 'app' ? 'Agent' : 'API key'}</span>
-                        </Label>
-                    </div>
-                    {chosen.includes(key.id) && (
-                        <div className="flex items-center gap-2 ps-6">
+            <div className="grid gap-3">
+                {keys.map((key) => (
+                    <div key={key.id}>
+                        <div className="flex items-center gap-2">
                             <Checkbox
-                                id={`${id}-${key.id}-out`}
-                                checked={sendOut.includes(key.id)}
-                                onCheckedChange={(on) => setSendOut(toggle(sendOut, key.id, on))}
-                                aria-describedby={`${id}-risk`}
+                                id={`${id}-${key.id}`}
+                                checked={chosen.includes(key.id)}
+                                onCheckedChange={(on) => {
+                                    setChosen(toggle(chosen, key.id, on));
+                                    if (!on) setSendOut(toggle(sendOut, key.id, false));
+                                }}
                             />
-                            <Label htmlFor={`${id}-${key.id}-out`} className="font-normal">
-                                May also send data out, for example open web pages or check email addresses
-                                <span className="sr-only">: {key.name}</span>
+                            <Label htmlFor={`${id}-${key.id}`} className="font-normal wrap-anywhere">
+                                {key.name}
+                                <span className="text-muted-foreground">
+                                    {key.kind === 'app' ? 'Agent' : 'API key'}
+                                </span>
                             </Label>
                         </div>
-                    )}
-                </div>
-            ))}
-            {chosen.length > 0 && (
-                <p id={`${id}-risk`} className="max-w-prose text-sm text-muted-foreground">
+                        <Reveal show={chosen.includes(key.id)}>
+                            <div className="flex items-center gap-2 ps-6 pt-3">
+                                <Checkbox
+                                    id={`${id}-${key.id}-out`}
+                                    checked={sendOut.includes(key.id)}
+                                    onCheckedChange={(on) => setSendOut(toggle(sendOut, key.id, on))}
+                                    aria-describedby={`${id}-risk`}
+                                />
+                                <Label htmlFor={`${id}-${key.id}-out`} className="font-normal">
+                                    May also send data out, for example open web pages or check email addresses
+                                    <span className="sr-only">: {key.name}</span>
+                                </Label>
+                            </div>
+                        </Reveal>
+                    </div>
+                ))}
+            </div>
+            <Reveal show={chosen.length > 0}>
+                <p id={`${id}-risk`} className="max-w-prose pt-3 text-sm text-muted-foreground">
                     Allow that only when an agent needs both. Text that someone else wrote, such as an issue, could
                     trick it into sending your private data out. This covers the tools here, not a browser the agent has
                     itself.
                 </p>
-            )}
-            {errors.key_ids && (
-                <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+            </Reveal>
+            <Reveal show={Boolean(errors.key_ids)}>
+                <p id={`${id}-error`} role="alert" className="pt-3 text-sm text-destructive">
                     {errors.key_ids}
                 </p>
-            )}
-            <Button size="sm" className="w-fit" disabled={!changed || saving} onClick={save}>
+            </Reveal>
+            <Button size="sm" className="mt-3 w-fit" disabled={!changed || saving} onClick={save}>
                 {saving && <Spinner data-icon="inline-start" />}
                 Save
             </Button>

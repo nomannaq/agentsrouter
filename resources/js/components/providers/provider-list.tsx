@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { AltArrowRightIcon } from '@solar-icons/react/linear';
 import { useId, useState } from 'react';
 
+import { Reveal } from '@/components/motion';
 import { RegionBadge } from '@/components/region-badge';
 import { StatusBadge } from '@/components/status-badge';
 import { type ListedTool, ToolIcon, ToolPrice } from '@/components/tools/tool';
@@ -106,7 +107,7 @@ function ProviderItem({ row, canManage }: { row: ProviderRow; canManage: boolean
                     )}
                 </div>
             </div>
-            {open && (
+            <Reveal show={open}>
                 <ul id={listId} aria-label={`${name} tools`} className="divide-y divide-border border-t bg-muted/30">
                     {tools.map((tool) => (
                         <li
@@ -137,7 +138,7 @@ function ProviderItem({ row, canManage }: { row: ProviderRow; canManage: boolean
                         </li>
                     ))}
                 </ul>
-            )}
+            </Reveal>
         </li>
     );
 }

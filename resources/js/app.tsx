@@ -2,6 +2,7 @@ import '../css/app.css';
 import { createInertiaApp } from '@inertiajs/react';
 import { ThemeProvider } from 'next-themes';
 
+import { MotionDefaults } from '@/components/motion';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
@@ -27,7 +28,9 @@ void createInertiaApp({
     layout: layoutFor,
     withApp: (app) => (
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-            <TooltipProvider>{app}</TooltipProvider>
+            <MotionDefaults>
+                <TooltipProvider>{app}</TooltipProvider>
+            </MotionDefaults>
         </ThemeProvider>
     ),
 });
