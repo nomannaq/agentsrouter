@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { GradientAvatar } from '@outpacelabs/avatars';
-import { SortVerticalIcon, Logout2Icon } from '@solar-icons/react/linear';
+import { Logout2Icon } from '@solar-icons/react/linear';
 
 import {
     DropdownMenu,
@@ -30,10 +30,11 @@ export function NavUser({ user }: { user: User }) {
                             <GradientAvatar seed={user.email} size={36} pattern="dither" />
                         </span>
                         <div className="grid min-w-0 flex-1 text-left leading-tight">
-                            <span className="truncate font-medium">{user.name}</span>
+                            <span className="truncate font-medium group-focus-visible/menu-button:underline">
+                                {user.name}
+                            </span>
                             <span className="truncate text-[0.8125rem] text-muted-foreground">{user.email}</span>
                         </div>
-                        <SortVerticalIcon className="ml-auto" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent side={isMobile ? 'bottom' : 'right'} align="end" sideOffset={4}>
                         <DropdownMenuItem onClick={logOut}>

@@ -22,7 +22,7 @@ The shared radius base is `0.25rem`. These pixel values assume a 16 px root font
 | Everyday frame outer edge | 9 px | The 6 px panel radius plus the 3 px frame |
 | Form frame outer edge | 12 px | The 6 px panel radius plus the 6 px frame |
 
-Person avatars and status dots can stay circular. Keep control sizes, touch targets, and visible keyboard focus when changing shape. The shared `:focus-visible` outline uses the theme’s `ring` token.
+Person avatars and status dots can stay circular. Keep control sizes, touch targets, and visible keyboard focus when changing shape. The shared `:focus-visible` outline uses the theme’s `ring` token. The account at the bottom of the sidebar shows focus with a fill and an underlined name instead.
 
 ### Surface treatments
 
