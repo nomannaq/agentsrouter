@@ -1,5 +1,5 @@
-// Package providers is the Providers tab of the Tools page: the providers an org
-// can use with its own key, and the keys it saved.
+// Package providers saves and changes the keys an org has for providers. The
+// Tools page lists them.
 package providers
 
 import (
@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"slices"
 	"time"
 
 	"go.laravel.com/auth"
@@ -27,7 +26,8 @@ import (
 	"app/services"
 )
 
-type listedKey struct {
+// Key is what the dashboard shows of a saved provider key: never the key itself.
+type Key struct {
 	ID           int64                     `json:"id"`
 	ProviderID   string                    `json:"provider_id"`
 	ProviderName string                    `json:"provider_name"`
@@ -43,22 +43,6 @@ type listedKey struct {
 
 // checkWindow covers the job's first attempt and first retry.
 const checkWindow = 2 * time.Minute
-
-type listedProvider struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Homepage   string `json:"homepage"`
-	KeyHint    string `json:"key_hint,omitempty"`
-	DataRegion string `json:"data_region"`
-	ToolCount  int    `json:"tool_count"`
-	// Categories are the distinct categories of the provider's tools, sorted by label.
-	Categories []listedCategory `json:"categories"`
-}
-
-type listedCategory struct {
-	Value string `json:"value"`
-	Label string `json:"label"`
-}
 
 type storeKey struct {
 	ProviderID string `json:"provider_id"`
@@ -87,29 +71,19 @@ func (NoStore) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(r).WithHeader("Cache-Control", "no-store")
 }
 
-func Index(r *web.Request) *web.Response {
-	orgID, _ := orgs.Current(r)
-	svc := services.From(r)
-	rows, err := svc.Accounts.ProviderKeys(r, orgID)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	can, err := auth.Can(r, policies.ManageProviderKeys())
-	if err != nil {
-		return web.Fail(err)
-	}
-
+// ListKeys returns what the Tools page shows of the saved keys, including those
+// of providers that left the catalog, so people can still delete them.
+func ListKeys(r *web.Request, rows []accounts.ProviderKey) []Key {
 	now := date.Now(r)
-	keys := make([]listedKey, 0, len(rows))
+	keys := make([]Key, 0, len(rows))
 	for _, row := range rows {
 		name := row.ProviderID
 		checking := false
-		if provider, ok := svc.Catalog.Provider(row.ProviderID); ok {
+		if provider, ok := services.From(r).Catalog.Provider(row.ProviderID); ok {
 			name = provider.Name
 			checking = Checking(provider, row, now)
 		}
-		keys = append(keys, listedKey{
+		keys = append(keys, Key{
 			ID:           row.ID,
 			ProviderID:   row.ProviderID,
 			ProviderName: name,
@@ -123,29 +97,7 @@ func Index(r *web.Request) *web.Response {
 		})
 	}
 
-	listed := []listedProvider{}
-	for _, provider := range svc.Catalog.Providers() {
-		if provider.OwnKeyAllowed() && !provider.UsesAccount() {
-			listed = append(listed, listedProvider{
-				ID:         provider.ID,
-				Name:       provider.Name,
-				Homepage:   provider.Homepage,
-				KeyHint:    provider.KeyHint,
-				DataRegion: string(provider.DataRegion),
-				ToolCount:  len(provider.Tools),
-				Categories: categoriesOf(provider),
-			})
-		}
-	}
-	slices.SortStableFunc(listed, func(a, b listedProvider) int {
-		return cmp.Compare(a.Name, b.Name)
-	})
-
-	return inertia.Render("Providers", inertia.Props{
-		"keys":       keys,
-		"providers":  listed,
-		"can_manage": can,
-	})
+	return keys
 }
 
 // Checking reports whether the provider's check of a saved key is probably still running.
@@ -255,17 +207,5 @@ func finish(r *web.Request, err error, status string) *web.Response {
 		inertia.Flash(r, "status", status)
 	}
 
-	return web.RedirectRoute("providers")
-}
-
-// categoriesOf lists each category of the provider's tools once, sorted by label.
-func categoriesOf(p catalog.Provider) []listedCategory {
-	var out []listedCategory
-	for _, tool := range p.Tools {
-		if !slices.ContainsFunc(out, func(c listedCategory) bool { return c.Value == string(tool.Category) }) {
-			out = append(out, listedCategory{Value: string(tool.Category), Label: tool.Category.Label()})
-		}
-	}
-	slices.SortFunc(out, func(a, b listedCategory) int { return cmp.Compare(a.Label, b.Label) })
-	return out
+	return web.Back()
 }

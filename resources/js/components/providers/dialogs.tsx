@@ -31,9 +31,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 
-import { ProviderLogo, type ProviderKey, type Provider } from './provider';
+import { ProviderLogo, type ProviderKey } from './provider';
 
-type KeyProvider = Pick<Provider, 'id' | 'name' | 'homepage' | 'key_hint'>;
+type KeyProvider = { id: string; name: string; homepage: string; key_hint?: string };
 
 export function Connect({ provider, replace = false }: { provider: KeyProvider; replace?: boolean }) {
     const [open, setOpen] = useState(false);
@@ -171,7 +171,7 @@ export function RequestProvider({ variant = 'outline' }: { variant?: 'default' |
     );
 }
 
-export function KeyActions({ saved, provider }: { saved: ProviderKey; provider?: Provider }) {
+export function KeyActions({ saved, provider }: { saved: ProviderKey; provider?: KeyProvider }) {
     const [replaceOpen, setReplaceOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [updating, setUpdating] = useState(false);

@@ -258,6 +258,12 @@
     block-size: 3.25rem;
 }
 
+/* Closing the account menu with Escape comes back to its button. A fill and the underlined name show it, not a frame. */
+[data-slot='sidebar-footer'] :focus-visible {
+    outline: none;
+    background-color: var(--sidebar-accent);
+}
+
 [data-slot='sidebar-group-label'] {
     color: color-mix(in oklab, var(--sidebar-foreground) 85%, var(--sidebar));
     font-size: 0.8125rem;

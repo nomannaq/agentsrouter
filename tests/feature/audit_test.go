@@ -44,7 +44,7 @@ func TestAuditShowsProviderNameAfterDeletingItsKey(t *testing.T) {
 	}
 
 	client = client.ActingAs(&owner).WithoutRedirects()
-	client.Delete(fmt.Sprintf("/tools/providers/%d", id)).AssertRedirectToRoute("providers")
+	client.From("/tools").Delete(fmt.Sprintf("/tools/providers/%d", id)).AssertRedirectToRoute("tools")
 	client.Get("/audit").AssertOK().AssertInertia("Audit").
 		AssertProp("events.0.action", "provider_key.deleted").
 		AssertProp("events.0.target_label", "Exa")

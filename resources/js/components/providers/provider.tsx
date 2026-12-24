@@ -14,16 +14,6 @@ export type ProviderKey = {
     checking: boolean;
 };
 
-export type Provider = {
-    id: string;
-    name: string;
-    homepage: string;
-    key_hint?: string;
-    data_region: string;
-    tool_count: number;
-    categories: { value: string; label: string }[];
-};
-
 const logoFiles = import.meta.glob('../../../images/providers/*.{svg,png}', { eager: true, import: 'default' });
 const logos = new Map(
     Object.entries(logoFiles).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url as string]),

@@ -60,11 +60,7 @@ export function ProviderAccess({ provider, canManage }: { provider: CatalogProvi
     }
     if (provider.key_state === 'disabled') {
         return (
-            <TextLink
-                href="/tools/providers"
-                aria-label={`Manage the disabled ${provider.name} key`}
-                className="text-sm"
-            >
+            <TextLink href="/tools" aria-label={`Manage the disabled ${provider.name} key`} className="text-sm">
                 Manage
             </TextLink>
         );
@@ -73,8 +69,8 @@ export function ProviderAccess({ provider, canManage }: { provider: CatalogProvi
     return <Connect provider={provider} />;
 }
 
-/** Reloads a prop until the provider has checked the saved key. */
-export function useKeyCheckPoll(checking: boolean, prop: string) {
-    const { start, stop } = usePoll(3000, { only: [prop] }, { autoStart: false });
+/** Reloads these props until the provider has checked the saved key. */
+export function useKeyCheckPoll(checking: boolean, ...props: string[]) {
+    const { start, stop } = usePoll(3000, { only: props }, { autoStart: false });
     useEffect(() => (checking ? start() : stop()), [checking, start, stop]);
 }

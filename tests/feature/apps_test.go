@@ -310,7 +310,7 @@ func TestWhoSeesAndEndsLinkedAccounts(t *testing.T) {
 func TestNobodyPastesAKeyForGitHub(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
-	client.ActingAs(&owner).Get("/tools/providers").AssertDontSee(`"github"`)
+	client.ActingAs(&owner).Get("/tools").AssertProp("providers.github.uses_account", true)
 	client.ActingAs(&owner).PostJSON("/tools/providers", map[string]any{"provider_id": "github", "key": "ghp_pasted"}).AssertInvalid("key")
 	_, err := services.From(client.Context()).Accounts.PutProviderKey(client.Context(), orgID,
 		accounts.Actor{UserID: owner.ID, Role: accounts.RoleOwner}, "github", []byte("ghp_pasted"))

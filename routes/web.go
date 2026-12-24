@@ -116,7 +116,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 			WithHead(head.Head{Title: "Connect your first agent"})
 		route.Post("/onboarding/key", keys.StoreOnboarding).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
-		route.Get("/tools", tools.Index).Name("tools").WithHead(head.Head{Title: "Tools"})
 		route.Get("/tools/{provider}/{tool}", tools.Show).Name("tools.show")
 		route.Get("/tools/apps", apps.Index).Name("apps").WithHead(head.Head{Title: "Apps"})
 		// Signing in at an app such as GitHub: Store goes there and Callback comes back.
@@ -127,7 +126,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Patch("/tools/apps/{id}", apps.Update).Where("id", routing.Number)
 		route.Delete("/tools/apps/{id}", apps.Destroy).Where("id", routing.Number)
 		route.Middleware(providers.NoStore{}).Group(func(route *routing.Router) {
-			route.Get("/tools/providers", providers.Index).Name("providers").WithHead(head.Head{Title: "Providers"})
+			route.Get("/tools", tools.Index).Name("tools").WithHead(head.Head{Title: "Tools"})
+			route.Redirect("/tools/providers", "/tools") // A page of its own until 2026-12-24.
 			route.Post("/tools/providers", providers.Store).
 				Middleware(middleware.ThrottlePerMinute(10).WithBucket("connect-provider"))
 			route.Patch("/tools/providers/{id}", providers.Update).Where("id", routing.Number)

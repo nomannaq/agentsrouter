@@ -44,7 +44,7 @@ func TestProviderRequestRequiresValidName(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			client := tests.New(t)
 			user, orgID := tests.VerifiedUser(t, client)
-			client.ActingAs(&user).From("/tools/providers").WithoutRedirects().
+			client.ActingAs(&user).From("/tools").WithoutRedirects().
 				Post("/provider-requests", tc.form).AssertRedirectBack().AssertInvalid("provider_name")
 
 			tests.InOrg(t, client.Context(), orgID)

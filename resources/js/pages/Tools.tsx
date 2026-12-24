@@ -1,36 +1,19 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { PlugCircleIcon } from '@solar-icons/react/linear';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { CategoryFilter, type CountedCategory } from '@/components/category-filter';
 import { RequestProvider } from '@/components/providers/dialogs';
-import { ProviderLogo } from '@/components/providers/provider';
+import { ProviderLogo, type ProviderKey } from '@/components/providers/provider';
 import { type CatalogProvider, ProviderAccess, useKeyCheckPoll } from '@/components/providers/provider-access';
+import { ProviderList, type ProviderRow } from '@/components/providers/provider-list';
 import { EmptyState } from '@/components/empty-state';
 import { EuFlag, RegionBadge } from '@/components/region-badge';
 import { PageTabs, toolsTabs } from '@/components/page-tabs';
+import { type ListedTool, ToolPrice } from '@/components/tools/tool';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { type Currency, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
-
-export type ListedTool = {
-    id: string;
-    provider_id: string;
-    name: string;
-    description: string;
-    category: { value: string; label: string };
-    currency: Currency;
-    /** Every call costs the same. */
-    fixed_price: boolean;
-    /** The most the example call can cost. */
-    example_charge_micro: number;
-};
-
-/** A tool its provider doesn't charge for. */
-export function isFree({ fixed_price, example_charge_micro }: ListedTool) {
-    return fixed_price && example_charge_micro === 0;
-}
 
 type Filters = { q: string; category: string; connected: boolean; eu: boolean };
 
@@ -40,6 +23,8 @@ type Props = {
     total: number;
     categories: CountedCategory[];
     providers: Record<string, CatalogProvider>;
+    /** The saved provider keys, also of providers that left the catalog. */
+    keys: ProviderKey[];
     filters: Filters;
     can_manage: boolean;
 };
@@ -59,7 +44,8 @@ function visit({ q, category, connected, eu }: Filters) {
     );
 }
 
-export default function Tools({ tools, total, categories, providers, filters, can_manage }: Props) {
+export default function Tools({ tools, total, categories, providers, keys, filters, can_manage }: Props) {
+    const { flash } = usePage();
     // What was chosen last. The props lag behind it until the server answers.
     const [chosen, setChosen] = useState(filters);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -77,6 +63,7 @@ export default function Tools({ tools, total, categories, providers, filters, ca
     useKeyCheckPoll(
         Object.values(providers).some((provider) => provider.checking),
         'providers',
+        'keys',
     );
 
     function change(next: Partial<Filters>, delay = 0) {
@@ -86,12 +73,17 @@ export default function Tools({ tools, total, categories, providers, filters, ca
         timer.current = setTimeout(() => visit(all), delay);
     }
 
-    // A search is one list, best match first. Headings would break that order.
-    const grouped = !filters.q.trim() && !filters.category;
+    // Without a search or category, people look around by provider. With one they compare tools, best match first.
+    const browsing = !filters.q.trim() && !filters.category;
 
     return (
         <>
             <PageTabs tabs={toolsTabs} active="Tools" />
+            {typeof flash.error === 'string' && (
+                <p role="alert" className="rounded-lg border px-3 py-2 text-sm text-destructive">
+                    {flash.error}
+                </p>
+            )}
             <div className="dashboard-toolbar">
                 <p className="max-w-prose text-sm text-muted-foreground">
                     Calls use your own provider keys and accounts, so each provider bills you. The prices here count
@@ -146,18 +138,8 @@ export default function Tools({ tools, total, categories, providers, filters, ca
             </p>
             {tools.length === 0 ? (
                 <NoTools filters={filters} />
-            ) : grouped ? (
-                <div className="grid gap-6">
-                    {categories.map(({ value, label }) => (
-                        <ToolList
-                            key={value}
-                            title={label}
-                            tools={tools.filter(({ category }) => category.value === value)}
-                            providers={providers}
-                            canManage={can_manage}
-                        />
-                    ))}
-                </div>
+            ) : browsing ? (
+                <ProviderList rows={providerRows(tools, providers, keys, filters)} canManage={can_manage} />
             ) : (
                 <ToolList
                     title={(filters.category && tools[0].category.label) || 'Best matches'}
@@ -169,6 +151,32 @@ export default function Tools({ tools, total, categories, providers, filters, ca
             )}
         </>
     );
+}
+
+// The providers of the listed tools: those with a saved key or account first, then by name.
+function providerRows(
+    tools: ListedTool[],
+    providers: Record<string, CatalogProvider>,
+    keys: ProviderKey[],
+    { connected, eu }: Filters,
+) {
+    const rows = new Map<string, ProviderRow>();
+    for (const tool of tools) {
+        const provider = providers[tool.provider_id];
+        const row = rows.get(provider.id) ?? { id: provider.id, name: provider.name, provider, tools: [] };
+        row.tools.push(tool);
+        rows.set(provider.id, row);
+    }
+    for (const saved of keys) {
+        const row = rows.get(saved.provider_id);
+        if (row) row.saved = saved;
+        // A key whose provider left the catalog has no tools to filter by, but people can still delete it.
+        else if (!providers[saved.provider_id] && !connected && !eu)
+            rows.set(saved.provider_id, { id: saved.provider_id, name: saved.provider_name, tools: [], saved });
+    }
+    const inUse = ({ saved, provider }: ProviderRow) => Number(Boolean(saved || provider?.connected));
+
+    return [...rows.values()].sort((a, b) => inUse(b) - inUse(a) || a.name.localeCompare(b.name));
 }
 
 function NoTools({ filters: { q, category, connected, eu } }: { filters: Filters }) {
@@ -271,23 +279,10 @@ function ToolRow({
                     <p className="text-sm text-muted-foreground">{tool.description}</p>
                 </div>
             </div>
-            <ToolPrice tool={tool} />
+            <ToolPrice tool={tool} underHeading />
             <div className="relative justify-self-end">
                 <ProviderAccess provider={provider} canManage={canManage} />
             </div>
         </li>
-    );
-}
-
-// The price of a tool without a fixed one is the most its example call can cost.
-function ToolPrice({ tool }: { tool: ListedTool }) {
-    if (isFree(tool)) return <div className="text-sm sm:text-right">Free</div>;
-
-    return (
-        <div className="text-sm whitespace-nowrap tabular-nums sm:text-right">
-            {!tool.fixed_price && <span className="text-xs text-muted-foreground">Varies, e.g. </span>}
-            {formatMoney(tool.example_charge_micro, tool.currency)}
-            <span className="text-xs text-muted-foreground sm:sr-only"> per call</span>
-        </div>
     );
 }

@@ -1,4 +1,5 @@
-// Package tools shows the catalog of callable tools in the dashboard.
+// Package tools shows the catalog of callable tools in the dashboard, by
+// provider, with the keys the workspace saved for them.
 package tools
 
 import (
@@ -116,7 +117,12 @@ func Index(r *web.Request) *web.Response {
 	if catalog.Category(form.Category).Label() == "" {
 		form.Category = ""
 	}
-	providers, err := listProviders(r)
+	orgID, _ := orgs.Current(r)
+	keys, err := services.From(r).Accounts.ProviderKeys(r, orgID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	listed, err := listProviders(r, keys)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -131,7 +137,7 @@ func Index(r *web.Request) *web.Response {
 		filter.Region = catalog.RegionEU
 	}
 	found := slices.DeleteFunc(services.From(r).Catalog.Search(filter), func(m catalog.Match) bool {
-		return form.Connected && !providers[m.Provider.ID].Connected
+		return form.Connected && !listed[m.Provider.ID].Connected
 	})
 	tools := []listedTool{}
 	for _, match := range found {
@@ -149,7 +155,8 @@ func Index(r *web.Request) *web.Response {
 		"tools":      tools,
 		"total":      len(found),
 		"categories": countCategories(found),
-		"providers":  providers,
+		"providers":  listed,
+		"keys":       providers.ListKeys(r, keys),
 		"filters":    form,
 		"can_manage": can,
 	})
@@ -161,7 +168,12 @@ func Show(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	providers, err := listProviders(r)
+	orgID, _ := orgs.Current(r)
+	keys, err := services.From(r).Accounts.ProviderKeys(r, orgID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	listed, err := listProviders(r, keys)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -193,7 +205,7 @@ func Show(r *web.Request) *web.Response {
 			Example:        match.Tool.Example,
 			CallURL:        callURL,
 		},
-		"provider":         providers[match.Provider.ID],
+		"provider":         listed[match.Provider.ID],
 		"can_manage":       can,
 		"linked_workspace": linked,
 	})
@@ -240,13 +252,9 @@ func list(match catalog.Match) (listedTool, error) {
 
 // listProviders returns the providers with callable tools, by ID, with the
 // state of the workspace's key or the person's account for each.
-func listProviders(r *web.Request) (map[string]listedProvider, error) {
+func listProviders(r *web.Request, keys []accounts.ProviderKey) (map[string]listedProvider, error) {
 	orgID, _ := orgs.Current(r)
 	svc := services.From(r)
-	keys, err := svc.Accounts.ProviderKeys(r, orgID)
-	if err != nil {
-		return nil, err
-	}
 	byProvider := make(map[string]accounts.ProviderKey, len(keys))
 	for _, key := range keys {
 		byProvider[key.ProviderID] = key
