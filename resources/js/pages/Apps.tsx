@@ -6,7 +6,7 @@ import { RequestProvider } from '@/components/providers/dialogs';
 import { ProviderLogo } from '@/components/providers/provider';
 import { StatusBadge } from '@/components/status-badge';
 import { TextLink } from '@/components/text-link';
-import { ToolsTabs } from '@/components/tools-tabs';
+import { PageTabs, toolsTabs } from '@/components/page-tabs';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -32,7 +32,7 @@ type Account = {
     /** The account's name at the app. */
     label: string;
     state: 'active' | 'expired';
-    /** The keys and connected apps that may use it. Always empty for someone else's. */
+    /** The keys and agents that may use it. Always empty for someone else's. */
     key_ids: number[];
     /** Those of them that may also send data out. */
     send_out_key_ids: number[];
@@ -65,7 +65,7 @@ export default function Apps({ apps, others, keys, can_manage, waiting_for_appro
 
     return (
         <>
-            <ToolsTabs active="Apps" />
+            <PageTabs tabs={toolsTabs} active="Apps" />
             {typeof flash.error === 'string' && (
                 <p role="alert" className="rounded-lg border px-3 py-2 text-sm text-destructive">
                     {flash.error}
@@ -180,7 +180,7 @@ function AllowedKeys({ account, keys }: { account: Account; keys: Key[] }) {
     if (keys.length === 0) {
         return (
             <p className="max-w-prose text-sm text-muted-foreground">
-                Nothing can use it yet. <TextLink href="/connections">Connect an app</TextLink> such as Claude, or
+                Nothing can use it yet. <TextLink href="/keys/agents">Connect an agent</TextLink> such as Claude, or
                 create an <TextLink href="/keys">API key</TextLink>, and choose it here.
             </p>
         );
@@ -197,7 +197,7 @@ function AllowedKeys({ account, keys }: { account: Account; keys: Key[] }) {
     return (
         <fieldset className="grid gap-3" aria-describedby={errors.key_ids ? `${id}-error` : undefined}>
             <legend className="mb-3 text-sm font-medium">
-                Which of your apps and keys may read this account?
+                Which of your agents and keys may read this account?
                 {account.key_ids.length === 0 && (
                     <span className="font-normal text-muted-foreground"> None yet, so nothing can use it.</span>
                 )}
@@ -215,7 +215,7 @@ function AllowedKeys({ account, keys }: { account: Account; keys: Key[] }) {
                         />
                         <Label htmlFor={`${id}-${key.id}`} className="font-normal wrap-anywhere">
                             {key.name}
-                            <span className="text-muted-foreground">{key.kind === 'app' ? 'App' : 'API key'}</span>
+                            <span className="text-muted-foreground">{key.kind === 'app' ? 'Agent' : 'API key'}</span>
                         </Label>
                     </div>
                     {chosen.includes(key.id) && (

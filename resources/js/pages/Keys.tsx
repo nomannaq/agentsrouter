@@ -14,6 +14,7 @@ import {
     ToolChoice,
     toolRulesData,
 } from '@/components/keys/tool-rules';
+import { accessTabs, PageTabs } from '@/components/page-tabs';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -89,10 +90,11 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
 
     return (
         <>
+            <PageTabs tabs={accessTabs} active="API keys" />
             <div className="dashboard-toolbar">
                 <p className="max-w-prose text-sm text-muted-foreground">
-                    For your own code, and for apps that can't sign in. Connect the others in{' '}
-                    <TextLink href="/connections">Connections</TextLink>. A new key is shown only once.
+                    For your own code, and for agents that can't sign in. Connect Claude, ChatGPT and others under{' '}
+                    <TextLink href="/keys/agents">Agents</TextLink>. A new key is shown only once.
                 </p>
                 {can_manage && (
                     <Dialog open={createOpen} onOpenChange={setCreateOpen}>

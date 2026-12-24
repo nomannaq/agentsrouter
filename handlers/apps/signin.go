@@ -96,7 +96,7 @@ func Callback(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return back(r, "status", provider.Name+" is connected. Now choose which of your keys and apps may use it.")
+	return back(r, "status", provider.Name+" is connected. Now choose which of your agents and keys may use it.")
 }
 
 func (a attempt) matches(r *web.Request, providerID string) bool {

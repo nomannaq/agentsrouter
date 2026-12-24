@@ -2,16 +2,25 @@ import { Link } from '@inertiajs/react';
 
 import { cn } from '@/lib/utils';
 
-const tabs = [
+type Tab = { title: string; url: string };
+
+/** What agents can call, and the provider keys and accounts that make it work. */
+export const toolsTabs: Tab[] = [
     { title: 'Tools', url: '/tools' },
     { title: 'Providers', url: '/tools/providers' },
     { title: 'Apps', url: '/tools/apps' },
-] as const;
+];
 
-/** The views of the Tools page: what agents can call, and the provider keys and accounts that make it work. */
-export function ToolsTabs({ active }: { active: (typeof tabs)[number]['title'] }) {
+/** What may call them: your own code with a key, and agents that sign in. */
+export const accessTabs: Tab[] = [
+    { title: 'API keys', url: '/keys' },
+    { title: 'Agents', url: '/keys/agents' },
+];
+
+/** The views of one page of the menu. */
+export function PageTabs({ tabs, active }: { tabs: Tab[]; active: string }) {
     return (
-        <nav aria-label="Tools, providers and apps" className="flex gap-6 border-b">
+        <nav aria-label={tabs.map(({ title }) => title).join(', ')} className="flex gap-6 border-b">
             {tabs.map(({ title, url }) => (
                 <Link
                     key={url}

@@ -1,14 +1,27 @@
-import { CheckCircleIcon, CircleIcon } from '@solar-icons/react/linear';
+import { Link } from '@inertiajs/react';
+import { AddIcon, CheckCircleIcon, CircleIcon } from '@solar-icons/react/linear';
 
 import { EmptyState } from '@/components/empty-state';
 import { TextLink } from '@/components/text-link';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 type SetupStep = { title: string; href: string; done: boolean };
 
-export default function Overview({ setup }: { setup: SetupStep[] }) {
+export default function Overview({ setup, can_connect }: { setup: SetupStep[]; can_connect: boolean }) {
     return (
         <>
+            {can_connect && (
+                <div className="dashboard-toolbar">
+                    <p className="max-w-prose text-sm text-muted-foreground">
+                        Let Claude, ChatGPT and other agents use the tools of this workspace.
+                    </p>
+                    <Button nativeButton={false} render={<Link href="/keys/agents" />}>
+                        <AddIcon data-icon="inline-start" />
+                        Connect an agent
+                    </Button>
+                </div>
+            )}
             {setup.some((step) => !step.done) && <GetStarted setup={setup} />}
             <div className="grid gap-4 md:grid-cols-3">
                 <EmptyState />

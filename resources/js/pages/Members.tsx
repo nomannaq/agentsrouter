@@ -383,8 +383,8 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             {leaving
-                                ? 'You will lose access to this workspace, and the API keys you created and apps you connected here will stop working.'
-                                : 'They will lose access, and the API keys they created and apps they connected in this workspace will stop working.'}
+                                ? 'You will lose access to this workspace, and the API keys you created and agents you connected here will stop working.'
+                                : 'They will lose access, and the API keys they created and agents they connected in this workspace will stop working.'}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

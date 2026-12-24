@@ -140,7 +140,7 @@ func connectMessage(ctx context.Context, providerID string) string {
 		return "Someone in the workspace must connect this provider first: "
 	}
 
-	return "The person who created this API key or connected this app must sign in to " + provider.Name + " and let it use their account: "
+	return "The person who created this API key or connected this agent must sign in to " + provider.Name + " and let it use their account: "
 }
 
 const noSuchTool = "No such tool."
@@ -150,7 +150,7 @@ func notAllowedMessage(ctx context.Context, err error) string {
 	key, page := "API key", "/keys"
 	var refused *relay.ToolNotAllowedError
 	if errors.As(err, &refused) && refused.App {
-		key, page = "app", "/connections"
+		key, page = "agent", "/keys/agents"
 	}
 	dashboard := config.From(ctx).App.URL
 	if refused != nil && refused.SendsOut {

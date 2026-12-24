@@ -12,8 +12,8 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/agents"
 	"app/handlers/api"
-	"app/handlers/connections"
 	"app/handlers/keyrules"
 	"app/handlers/orgs"
 	"app/internal/accounts"
@@ -83,7 +83,7 @@ func Onboarding(r *web.Request) *web.Response {
 		return web.RedirectRoute("dashboard")
 	}
 
-	props, err := connections.Props(r)
+	props, err := agents.Props(r)
 	if err != nil {
 		return web.Fail(err)
 	}

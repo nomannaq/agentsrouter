@@ -72,8 +72,8 @@ export default function Activity({ calls, totals, call, filters, keys, providers
     return (
         <>
             <p className="max-w-prose text-sm text-muted-foreground">
-                Every call your apps and API keys made, whether it worked, and what it counted against your budgets. New
-                calls appear by themselves.
+                Every call your agents and API keys made, whether it worked, and what it counted against your budgets.
+                New calls appear by themselves.
             </p>
             <div className="grid gap-3">
                 <div className="dashboard-toolbar">
@@ -85,8 +85,8 @@ export default function Activity({ calls, totals, call, filters, keys, providers
                             onChange={(range) => filter('range', range === '7d' ? null : range)}
                         />
                         <Choice
-                            label="App or key"
-                            all="All apps and keys"
+                            label="Agent or key"
+                            all="All agents and keys"
                             value={filters.key ? String(filters.key) : ''}
                             options={keys}
                             onChange={(key) => filter('key', key)}
@@ -239,10 +239,10 @@ function NoCalls({ filtered, newest, range }: { filtered: boolean; newest: boole
     return (
         <EmptyState
             title={`No calls in the ${ranges[range].toLowerCase()}`}
-            description="Connect an app or create an API key. Each call it makes appears here."
+            description="Connect an agent or create an API key. Each call it makes appears here."
         >
             <p className="flex gap-4 text-sm">
-                <TextLink href="/connections">Connect an app</TextLink>
+                <TextLink href="/keys/agents">Connect an agent</TextLink>
                 <TextLink href="/keys">API keys</TextLink>
             </p>
         </EmptyState>
@@ -257,7 +257,7 @@ function CallTable({ calls, href }: { calls: Call[]; href: ReturnType<typeof use
                     <TableHead>Time</TableHead>
                     <TableHead>Tool</TableHead>
                     <TableHead>Result</TableHead>
-                    <TableHead>App or key</TableHead>
+                    <TableHead>Agent or key</TableHead>
                     <TableHead className="text-right">Duration</TableHead>
                     <TableHead className="text-right">Price</TableHead>
                 </TableRow>

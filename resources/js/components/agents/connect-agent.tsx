@@ -14,8 +14,8 @@ import { cn } from '@/lib/utils';
 
 import { type Guide, guides, type Logo } from './guides';
 
-/** An app someone connected by signing in. */
-export type ConnectedApp = {
+/** An agent such as Claude that someone connected by signing in. */
+export type ConnectedAgent = {
     id: number;
     name: string;
     host: string;
@@ -29,14 +29,14 @@ export type ConnectedApp = {
 // Works before any provider is connected.
 const firstPrompt = 'Use AgentsRouter to find a tool that searches the web, and tell me what it costs.';
 
-/** The apps we have steps for, each with a button that shows them. */
-export function ConnectApp({ url, className }: { url: string; className?: string }) {
+/** The agents we have steps for, each with a button that shows them. */
+export function ConnectAgent({ url, className }: { url: string; className?: string }) {
     return (
         <div className="grid gap-2">
             <ul className={cn('grid gap-3', className)}>
                 {guides.map((guide) => (
                     <li key={guide.name} className="surface-frame flex min-w-0 items-center gap-3 bg-card p-3">
-                        <AppLogo logo={guide.logo} />
+                        <AgentLogo logo={guide.logo} />
                         <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium">{guide.name}</p>
                             <p className="text-xs text-muted-foreground">{guide.kind}</p>
@@ -52,7 +52,7 @@ export function ConnectApp({ url, className }: { url: string; className?: string
     );
 }
 
-function AppLogo({ logo }: { logo?: Logo }) {
+function AgentLogo({ logo }: { logo?: Logo }) {
     if (!logo) {
         return (
             <span className="grid size-10 shrink-0 place-items-center text-muted-foreground">

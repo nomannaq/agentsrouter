@@ -33,7 +33,7 @@ export type Call = {
 
 const reasons: Record<Exclude<Call['outcome'], 'completed'>, { short: string; long: string }> = {
     timeout: { short: 'Timed out', long: 'The provider didn’t answer in time.' },
-    canceled: { short: 'Canceled', long: 'The app stopped waiting before the answer arrived.' },
+    canceled: { short: 'Canceled', long: 'The agent stopped waiting before the answer arrived.' },
     unreachable: { short: 'Couldn’t reach provider', long: 'The connection to the provider failed.' },
     too_large: { short: 'Answer too large', long: 'The answer was larger than 10 MB, so it wasn’t passed on.' },
     undecodable: {
@@ -42,7 +42,7 @@ const reasons: Record<Exclude<Call['outcome'], 'completed'>, { short: string; lo
     },
     no_provider_key: {
         short: 'Not connected',
-        long: 'There was no working key for this provider, or no account this app or key may use, so the call wasn’t sent.',
+        long: 'There was no working key for this provider, or no account this agent or key may use, so the call wasn’t sent.',
     },
     over_budget: {
         short: 'Over budget',
@@ -50,7 +50,7 @@ const reasons: Record<Exclude<Call['outcome'], 'completed'>, { short: string; lo
     },
     not_allowed: {
         short: 'Not allowed',
-        long: 'This app or key may not use this tool, so the call wasn’t sent. Change its tools under API keys or Connections. If it can read someone’s account, that person decides under Apps whether it may also send data out.',
+        long: 'This agent or key may not use this tool, so the call wasn’t sent. Change its tools under Keys & agents. If it can read someone’s account, that person decides under Apps whether it may also send data out.',
     },
 };
 
@@ -80,7 +80,7 @@ export function failure({ succeeded, outcome, status }: Call) {
 export function failureHelp({ succeeded, outcome, status }: Call) {
     if (succeeded) return '';
     if (outcome !== 'completed') return reasons[outcome].long;
-    return statusHelp[status ?? 0] ?? 'The provider answered with an error, which was passed on to the app.';
+    return statusHelp[status ?? 0] ?? 'The provider answered with an error, which was passed on to the agent.';
 }
 
 export function CallStatus({ call }: { call: Call }) {

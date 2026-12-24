@@ -1,7 +1,7 @@
 import { Form, Link, usePoll } from '@inertiajs/react';
 import { CheckCircleIcon } from '@solar-icons/react/linear';
 
-import { ConnectApp, type ConnectedApp } from '@/components/connections/connect-app';
+import { ConnectAgent, type ConnectedAgent } from '@/components/agents/connect-agent';
 import { CopyButton } from '@/components/copy-button';
 import { FieldControl, FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
@@ -10,9 +10,9 @@ import { Spinner } from '@/components/ui/spinner';
 
 type IssuedKey = { id: number; name: string; key: string };
 
-type Props = { apps?: ConnectedApp[]; mcp_url?: string; new_key?: IssuedKey | null; key_url?: string };
+type Props = { agents?: ConnectedAgent[]; mcp_url?: string; new_key?: IssuedKey | null; key_url?: string };
 
-export default function Key({ apps = [], mcp_url = '', new_key, key_url }: Props) {
+export default function Key({ agents = [], mcp_url = '', new_key, key_url }: Props) {
     if (new_key && key_url) {
         return (
             <>
@@ -25,32 +25,33 @@ export default function Key({ apps = [], mcp_url = '', new_key, key_url }: Props
         );
     }
 
-    return <Connect apps={apps} url={mcp_url} />;
+    return <Connect agents={agents} url={mcp_url} />;
 }
 
-function Connect({ apps, url }: { apps: ConnectedApp[]; url: string }) {
-    // People finish connecting in the app, so this page notices by itself.
-    usePoll(4000, { only: ['apps'] });
-    const connected = apps.length > 0;
+function Connect({ agents, url }: { agents: ConnectedAgent[]; url: string }) {
+    // People finish connecting in the agent, so this page notices by itself.
+    usePoll(4000, { only: ['agents'] });
+    const connected = agents.length > 0;
 
     return (
         <div className="grid gap-6">
             <div className="grid gap-1">
                 <p className="text-sm text-muted-foreground">Step 3 of 3</p>
-                <h1 className="text-xl font-semibold">Connect your first app</h1>
+                <h1 className="text-xl font-semibold">Connect your first agent</h1>
                 <p className="text-sm text-muted-foreground">
-                    Use your tools from the AI app you work in. You can also do this later from Connections.
+                    Use your tools from Claude, ChatGPT or another agent. You can also do this later, under Keys &
+                    agents.
                 </p>
             </div>
             <p role="status" className={connected ? 'flex items-center gap-1.5 text-sm text-success' : 'sr-only'}>
                 {connected && (
                     <>
                         <CheckCircleIcon aria-hidden className="size-4 shrink-0" />
-                        {apps[0].name} is connected.
+                        {agents[0].name} is connected.
                     </>
                 )}
             </p>
-            <ConnectApp url={url} />
+            <ConnectAgent url={url} />
             <section aria-labelledby="create-key" className="grid gap-3 border-t border-dashed pt-6">
                 <h2 id="create-key" className="text-sm font-medium">
                     Or create an API key for your own code

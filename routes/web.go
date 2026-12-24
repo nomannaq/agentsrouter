@@ -12,11 +12,11 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/activity"
+	"app/handlers/agents"
 	"app/handlers/apps"
 	"app/handlers/audit"
 	"app/handlers/authorizations"
 	"app/handlers/budgets"
-	"app/handlers/connections"
 	"app/handlers/invitations"
 	"app/handlers/keyrules"
 	"app/handlers/keys"
@@ -85,7 +85,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		// Someone allows an app to use a workspace, which they pick on the page.
 		// Each request reads the app's details from its own server, so it is limited.
 		route.Get("/oauth/authorize", authorizations.Create).Name("oauth.authorize").
-			WithHead(head.Head{Title: "Connect an app"}).
+			WithHead(head.Head{Title: "Connect an agent"}).
 			Middleware(middleware.ThrottlePerMinute(30).WithBucket("authorize"))
 		route.Post("/oauth/authorize", authorizations.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("authorize-allow"))
@@ -113,7 +113,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/onboarding/invite", invitations.StoreOnboarding).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("invite"))
 		route.Get("/onboarding/key", keys.Onboarding).Name("onboarding.key").
-			WithHead(head.Head{Title: "Connect your first app"})
+			WithHead(head.Head{Title: "Connect your first agent"})
 		route.Post("/onboarding/key", keys.StoreOnboarding).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Get("/tools", tools.Index).Name("tools").WithHead(head.Head{Title: "Tools"})
@@ -135,14 +135,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 		route.Post("/provider-requests", providerrequests.Store).
 			Middleware(middleware.ThrottlePerMinute(5).WithBucket("request-provider"))
-		route.Get("/connections", connections.Index).Name("connections").WithHead(head.Head{Title: "Connections"})
-		route.Delete("/connections/{id}", connections.Destroy).Where("id", routing.Number)
 		route.Get("/activity", activity.Index).Name("activity").WithHead(head.Head{Title: "Activity"})
 		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
 		route.Get("/keys", keys.Index).Name("keys").WithHead(head.Head{Title: "API keys"})
 		route.Post("/keys", keys.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Delete("/keys/{id}", keys.Destroy)
+		route.Get("/keys/agents", agents.Index).Name("agents").WithHead(head.Head{Title: "Agents"})
+		route.Delete("/keys/agents/{id}", agents.Destroy).Where("id", routing.Number)
+		route.Redirect("/connections", "/keys/agents") // Its address until 2026-12-24.
 		route.Patch("/keys/{id}/tools", keyrules.Update).Where("id", routing.Number)
 		route.Get("/members", members.Index).Name("members").WithHead(head.Head{Title: "Members"})
 		route.Patch("/members/{user}", members.Update).Where("user", routing.Number)

@@ -40,7 +40,7 @@ func TestTheKeyStepShowsTheKeyOnce(t *testing.T) {
 	owner, _ := tests.VerifiedUser(t, client)
 	as := client.ActingAs(&owner)
 
-	as.Get("/onboarding/key").AssertOK().AssertInertia("onboarding/Key").AssertPropMissing("new_key").AssertPropCount("apps", 0)
+	as.Get("/onboarding/key").AssertOK().AssertInertia("onboarding/Key").AssertPropMissing("new_key").AssertPropCount("agents", 0)
 
 	created := as.Post("/onboarding/key", url.Values{"name": {"Default key"}}).AssertOK().
 		AssertInertia("onboarding/Key").
@@ -67,7 +67,7 @@ func TestAMemberSkipsStepsTheyCannotDo(t *testing.T) {
 	as.Get("/onboarding/key").AssertRedirect("/overview")
 	as.Post("/onboarding/invite", url.Values{"email": {"new@example.com"}, "role": {"member"}}).AssertForbidden()
 	as.Post("/onboarding/key", url.Values{"name": {"k"}}).AssertForbidden()
-	as.Get("/overview").AssertOK().AssertPropCount("setup", 0)
+	as.Get("/overview").AssertOK().AssertPropCount("setup", 0).AssertProp("can_connect", false)
 }
 
 func TestTheChecklistFollowsWhatExists(t *testing.T) {
@@ -79,13 +79,13 @@ func TestTheChecklistFollowsWhatExists(t *testing.T) {
 	as.Get("/overview").AssertOK().
 		AssertProp("setup.0.href", "/members").
 		AssertProp("setup.0.done", false).
-		AssertProp("setup.1.href", "/connections").
+		AssertProp("setup.1.href", "/keys/agents").
 		AssertProp("setup.1.done", false)
 
 	as.Post("/onboarding/invite", url.Values{"email": {"new@example.com"}, "role": {"member"}})
 	as.Post("/onboarding/key", url.Values{"name": {"k"}})
 
-	as.Get("/overview").AssertOK().
+	as.Get("/overview").AssertOK().AssertProp("can_connect", true).
 		AssertProp("setup.0.done", true).
 		AssertProp("setup.1.done", true)
 }

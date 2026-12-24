@@ -1,7 +1,7 @@
-// Package connections shows how to connect an app such as Claude, and lists and
-// disconnects the ones people connected by signing in. The authorizations
-// package connects them.
-package connections
+// Package agents shows how to connect an agent such as Claude, and lists and
+// disconnects the ones people connected by signing in: the connected apps of
+// accounts. The authorizations package connects them.
+package agents
 
 import (
 	"errors"
@@ -23,11 +23,11 @@ import (
 	"app/services"
 )
 
-// listedApp is one row of the connected apps table.
-type listedApp struct {
+// listedAgent is one row of the connected agents table.
+type listedAgent struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Host is where the app is from. It can't be made up, unlike the name.
+	// Host is where the agent is from. It can't be made up, unlike the name.
 	Host       string     `json:"host"`
 	OwnerName  *string    `json:"owner_name"`
 	CreatedAt  time.Time  `json:"created_at"`
@@ -49,11 +49,11 @@ func Index(r *web.Request) *web.Response {
 	props["can_manage"] = can
 	props["categories"] = keyrules.Categories()
 
-	return inertia.Render("Connections", props)
+	return inertia.Render("Agents", props)
 }
 
-// Props is what a page needs to help someone connect an app: the address to
-// give it, and the apps connected so far. The last onboarding step uses it too.
+// Props is what a page needs to help someone connect an agent: the address to
+// give it, and the agents connected so far. The last onboarding step uses it too.
 func Props(r *web.Request) (inertia.Props, error) {
 	orgID, _ := orgs.Current(r)
 	rows, err := services.From(r).Accounts.Keys(r, orgID)
@@ -65,7 +65,7 @@ func Props(r *web.Request) (inertia.Props, error) {
 		return nil, err
 	}
 
-	return inertia.Props{"apps": list(rows), "mcp_url": mcpURL}, nil
+	return inertia.Props{"agents": list(rows), "mcp_url": mcpURL}, nil
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -87,25 +87,25 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "App disconnected.")
+	inertia.Flash(r, "status", "Agent disconnected.")
 
-	return web.RedirectRoute("connections")
+	return web.RedirectRoute("agents")
 }
 
-// list returns the apps that are connected now. The audit log has the others.
-func list(rows []accounts.Key) []listedApp {
-	apps := []listedApp{}
+// list returns the agents that are connected now. The audit log has the others.
+func list(rows []accounts.Key) []listedAgent {
+	agents := []listedAgent{}
 	for _, row := range rows {
 		if row.Kind != accounts.KindApp || row.RevokedAt != nil {
 			continue
 		}
-		apps = append(apps, listedApp{
+		agents = append(agents, listedAgent{
 			ID: row.ID, Name: row.Name, Host: host(row.ClientID), OwnerName: row.CreatedByName,
 			CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt, Only: row.Only,
 		})
 	}
 
-	return apps
+	return agents
 }
 
 func host(clientID *string) string {

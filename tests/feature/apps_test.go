@@ -154,7 +154,7 @@ func TestConnectGitHubAndCallIt(t *testing.T) {
 	browser.Get(appsPage+"?setup_action=request&installation_id=1").AssertProp("waiting_for_approval", true)
 	needsAccount()
 
-	browser.Get(signIn(t, browser)).AssertRedirect(appsPage).AssertFlash("status", "GitHub is connected. Now choose which of your keys and apps may use it.")
+	browser.Get(signIn(t, browser)).AssertRedirect(appsPage).AssertFlash("status", "GitHub is connected. Now choose which of your agents and keys may use it.")
 	page := browser.Get(appsPage).AssertProp("apps.0.account.label", "octocat").AssertProp("apps.0.account.state", "active").
 		AssertPropCount("apps.0.account.key_ids", 0).AssertPropCount("others", 0)
 	page.AssertDontSee("ghu_").AssertDontSee("ghr_")
