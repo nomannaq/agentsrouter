@@ -5,7 +5,7 @@ import { AppSidebar } from '@/components/app-sidebar';
 import { SiteHeader } from '@/components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useWorkspaceHeader } from '@/hooks/use-workspace-header';
-import { isActive, nav } from '@/lib/nav';
+import { isActive, nav, workspacePages } from '@/lib/nav';
 
 // The sidebar saves this cookie, but doesn't read it back.
 const sidebarOpen = typeof document === 'undefined' || !document.cookie.includes('sidebar_state=false');
@@ -14,7 +14,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     useWorkspaceHeader();
     const { url, flash, props } = usePage();
     const status = typeof flash.status === 'string' ? flash.status : props.status;
-    const title = nav.flatMap((group) => group.items).find((item) => isActive(url, item.url))?.title;
+    const pages = [...nav.flatMap((group) => group.items), ...workspacePages];
+    const title = pages.find((item) => isActive(url, item.url))?.title;
 
     return (
         <SidebarProvider defaultOpen={sidebarOpen} className="flex flex-col">

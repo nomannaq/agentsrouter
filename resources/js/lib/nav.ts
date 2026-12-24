@@ -12,10 +12,9 @@ import {
     UsersGroupRoundedIcon,
 } from '@solar-icons/react/linear';
 
-export type NavGroup = {
-    label?: string;
-    items: { title: string; url: string; icon: ComponentType<IconProps>; roles?: string[] }[];
-};
+type NavItem = { title: string; url: string; icon: ComponentType<IconProps>; roles?: string[] };
+
+export type NavGroup = { label?: string; items: NavItem[] };
 
 export const nav: NavGroup[] = [
     {
@@ -29,21 +28,20 @@ export const nav: NavGroup[] = [
         ],
     },
     {
-        label: 'Monitor',
+        label: 'Manage',
         items: [
             { title: 'Activity', url: '/activity', icon: PulseIcon },
             { title: 'Security', url: '/security', icon: ShieldIcon },
-        ],
-    },
-    {
-        label: 'Account',
-        items: [
-            { title: 'Members', url: '/members', icon: UsersGroupRoundedIcon },
             { title: 'Audit log', url: '/audit', icon: ClipboardListIcon, roles: ['owner', 'admin'] },
             { title: 'Billing', url: '/billing', icon: CardIcon },
-            { title: 'Settings', url: '/settings', icon: SettingsIcon },
         ],
     },
+];
+
+/** Pages about the workspace itself. They are in the menu at the bottom of the sidebar. */
+export const workspacePages: NavItem[] = [
+    { title: 'Members', url: '/members', icon: UsersGroupRoundedIcon },
+    { title: 'Settings', url: '/settings', icon: SettingsIcon },
 ];
 
 // url is Inertia's page URL: a path that may carry a query string.
