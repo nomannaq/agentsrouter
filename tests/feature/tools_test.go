@@ -32,6 +32,8 @@ const testToolSecret = "synthetic-tool-provider-key"
 
 type toolCredentials func(context.Context, int64, string) (relay.Credential, error)
 
+func (toolCredentials) Allow(context.Context, int64, int64, catalog.Tool) error { return nil }
+
 func (toolCredentials) ReportUse(context.Context, int64, relay.Credential, catalog.KeyStatus) error {
 	return nil
 }

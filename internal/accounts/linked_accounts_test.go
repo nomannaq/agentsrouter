@@ -41,7 +41,7 @@ func link(t *testing.T, given accounts.AccountTokens) linkedFixture {
 	f := linkedFixture{svc: tests.Accounts(t), client: client, org: org, actor: accounts.Actor{UserID: user.ID, Role: accounts.RoleOwner}}
 	f.key = createKey(t, client.Context(), f.svc, org, user.ID)
 	f.accountID = linkAs(t, client.Context(), f.svc, org, f.actor, "octocat", given)
-	if err := f.svc.AllowKeys(client.Context(), org, f.actor, f.accountID, []int64{f.key}); err != nil {
+	if err := f.svc.AllowKeys(client.Context(), org, f.actor, f.accountID, []int64{f.key}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -99,11 +99,11 @@ func TestOnlyChosenKeysOfTheSamePersonUseALinkedAccount(t *testing.T) {
 
 	colleague := newMember(t, f.client, f.org, accounts.RoleAdmin)
 	theirs := createKey(t, ctx, f.svc, f.org, colleague)
-	if err := f.svc.AllowKeys(ctx, f.org, f.actor, f.accountID, []int64{f.key, theirs}); !errors.Is(err, accounts.ErrKeyNotFound) {
+	if err := f.svc.AllowKeys(ctx, f.org, f.actor, f.accountID, []int64{f.key, theirs}, nil); !errors.Is(err, accounts.ErrKeyNotFound) {
 		t.Errorf("allowing a colleague's key: %v, want ErrKeyNotFound", err)
 	}
 	f.uses(t, f.org, f.key, noRefresh(t), "first-access", nil) // The refused change changed nothing.
-	if err := f.svc.AllowKeys(ctx, f.org, accounts.Actor{UserID: colleague, Role: accounts.RoleAdmin}, f.accountID, nil); !errors.Is(err, accounts.ErrLinkedAccountNotFound) {
+	if err := f.svc.AllowKeys(ctx, f.org, accounts.Actor{UserID: colleague, Role: accounts.RoleAdmin}, f.accountID, nil, nil); !errors.Is(err, accounts.ErrLinkedAccountNotFound) {
 		t.Errorf("a colleague changed the keys: %v, want ErrLinkedAccountNotFound", err)
 	}
 
@@ -137,7 +137,7 @@ func TestOnePersonInTwoWorkspacesHasTwoAccounts(t *testing.T) {
 	f.uses(t, second, f.key, noRefresh(t), "", accounts.ErrLinkedAccountNotFound)
 
 	other := linkAs(t, ctx, f.svc, second, f.actor, "octocat", tokens("second", time.Hour))
-	if err := f.svc.AllowKeys(ctx, second, f.actor, other, []int64{key}); err != nil {
+	if err := f.svc.AllowKeys(ctx, second, f.actor, other, []int64{key}, nil); err != nil {
 		t.Fatal(err)
 	}
 	cancelled := ""
@@ -322,7 +322,7 @@ func TestManyCallsRefreshOnce(t *testing.T) {
 	actor := accounts.Actor{UserID: user, Role: accounts.RoleOwner}
 	key := createKey(t, ctx, svc, org, user)
 	id := linkAs(t, ctx, svc, org, actor, "octocat", tokens("old", time.Minute))
-	if err := svc.AllowKeys(ctx, org, actor, id, []int64{key}); err != nil {
+	if err := svc.AllowKeys(ctx, org, actor, id, []int64{key}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -354,7 +354,7 @@ func TestWaitingForARefreshEndsWithTheCall(t *testing.T) {
 	actor := accounts.Actor{UserID: user, Role: accounts.RoleOwner}
 	key := createKey(t, ctx, svc, org, user)
 	id := linkAs(t, ctx, svc, org, actor, "octocat", tokens("old", time.Minute))
-	if err := svc.AllowKeys(ctx, org, actor, id, []int64{key}); err != nil {
+	if err := svc.AllowKeys(ctx, org, actor, id, []int64{key}, nil); err != nil {
 		t.Fatal(err)
 	}
 	// The one who refreshes is slow, and the account is unlinked before the app answers.
@@ -394,7 +394,7 @@ func TestARevokedKeyLeavesALinkedAccount(t *testing.T) {
 	f := link(t, tokens("one", 0))
 	ctx := f.client.Context()
 	other := createKey(t, ctx, f.svc, f.org, f.actor.UserID)
-	if err := f.svc.AllowKeys(ctx, f.org, f.actor, f.accountID, []int64{f.key, other}); err != nil {
+	if err := f.svc.AllowKeys(ctx, f.org, f.actor, f.accountID, []int64{f.key, other}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.svc.RevokeKey(ctx, f.org, f.actor.UserID, f.key); err != nil {
@@ -407,7 +407,7 @@ func TestARevokedKeyLeavesALinkedAccount(t *testing.T) {
 	if got := linked[0].KeyIDs; !slices.Equal(got, []int64{other}) {
 		t.Errorf("keys %v, want only %d", got, other)
 	}
-	if err := f.svc.AllowKeys(ctx, f.org, f.actor, f.accountID, linked[0].KeyIDs); err != nil {
+	if err := f.svc.AllowKeys(ctx, f.org, f.actor, f.accountID, linked[0].KeyIDs, nil); err != nil {
 		t.Errorf("save what was shown: %v", err)
 	}
 }

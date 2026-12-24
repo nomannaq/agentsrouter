@@ -18,6 +18,7 @@ import (
 	"app/handlers/budgets"
 	"app/handlers/connections"
 	"app/handlers/invitations"
+	"app/handlers/keyrules"
 	"app/handlers/keys"
 	"app/handlers/members"
 	"app/handlers/onboarding"
@@ -142,6 +143,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/keys", keys.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Delete("/keys/{id}", keys.Destroy)
+		route.Patch("/keys/{id}/tools", keyrules.Update).Where("id", routing.Number)
 		route.Get("/members", members.Index).Name("members").WithHead(head.Head{Title: "Members"})
 		route.Patch("/members/{user}", members.Update).Where("user", routing.Number)
 		route.Delete("/members/{user}", members.Destroy).Where("user", routing.Number)

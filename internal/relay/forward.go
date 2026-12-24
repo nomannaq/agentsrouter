@@ -92,6 +92,9 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if s.credentials == nil {
 		return ForwardResponse{}, errors.New("relay: no credentials configured")
 	}
+	if err := s.allow(ctx, req, tool, maximum); err != nil {
+		return ForwardResponse{}, err
+	}
 	lookupTimeout := s.queryTimeout
 	if provider.UsesAccount() {
 		lookupTimeout = accountTimeout
@@ -153,6 +156,21 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 		return ForwardResponse{}, &CallError{CallID: resp.CallID, Err: callErr}
 	}
 	return resp, nil
+}
+
+// allow refuses a tool that the key's rules forbid, before anything is looked up
+// or sent. When the rules can't be read, the call fails too.
+func (s *Service) allow(ctx context.Context, req ForwardRequest, tool catalog.Tool, maximum money.Micro) error {
+	queryCtx, cancel := context.WithTimeout(ctx, s.queryTimeout)
+	defer cancel()
+	err := s.credentials.Allow(queryCtx, req.OrgID, req.APIKeyID, tool)
+	if errors.Is(err, ErrToolNotAllowed) {
+		return s.refuse(ctx, req, Credential{}, call{outcome: outcomeNotAllowed, pricing: tool.Pricing, maximum: maximum}, err)
+	}
+	if err != nil && ctx.Err() == nil && queryCtx.Err() != nil {
+		return busy(ctx, req, "key_rules")
+	}
+	return err
 }
 
 // reserve holds the call's maximum price. A budget that can't be checked in

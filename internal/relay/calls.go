@@ -27,15 +27,16 @@ const (
 	outcomeUnreachable outcome = "unreachable"
 	outcomeTooLarge    outcome = "too_large"
 	outcomeUndecodable outcome = "undecodable"
-	// We refused these two before sending anything to the provider.
+	// We refused these three before sending anything to the provider.
 	outcomeNoProviderKey outcome = "no_provider_key"
 	outcomeOverBudget    outcome = "over_budget"
+	outcomeNotAllowed    outcome = "not_allowed"
 )
 
 func parseOutcome(value string) (outcome, error) {
 	switch result := outcome(value); result {
 	case outcomeCompleted, outcomeTimeout, outcomeCanceled, outcomeUnreachable, outcomeTooLarge, outcomeUndecodable,
-		outcomeNoProviderKey, outcomeOverBudget:
+		outcomeNoProviderKey, outcomeOverBudget, outcomeNotAllowed:
 		return result, nil
 	default:
 		return "", fmt.Errorf("relay: invalid call outcome %q", value)

@@ -14,8 +14,10 @@ import (
 
 	"app/handlers/api"
 	"app/handlers/connections"
+	"app/handlers/keyrules"
 	"app/handlers/orgs"
 	"app/internal/accounts"
+	"app/internal/catalog"
 	"app/models"
 	"app/policies"
 	"app/services"
@@ -29,6 +31,9 @@ type listedKey struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	LastUsedAt    *time.Time `json:"last_used_at"`
 	RevokedAt     *time.Time `json:"revoked_at"`
+	// Only holds the kinds of tools it may use. Empty means every tool: Inertia
+	// sends nil as [], and a choice is never empty.
+	Only []catalog.Category `json:"only"`
 }
 
 // issuedKey is a key just created. Key is the secret, and this response is the only place it is sent.
@@ -40,11 +45,16 @@ type issuedKey struct {
 
 type createKey struct {
 	Name string `json:"name"`
+	// Without a choice, as in onboarding, the key can use every tool.
+	Tools      string             `json:"tools"`
+	Categories []catalog.Category `json:"categories"`
 }
 
 func (f *createKey) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
+		rule.Field(&f.Tools, rule.In(keyrules.Every, keyrules.Chosen)),
+		rule.Field(&f.Categories, rule.Max(100)),
 	)
 }
 
@@ -108,9 +118,13 @@ func create(r *web.Request) (*issuedKey, *web.Response) {
 	}
 
 	orgID, _ := orgs.Current(r)
-	secret, id, err := services.From(r).Accounts.CreateKey(r, orgID, models.CurrentUser(r).ID, form.Name, nil)
+	secret, id, err := services.From(r).Accounts.CreateKey(r, orgID, models.CurrentUser(r).ID, form.Name, nil,
+		keyrules.Only(form.Tools, form.Categories)...)
 	if errors.Is(err, accounts.ErrNotMember) {
 		return nil, web.Abort(http.StatusNotFound) // Removed since the request began.
+	}
+	if errors.Is(err, accounts.ErrInvalidCategories) {
+		return nil, web.Invalid("categories", keyrules.NoneChosen)
 	}
 	if err != nil {
 		return nil, web.Fail(err)
@@ -158,6 +172,7 @@ func render(r *web.Request, issued *issuedKey) *web.Response {
 	props := inertia.Props{
 		"keys":       listKeys(rows),
 		"can_manage": can,
+		"categories": keyrules.Categories(),
 	}
 	if issued != nil {
 		props["new_key"] = issued
@@ -179,6 +194,7 @@ func listKeys(rows []accounts.Key) []listedKey {
 			CreatedAt:     row.CreatedAt,
 			LastUsedAt:    row.LastUsedAt,
 			RevokedAt:     row.RevokedAt,
+			Only:          row.Only,
 		})
 	}
 
