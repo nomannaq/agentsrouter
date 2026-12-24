@@ -30,6 +30,11 @@ func periodStart(t time.Time) date.Date {
 	return date.Of(date.FirstOfMonth(t.UTC()))
 }
 
+// MonthStart is when the month that budgets count began.
+func MonthStart(now time.Time) time.Time {
+	return periodStart(now).In(time.UTC)
+}
+
 // resetsAt is when the month that starts on period ends: midnight UTC on the
 // first of the next month.
 func resetsAt(period date.Date) time.Time {

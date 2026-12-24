@@ -90,7 +90,7 @@ func TestInvitingSendsTheEmailAndAcceptingJoins(t *testing.T) {
 		AssertProp("invitation.role", "admin").
 		AssertProp("invitation.state", "pending")
 	client.ActingAs(&invitee).Post(link.RequestURI(), url.Values{}).
-		AssertRedirect("/overview").
+		AssertRedirect("/home").
 		AssertFlash("status", "You joined "+owner.Name+".")
 
 	role, err := tests.Accounts(t).Role(client.Context(), orgID, invitee.ID)
@@ -222,11 +222,11 @@ func TestAMemberCanLeave(t *testing.T) {
 
 	as := client.ActingAs(&member)
 	as.Post(fmt.Sprintf("/orgs/%d/switch", orgID), nil).
-		AssertRedirect("/overview").
+		AssertRedirect("/home").
 		AssertSessionHas("org_id", orgID)
 	as.Delete(fmt.Sprintf("/members/%d", member.ID)).
-		AssertRedirect("/overview").
-		AssertInertia("Overview").
+		AssertRedirect("/home").
+		AssertInertia("Home").
 		AssertFlash("status", "You left "+owner.Name+".").
 		AssertProp("current_org_id", personal)
 }
@@ -238,11 +238,11 @@ func TestLeavingTheOnlyOrgGoesToOnboarding(t *testing.T) {
 	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
 
 	as := client.ActingAs(&member)
-	as.Get("/overview").AssertOK().AssertSessionHas("org_id", orgID)
+	as.Get("/home").AssertOK().AssertSessionHas("org_id", orgID)
 	as.Delete(fmt.Sprintf("/members/%d", member.ID)).
-		AssertRedirect("/overview").
+		AssertRedirect("/home").
 		AssertFlash("status", "You left "+owner.Name+".")
-	as.Get("/overview").AssertRedirect("/onboarding")
+	as.Get("/home").AssertRedirect("/onboarding")
 }
 
 func TestSwitchingOrg(t *testing.T) {
@@ -255,8 +255,8 @@ func TestSwitchingOrg(t *testing.T) {
 	_, foreign := tests.VerifiedUser(t, client)
 
 	client.ActingAs(&user).Post(fmt.Sprintf("/orgs/%d/switch", second), nil).
-		AssertRedirect("/overview").
-		AssertInertia("Overview").
+		AssertRedirect("/home").
+		AssertInertia("Home").
 		AssertSessionHas("org_id", second).
 		AssertProp("current_org_id", second).
 		AssertProp("orgs.0.id", first).

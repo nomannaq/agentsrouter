@@ -29,7 +29,7 @@ func TestDashboardPages(t *testing.T) {
 	unverified := client.Create(factories.User.State(factories.Unverified))
 
 	for path, component := range map[string]string{
-		"/overview":         "Overview",
+		"/home":             "Home",
 		"/tools":            "Tools",
 		"/tools/exa/search": "Tool",
 		"/tools/apps":       "Apps",
@@ -52,6 +52,7 @@ func TestOldAddressesStillWork(t *testing.T) {
 	client := tests.New(t)
 	user, _ := tests.VerifiedUser(t, client)
 	client = client.ActingAs(&user)
+	client.Get("/overview").AssertRedirect("/home")
 	client.Get("/connections").AssertRedirect("/keys/agents")
 	client.Get("/tools/providers").AssertRedirect("/tools")
 }

@@ -5,7 +5,7 @@ import {
     LayersIcon,
     CardIcon,
     KeyIcon,
-    WidgetIcon,
+    HomeIcon,
     ClipboardListIcon,
     SettingsIcon,
     ShieldIcon,
@@ -18,7 +18,7 @@ export type NavGroup = { label?: string; items: NavItem[] };
 
 export const nav: NavGroup[] = [
     {
-        items: [{ title: 'Overview', url: '/overview', icon: WidgetIcon }],
+        items: [{ title: 'Home', url: '/home', icon: HomeIcon }],
     },
     {
         label: 'Build',
@@ -44,8 +44,8 @@ export const workspacePages: NavItem[] = [
     { title: 'Settings', url: '/settings', icon: SettingsIcon },
 ];
 
-// url is Inertia's page URL: a path that may carry a query string.
+// url is Inertia's page URL: a path that may carry a query string and a hash.
 export function isActive(url: string, itemUrl: string) {
-    const path = url.split('?')[0];
+    const path = url.split(/[?#]/)[0];
     return path === itemUrl || path.startsWith(itemUrl + '/');
 }

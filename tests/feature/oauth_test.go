@@ -429,7 +429,7 @@ func TestAnAccessTokenWorksOnlyForMCP(t *testing.T) {
 			AssertHeader("WWW-Authenticate", "Bearer").
 			AssertJSON(map[string]any{"error": map[string]any{"code": "invalid_api_key"}})
 	}
-	client.NewBrowser().WithToken(tokens.AccessToken).Get("/overview").AssertRedirect("/login")
+	client.NewBrowser().WithToken(tokens.AccessToken).Get("/home").AssertRedirect("/login")
 
 	key, _, err := tests.Accounts(t).CreateKey(client.Context(), orgID, user.ID, "ci", nil)
 	if err != nil {

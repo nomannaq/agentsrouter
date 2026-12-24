@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"app/internal/money"
 )
 
 func TestReservationTransitions(t *testing.T) {
@@ -58,6 +60,25 @@ func TestPeriodIgnoresTheServersTimeZone(t *testing.T) {
 		}
 		if got := resetsAt(period).Format(time.RFC3339); got != tc.reset {
 			t.Errorf("resetsAt(%s) = %s, want %s", tc.now, got, tc.reset)
+		}
+	}
+}
+
+func TestUsedPercent(t *testing.T) {
+	for _, tc := range []struct {
+		limit           *money.Micro
+		spent, reserved money.Micro
+		want            int64
+	}{
+		{nil, 500, 0, 0},
+		{new(money.Micro(0)), 0, 0, 0},
+		{new(money.Micro(1000)), 799, 0, 79},
+		{new(money.Micro(1000)), 700, 100, 80},
+		{new(money.Micro(1000)), 1500, 0, 100}, // lowered under what is spent
+		{new(money.Micro(1_000_000_000_000)), 1_000_000_000_000, 0, 100},
+	} {
+		if got := (Budget{Limit: tc.limit, Spent: tc.spent, Reserved: tc.reserved}).UsedPercent(); got != tc.want {
+			t.Errorf("%+v: %d%%", tc, got)
 		}
 	}
 }

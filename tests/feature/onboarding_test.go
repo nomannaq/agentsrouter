@@ -35,16 +35,16 @@ func TestOnboardingOffersInvitationsWithoutTheLink(t *testing.T) {
 	client.ActingAs(&other).Post(path+"/decline", nil).AssertNotFound()
 
 	as := client.ActingAs(&invitee)
-	as.Get("/overview").AssertRedirect("/onboarding")
+	as.Get("/home").AssertRedirect("/onboarding")
 	as.Get("/onboarding").AssertOK().
 		AssertPropCount("invitations", 1).
 		AssertProp("invitations.0.org_name", owner.Name).
 		AssertProp("invitations.0.role", "member")
 	as.Post(path, nil).
-		AssertRedirect("/overview").
+		AssertRedirect("/home").
 		AssertFlash("status", "You joined "+owner.Name+".").
 		AssertSessionHas("org_id", orgID)
-	as.Get("/onboarding").AssertRedirect("/overview")
+	as.Get("/onboarding").AssertRedirect("/home")
 }
 
 func TestDecliningFromOnboarding(t *testing.T) {
@@ -84,7 +84,7 @@ func TestAVerifiedUserWithNoOrgCreatesOne(t *testing.T) {
 	user := client.Create(factories.User)
 	as := client.ActingAs(&user)
 
-	as.Get("/overview").AssertRedirect("/onboarding")
+	as.Get("/home").AssertRedirect("/onboarding")
 	as.Get("/onboarding").AssertOK().AssertInertia("Onboarding").
 		AssertProp("suggested_name", user.Name+"'s workspace")
 
@@ -125,5 +125,5 @@ func TestAVerifiedUserWithNoOrgCreatesOne(t *testing.T) {
 		AssertInertia("onboarding/Invite").
 		AssertSessionHas("org_id", orgID).
 		AssertProp("current_org_id", orgID)
-	as.Get("/onboarding").AssertRedirect("/overview")
+	as.Get("/onboarding").AssertRedirect("/home")
 }

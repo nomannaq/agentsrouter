@@ -36,14 +36,14 @@ export function AppSidebar() {
     return (
         <Sidebar>
             <SidebarHeader>
-                <Link href="/overview" className="self-start rounded-sm px-2 font-semibold">
+                <Link href="/home" className="self-start rounded-sm px-2 font-semibold">
                     agentsrouter
                 </Link>
             </SidebarHeader>
             <SidebarContent>
                 <LiquidNav activeKey={url}>
                     {groups.map(({ label, items }) => (
-                        <SidebarGroup key={label ?? 'overview'}>
+                        <SidebarGroup key={label ?? 'home'}>
                             {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
                             <SidebarMenu>
                                 {items.map((item) => (

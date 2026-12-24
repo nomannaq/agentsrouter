@@ -48,7 +48,8 @@ type option[T any] struct {
 	Name string `json:"name"`
 }
 
-type listedCall struct {
+// Call is one row of a list of calls.
+type Call struct {
 	ID        int64     `json:"id"`
 	CreatedAt time.Time `json:"created_at"`
 	// KeyName is empty for a key that was deleted.
@@ -70,13 +71,14 @@ type listedCall struct {
 }
 
 type shownCall struct {
-	listedCall
+	Call
 	// ToolURL is empty when the tool is no longer offered.
 	ToolURL    string              `json:"tool_url"`
 	PriceLines []catalog.PriceLine `json:"price_lines"`
 }
 
-type listedTotals struct {
+// Totals adds up the calls priced in one currency.
+type Totals struct {
 	Currency     money.Currency `json:"currency"`
 	Calls        int64          `json:"calls"`
 	Failed       int64          `json:"failed"`
@@ -111,7 +113,7 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Activity", inertia.Props{
-		"calls": func(ctx context.Context) (*pagination.CursorPaginator[listedCall], error) {
+		"calls": func(ctx context.Context) (*pagination.CursorPaginator[Call], error) {
 			calls, err := svc.Relay.Calls(ctx, orgID, filter, r.Page(perPage))
 			if err != nil {
 				return nil, err
@@ -119,7 +121,7 @@ func Index(r *web.Request) *web.Response {
 
 			return calls.Map(names.call), nil
 		},
-		"totals": func(ctx context.Context) ([]listedTotals, error) {
+		"totals": func(ctx context.Context) ([]Totals, error) {
 			totals, err := svc.Relay.CallTotals(ctx, orgID, filter)
 
 			return listTotals(totals), err
@@ -131,6 +133,29 @@ func Index(r *web.Request) *web.Response {
 		"keys":      keyOptions(keys),
 		"providers": providerOptions(names.providers),
 	})
+}
+
+// Latest returns the org's newest calls. keys are the org's, to name them.
+func Latest(ctx context.Context, orgID int64, keys []accounts.Key, count int) ([]Call, error) {
+	svc := services.From(ctx)
+	calls, err := svc.Relay.Calls(ctx, orgID, relay.CallFilter{}, pagination.Page{Size: count})
+	if err != nil {
+		return nil, err
+	}
+	names := newLookup(keys, svc.Catalog)
+	latest := make([]Call, 0, count)
+	for _, call := range calls.Items() {
+		latest = append(latest, names.call(call))
+	}
+
+	return latest, nil
+}
+
+// Since adds up the org's calls from start until now.
+func Since(ctx context.Context, orgID int64, start time.Time) ([]Totals, error) {
+	totals, err := services.From(ctx).Relay.CallTotals(ctx, orgID, relay.CallFilter{Since: start})
+
+	return listTotals(totals), err
 }
 
 // show returns nil without an ID, or when the org has no such call.
@@ -145,7 +170,7 @@ func show(ctx context.Context, svc *services.Services, orgID, id int64, names lo
 	if err != nil {
 		return nil, err
 	}
-	shown := &shownCall{listedCall: names.call(call), PriceLines: lines}
+	shown := &shownCall{Call: names.call(call), PriceLines: lines}
 	if _, ok := svc.Catalog.Callable(call.ProviderID, call.ToolID); ok {
 		shown.ToolURL = "/tools/" + call.ProviderID + "/" + call.ToolID
 	}
@@ -172,8 +197,8 @@ func newLookup(keys []accounts.Key, tools *catalog.Catalog) lookup {
 }
 
 // call falls back to IDs for a tool that has left the catalog.
-func (l lookup) call(call relay.RecordedCall) listedCall {
-	listed := listedCall{
+func (l lookup) call(call relay.RecordedCall) Call {
+	listed := Call{
 		ID: call.ID, CreatedAt: call.CreatedAt,
 		ProviderID: call.ProviderID, ProviderName: call.ProviderID, ToolName: call.ToolID,
 		Succeeded: call.Succeeded(), Outcome: string(call.Outcome), Status: call.Status, DurationMS: call.DurationMS,
@@ -196,10 +221,10 @@ func (l lookup) call(call relay.RecordedCall) listedCall {
 	return listed
 }
 
-func listTotals(totals []relay.CallTotals) []listedTotals {
-	listed := make([]listedTotals, 0, len(totals))
+func listTotals(totals []relay.CallTotals) []Totals {
+	listed := make([]Totals, 0, len(totals))
 	for _, t := range totals {
-		listed = append(listed, listedTotals{Currency: t.Currency, Calls: t.Calls, Failed: t.Failed, CountedMicro: t.Counted})
+		listed = append(listed, Totals{Currency: t.Currency, Calls: t.Calls, Failed: t.Failed, CountedMicro: t.Counted})
 	}
 
 	return listed

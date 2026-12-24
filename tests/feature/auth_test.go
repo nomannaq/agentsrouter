@@ -41,7 +41,7 @@ func TestSignUpCreatesAnUnverifiedUserAndSendsALink(t *testing.T) {
 	}
 
 	// Unverified people can't reach the dashboard.
-	client.Get("/overview").AssertRedirect("/email/verify")
+	client.Get("/home").AssertRedirect("/email/verify")
 
 	sent := emails.Queued[auth.VerificationEmail]()
 	if len(sent) != 1 {
@@ -52,8 +52,8 @@ func TestSignUpCreatesAnUnverifiedUserAndSendsALink(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.Get(link.RequestURI() + "x").AssertRedirect("/email/verify") // tampered
-	client.Get(link.RequestURI()).AssertRedirect("/overview")
-	client.Get("/overview").AssertRedirect("/onboarding").
+	client.Get(link.RequestURI()).AssertRedirect("/home")
+	client.Get("/home").AssertRedirect("/onboarding").
 		AssertInertia("Onboarding").
 		AssertProp("suggested_name", "Ada's workspace")
 }
@@ -85,10 +85,10 @@ func TestLoginAndLogout(t *testing.T) {
 		AssertRedirect("/keys").
 		AssertAuthenticatedAs(&user)
 
-	client.Get("/login").AssertRedirect("/overview")
+	client.Get("/login").AssertRedirect("/home")
 
 	client.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
-	client.Get("/overview").AssertRedirect("/login")
+	client.Get("/home").AssertRedirect("/login")
 }
 
 func TestLoginIsThrottled(t *testing.T) {

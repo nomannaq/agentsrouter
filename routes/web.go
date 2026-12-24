@@ -16,13 +16,13 @@ import (
 	"app/handlers/audit"
 	"app/handlers/authorizations"
 	"app/handlers/budgets"
+	"app/handlers/home"
 	"app/handlers/invitations"
 	"app/handlers/keyrules"
 	"app/handlers/keys"
 	"app/handlers/members"
 	"app/handlers/onboarding"
 	"app/handlers/orgs"
-	"app/handlers/overview"
 	"app/handlers/passwords"
 	"app/handlers/providerrequests"
 	"app/handlers/providers"
@@ -105,9 +105,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 	// The dashboard: logged in, with a verified email
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}, orgs.Member{}, orgs.Shown{}).Group(func(route *routing.Router) {
 		// Pages without data stay inline. A page moves to handlers/ when it has data.
-		route.Get("/overview", overview.Index).Name("dashboard").WithHead(head.Head{Title: "Overview"})
+		route.Get("/home", home.Index).Name("dashboard").WithHead(head.Head{Title: "Home"})
+		route.Redirect("/overview", "/home") // Its address until 2026-12-24.
 		// Optional onboarding steps after creating an org. Skipping them is fine:
-		// the Overview checklist shows what is left.
+		// the checklist on Home shows what is left.
 		route.Get("/onboarding/invite", invitations.Onboarding).Name("onboarding.invite").
 			WithHead(head.Head{Title: "Invite your team"})
 		route.Post("/onboarding/invite", invitations.StoreOnboarding).

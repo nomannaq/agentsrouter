@@ -47,8 +47,8 @@ type countedCategory struct {
 	Count int `json:"count"`
 }
 
-// listedProvider is what the page needs to show a provider and connect it.
-type listedProvider struct {
+// Provider is what a page needs to show a provider and connect it.
+type Provider struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
 	Homepage   string `json:"homepage"`
@@ -122,7 +122,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	listed, err := listProviders(r, keys)
+	listed, err := ListProviders(r, keys)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -173,7 +173,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	listed, err := listProviders(r, keys)
+	listed, err := ListProviders(r, keys)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -250,9 +250,9 @@ func list(match catalog.Match) (listedTool, error) {
 	}, nil
 }
 
-// listProviders returns the providers with callable tools, by ID, with the
+// ListProviders returns the providers with callable tools, by ID, with the
 // state of the workspace's key or the person's account for each.
-func listProviders(r *web.Request, keys []accounts.ProviderKey) (map[string]listedProvider, error) {
+func ListProviders(r *web.Request, keys []accounts.ProviderKey) (map[string]Provider, error) {
 	orgID, _ := orgs.Current(r)
 	svc := services.From(r)
 	byProvider := make(map[string]accounts.ProviderKey, len(keys))
@@ -271,13 +271,13 @@ func listProviders(r *web.Request, keys []accounts.ProviderKey) (map[string]list
 	}
 
 	now := date.Now(r)
-	listed := map[string]listedProvider{}
+	listed := map[string]Provider{}
 	for _, provider := range svc.Catalog.Providers() {
 		if !provider.OwnKeyAllowed() {
 			continue
 		}
 		key := byProvider[provider.ID]
-		listed[provider.ID] = listedProvider{
+		listed[provider.ID] = Provider{
 			ID:          provider.ID,
 			Name:        provider.Name,
 			Homepage:    provider.Homepage,
