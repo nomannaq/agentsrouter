@@ -21,7 +21,7 @@ export function AppSidebar() {
     const { url, props } = usePage();
     const { setOpenMobile } = useSidebar();
     // The layout stays between pages, so on a phone the sidebar would keep covering the new one.
-    useEffect(() => setOpenMobile(false), [url, setOpenMobile]);
+    useEffect(() => setOpenMobile(false), [url, props.current_org_id, setOpenMobile]);
     const orgs = props.orgs ?? [];
     const current = orgs.find((org) => org.id === props.current_org_id);
     const groups = nav

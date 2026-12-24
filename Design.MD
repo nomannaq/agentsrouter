@@ -42,7 +42,7 @@ Use the shared [role components](resources/js/components/role-label.tsx) for rol
 
 Use [StatusBadge](resources/js/components/status-badge.tsx) for lifecycle states. Use a matching tint across the fill, outline, icon, and label where colour helps identify the state. Keep inactive states muted and static badges still. The compact treatment takes inspiration from [beUI Animated Badge](https://beui.dev/components/motion/animated-badge) and [Spectrum UI Status Badge](https://ui.spectrumhq.in/docs/status-badge).
 
-Tools has two tabs, [PageTabs](resources/js/components/page-tabs.tsx): Tools, the providers with their tools and keys, and Apps, the accounts people sign in to. Tabs are links under the page title, for views with their own address. The Tools tab goes from general to specific: what the page is, then search with the on/off filters (EU data only, Connected only) beside it, then the categories across the full width. A category says what a tool does. Anything else that narrows the list is an on/off filter, so it combines with every category.
+Tools has two tabs, [PageTabs](resources/js/components/page-tabs.tsx): Tools, the providers with their tools and keys, and Apps, the accounts people sign in to. Tabs are links at the top of the page, for views with their own address. The Tools tab goes from general to specific: what the page is, then search with the on/off filters (EU data only, Connected only) beside it, then the categories across the full width. A category says what a tool does. Anything else that narrows the list is an on/off filter, so it combines with every category.
 
 Use [RegionBadge](resources/js/components/region-badge.tsx) wherever a provider's data region is shown. It appears only for the EU: a small drawn flag and “EU data” in the neutral badge.
 
@@ -54,7 +54,8 @@ Destructive actions keep neutral backgrounds and use semantic text or icons. Kee
 
 Use Tailwind's 4 px spacing scale. Use 8 px between closely related elements, 12 px for compact insets, 16 px between form rows and adjacent panels, 24 px between groups, and 32 px between major sections when space allows. Preserve the responsive page and panel gutters.
 
-- Align the page title and content to the shared dashboard gutter, 16 px by default and 20 px on wide screens. The sidebar header and footer have a 60 px minimum height. The footer uses a 36 px avatar. Navigation rows are 36 px high with 15 px labels and 18 px icons. Group headings and the small text in the footer use 13 px.
+- Pages have no visible title, because the sidebar marks the current one. A phone shows it, since the sidebar is closed there. It stays in the page as the `h1` for screen readers.
+- Align the page content to the shared dashboard gutter, 16 px by default and 20 px on wide screens. The sidebar header and footer have a 60 px minimum height. The footer uses a 36 px avatar. Navigation rows are 36 px high with 15 px labels and 18 px icons. Group headings and the small text in the footer use 13 px.
 - Use `.dashboard-toolbar` for a page description and its primary action. Keep them vertically aligned when they share a row and let them wrap on narrow screens.
 - Use the shared table slots for 12 px horizontal cell insets and a 44 px minimum body row height. Keep comparable columns aligned across related tables. The Invitations table puts the status badge beside the email and keeps dates in their own column. Let long emails and their badges wrap when needed, and keep horizontal scrolling inside the table frame.
 - On Tools, list the [providers](resources/js/components/providers/provider-list.tsx), those in use first. The whole row opens to show the provider's tools, each with an icon under the provider's logo: the platform it reads, such as YouTube ([sources and rules](resources/images/platforms/SOURCES.md)), or else its category, its description and its price. The closed row has the logo, how many tools of which categories, the state of the saved key, and one action: connect, or the key's menu. A search or a chosen category shows one list of tools instead, best match first, because people then compare tools and prices across providers. That list is one frame with a heading row: the category, how many tools it has, and “Price per call” above the prices, so rows don't repeat it. A price that depends on the arguments reads “Varies, e.g. $0.007” on the same line, so the amounts line up. The whole row opens the tool. In that list it has the provider's logo, the tool, its price and one action, from [ProviderAccess](resources/js/components/providers/provider-access.tsx). The tool page puts the example call first, then parameters and prices, in Geist Mono where it shows code.
@@ -88,11 +89,14 @@ Use Tailwind's 4 px spacing scale. Use 8 px between closely related elements, 12
 | Active sidebar indicator | `--duration-sidebar-indicator`, 260 ms |
 | Dialog and sheet opening | `--duration-slow`, 320 ms |
 | Morph opening and closing | 205 ms open, 145 ms close |
+| Arrival in a workspace | 2.2 s, once |
 | Morph content reveal, when needed | 145 ms fade beginning 10 ms after the morph starts |
 
 Use these timings and `ease-out` for morphing animations across the app. The sidebar indicator uses the shared `--ease-out` curve. With reduced motion, show the final state immediately.
 
-Use quiet easing and keep table rows, logs, money, form layouts, and destructive and security screens still. Every animation needs a `prefers-reduced-motion` fallback.
+[Arrival](resources/js/components/pixel-reveal.tsx) uncovers the page in pixels, once, over 2.2 seconds: after logging in, after creating a workspace, on entering the dashboard, and after switching workspaces. It never plays on a reload, between pages of one workspace, or on the login and consent pages. The sidebar stays still, and the halo appears only where there is room for it, as around the onboarding card. Don't use it for anything else.
+
+Use quiet easing and otherwise keep table rows, logs, money, form layouts, and destructive and security screens still. Every animation needs a `prefers-reduced-motion` fallback.
 
 ## Checking changes
 
