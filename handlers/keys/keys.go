@@ -104,7 +104,8 @@ func invalidAddresses(err *accounts.AddressError) *web.Response {
 		return web.Invalid("addresses", fmt.Sprintf("Enter 1 to %d addresses.", accounts.MaxAddresses))
 	}
 
-	return web.Invalid("addresses", fmt.Sprintf("“%s” isn't an IP address or range. The widest range is /%d.", err.Entry, accounts.WidestRange))
+	return web.Invalid("addresses", fmt.Sprintf("“%s” isn't a public IP address or range. The widest ranges are /%d for IPv4 and /%d for IPv6.",
+		err.Entry, accounts.WidestIPv4, accounts.WidestIPv6))
 }
 
 func Index(r *web.Request) *web.Response {

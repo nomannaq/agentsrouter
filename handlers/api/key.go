@@ -83,7 +83,7 @@ func (k Key) Handle(r *web.Request, next web.Next) *web.Response {
 		// Not counted. For the key, someone who stole it could use up its owner's
 		// requests. For the network, it would lock out the other keys there.
 		return ErrorResponse(http.StatusForbidden, "address_not_allowed", fmt.Sprintf(
-			"This API key can't be used from your IP address, %s. An owner or admin of the workspace can change that under API keys.", r.IP()))
+			"This API key can't be used from your IP address, %s. An owner or admin of the workspace can change that: %s/keys", r.IP(), Issuer(r)))
 	}
 	if err != nil {
 		return web.Fail(err)
