@@ -32,7 +32,6 @@ func TestDashboardPages(t *testing.T) {
 		"/overview":         "Overview",
 		"/tools":            "Tools",
 		"/tools/exa/search": "Tool",
-		"/tools/providers":  "Providers",
 		"/tools/apps":       "Apps",
 		"/keys/agents":      "Agents",
 		"/activity":         "Activity",
@@ -49,8 +48,10 @@ func TestDashboardPages(t *testing.T) {
 	}
 }
 
-func TestTheOldConnectionsAddressStillWorks(t *testing.T) {
+func TestOldAddressesStillWork(t *testing.T) {
 	client := tests.New(t)
 	user, _ := tests.VerifiedUser(t, client)
-	client.ActingAs(&user).Get("/connections").AssertRedirect("/keys/agents")
+	client = client.ActingAs(&user)
+	client.Get("/connections").AssertRedirect("/keys/agents")
+	client.Get("/tools/providers").AssertRedirect("/tools")
 }

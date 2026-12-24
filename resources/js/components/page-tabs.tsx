@@ -4,10 +4,9 @@ import { cn } from '@/lib/utils';
 
 type Tab = { title: string; url: string };
 
-/** What agents can call, and the provider keys and accounts that make it work. */
+/** What agents can call with provider keys, and the accounts people sign in to for them. */
 export const toolsTabs: Tab[] = [
     { title: 'Tools', url: '/tools' },
-    { title: 'Providers', url: '/tools/providers' },
     { title: 'Apps', url: '/tools/apps' },
 ];
 

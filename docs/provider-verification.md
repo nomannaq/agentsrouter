@@ -50,7 +50,7 @@ Other results leave the key unverified.
 Trestle is deferred because it needs enterprise enablement, a separate host and a separate credential header.
 Icypeas needs the account's email, and ScrapeCreators needs direct confirmation that its check rejects bad keys.
 
-Saving or re-enabling a key on the Providers tab of the Tools page queues `jobs.VerifyProviderKey`, which calls
+Saving or re-enabling a key on the Tools page queues `jobs.VerifyProviderKey`, which calls
 the check through `relay.CheckKey` and records the answer with `accounts.VerifyProviderKey`: valid
 moves the key to `active`, rejected to `invalid`, anything else leaves it `unverified`. Before trusting a check, call it once with a real key and once with a made-up one.
 Record only the HTTP status and `KeyCheck.Result` for each call. Keep live response bodies,

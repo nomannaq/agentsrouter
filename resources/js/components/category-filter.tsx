@@ -16,7 +16,7 @@ import {
 
 import { Button } from '@/components/ui/button';
 
-// Keyed by catalog.Category; a category without an entry shows no icon.
+// Keyed by catalog.Category; a category without an entry shows no icon in the filter.
 const categoryIcons: Record<string, typeof MagnifierIcon> = {
     search: MagnifierIcon,
     scraping: CodeIcon,
@@ -31,6 +31,12 @@ const categoryIcons: Record<string, typeof MagnifierIcon> = {
     location: MapPointIcon,
     code: GitBranchIcon,
 };
+
+export function CategoryIcon({ category, className }: { category: string; className?: string }) {
+    const Icon = categoryIcons[category] ?? WidgetIcon;
+
+    return <Icon aria-hidden className={className} />;
+}
 
 export type CountedCategory = { value: string; label: string; count: number };
 

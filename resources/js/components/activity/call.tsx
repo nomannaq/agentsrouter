@@ -50,7 +50,7 @@ const reasons: Record<Exclude<Call['outcome'], 'completed'>, { short: string; lo
     },
     not_allowed: {
         short: 'Not allowed',
-        long: 'This agent or key may not use this tool, so the call wasn’t sent. Change its tools under Keys & agents. If it can read someone’s account, that person decides under Apps whether it may also send data out.',
+        long: 'This agent or key may not use this tool, so the call wasn’t sent. Change its tools under Keys & Agents. If it can read someone’s account, that person decides under Apps whether it may also send data out.',
     },
 };
 

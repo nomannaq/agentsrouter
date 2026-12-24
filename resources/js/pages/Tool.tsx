@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatMoney } from '@/lib/money';
 import { applies, type PriceLine, priceName } from '@/lib/price-lines';
-import { isFree, type ListedTool } from '@/pages/Tools';
+import { isFree, type ListedTool } from '@/components/tools/tool';
 
 type Param = {
     /** Nested parameters are named like place.city or urls[]. */

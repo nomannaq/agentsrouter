@@ -32,23 +32,6 @@ func seedProviderKey(t *testing.T, client *laraveltest.Client, orgID, userID int
 	return id
 }
 
-// approvedForOwnKeys counts the real catalog's providers that accept customers' own keys.
-func approvedForOwnKeys(t *testing.T) int {
-	t.Helper()
-	tools, err := catalog.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	n := 0
-	for _, p := range tools.Providers() {
-		if p.OwnKeyAllowed() && !p.UsesAccount() {
-			n++
-		}
-	}
-
-	return n
-}
-
 func TestProviderKeysShowOnlyCurrentOrgMetadata(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
@@ -56,14 +39,13 @@ func TestProviderKeysShowOnlyCurrentOrgMetadata(t *testing.T) {
 	id := seedProviderKey(t, client, orgID, owner.ID, "test-provider-a")
 	seedProviderKey(t, client, otherOrg, other.ID, "test-provider-b")
 
-	response := client.ActingAs(&owner).Get("/tools/providers").
+	client.ActingAs(&owner).Get("/tools").
 		AssertOK().
 		AssertHeader("Cache-Control", "no-store").
 		AssertDontSee(providerKeyFixture).
 		AssertDontSee("test-provider-b").
-		AssertInertia("Providers").
+		AssertInertia("Tools").
 		AssertProp("can_manage", true).
-		AssertPropCount("providers", approvedForOwnKeys(t)).
 		AssertPropCount("keys", 1).
 		AssertProp("keys.0.id", id).
 		AssertProp("keys.0.provider_id", "test-provider-a").
@@ -74,24 +56,6 @@ func TestProviderKeysShowOnlyCurrentOrgMetadata(t *testing.T) {
 		AssertPropMissing("keys.0.kid").
 		AssertPropMissing("keys.0.ciphertext").
 		AssertPropMissing("keys.0.credential_revision")
-
-	for i, provider := range response.Prop[[]map[string]any]("providers") {
-		if provider["id"] == "hunter" {
-			response.AssertProp(fmt.Sprintf("providers.%d", i), map[string]any{
-				"id":          "hunter",
-				"name":        "Hunter",
-				"homepage":    "https://hunter.io",
-				"data_region": "eu",
-				"tool_count":  3,
-				"categories": []any{
-					map[string]any{"value": "email-verification", "label": "Email verification"},
-					map[string]any{"value": "people", "label": "People & contacts"},
-				},
-			})
-			return
-		}
-	}
-	t.Fatal("Hunter missing from the list of providers")
 }
 
 func TestProviderKeysAreReadOnlyForMembers(t *testing.T) {
@@ -102,7 +66,7 @@ func TestProviderKeysAreReadOnlyForMembers(t *testing.T) {
 	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
 	client = client.ActingAs(&member)
 
-	client.Get("/tools/providers").AssertOK().AssertInertia("Providers").
+	client.Get("/tools").AssertOK().AssertInertia("Tools").
 		AssertProp("can_manage", false).AssertProp("keys.0.id", id)
 
 	path := fmt.Sprintf("/tools/providers/%d", id)
@@ -114,21 +78,21 @@ func TestProviderKeysAreReadOnlyForMembers(t *testing.T) {
 func TestProviderKeyStoreRejectsAnUnapprovedProvider(t *testing.T) {
 	client := tests.New(t)
 	owner, _ := tests.VerifiedUser(t, client)
-	client = client.ActingAs(&owner).From("/tools/providers").WithoutRedirects()
+	client = client.ActingAs(&owner).From("/tools").WithoutRedirects()
 
 	client.Post("/tools/providers", url.Values{"provider_id": {"theirstack"}, "key": {providerKeyFixture}}).
 		AssertRedirectBack().
 		AssertHeader("Cache-Control", "no-store").
 		AssertInvalidMessage("provider_id", "This provider doesn't accept your own key yet.").
 		AssertSessionMissingInput("key")
-	client.Get("/tools/providers").AssertInertia("Providers").AssertPropCount("keys", 0)
+	client.Get("/tools").AssertInertia("Tools").AssertPropCount("keys", 0)
 }
 
 func TestProviderKeyStoreDoesNotRetainRejectedKeys(t *testing.T) {
 	client := tests.New(t)
 	owner, _ := tests.VerifiedUser(t, client)
 	services.From(client.Context()).Accounts = tests.Accounts(t)
-	client = client.ActingAs(&owner).From("/tools/providers").WithoutRedirects()
+	client = client.ActingAs(&owner).From("/tools").WithoutRedirects()
 
 	for _, sample := range []struct {
 		key     string
@@ -147,15 +111,15 @@ func TestProviderKeyStoreDoesNotRetainRejectedKeys(t *testing.T) {
 		if sample.message != "" {
 			res.AssertInvalidMessage("key", sample.message)
 		}
-		client.Get("/tools/providers").AssertDontSee(strings.TrimSpace(sample.key)).
-			AssertInertia("Providers").AssertPropCount("keys", 0)
+		client.Get("/tools").AssertDontSee(strings.TrimSpace(sample.key)).
+			AssertInertia("Tools").AssertPropCount("keys", 0)
 	}
 }
 
 func TestProviderKeyStoreRejectsMalformedBasicKey(t *testing.T) {
 	client := tests.New(t)
 	owner, _ := tests.VerifiedUser(t, client)
-	client = client.ActingAs(&owner).From("/tools/providers").WithoutRedirects()
+	client = client.ActingAs(&owner).From("/tools").WithoutRedirects()
 	provider, ok := services.From(client.Context()).Catalog.Provider("twilio")
 	if !ok || provider.KeyHint == "" {
 		t.Fatal("Twilio key-entry hint is missing")
@@ -166,7 +130,7 @@ func TestProviderKeyStoreRejectsMalformedBasicKey(t *testing.T) {
 		AssertInvalidMessage("key", provider.KeyHint).
 		AssertSessionMissingInput("key").
 		AssertDontSee(providerKeyFixture)
-	client.Get("/tools/providers").AssertInertia("Providers").AssertPropCount("keys", 0)
+	client.Get("/tools").AssertInertia("Tools").AssertPropCount("keys", 0)
 }
 
 func TestProviderKeyStoreSavesAKeyForAnApprovedProvider(t *testing.T) {
@@ -176,14 +140,14 @@ func TestProviderKeyStoreSavesAKeyForAnApprovedProvider(t *testing.T) {
 	joinOrg(t, client.Context(), orgID, admin.ID, accounts.RoleAdmin)
 	svc := tests.Accounts(t)
 	services.From(client.Context()).Accounts = svc
-	client = client.ActingAs(&admin).From("/tools/providers").WithoutRedirects()
+	client = client.ActingAs(&admin).From("/tools").WithoutRedirects()
 
 	client.Post("/tools/providers", url.Values{"provider_id": {"test-provider-a"}, "key": {providerKeyFixture}}).
-		AssertRedirectToRoute("providers").
+		AssertRedirectToRoute("tools").
 		AssertHeader("Cache-Control", "no-store").
 		AssertDontSee(providerKeyFixture).
 		AssertSessionMissingInput("key")
-	client.Get("/tools/providers").AssertDontSee(providerKeyFixture).AssertInertia("Providers").
+	client.Get("/tools").AssertDontSee(providerKeyFixture).AssertInertia("Tools").
 		AssertFlash("status", "Key saved.").
 		AssertPropCount("keys", 1).
 		AssertProp("keys.0.state", "unverified")
@@ -201,23 +165,23 @@ func TestProviderKeysCanBeDisabledEnabledAndDeleted(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	id := seedProviderKey(t, client, orgID, owner.ID, "test-provider-a")
-	client = client.ActingAs(&owner).From("/tools/providers").WithoutRedirects()
+	client = client.ActingAs(&owner).From("/tools").WithoutRedirects()
 	path := fmt.Sprintf("/tools/providers/%d", id)
 
 	client.Patch(path, nil).AssertInvalid("enabled").AssertHeader("Cache-Control", "no-store")
 
 	client.Patch(path, url.Values{"enabled": {"false"}}).
-		AssertRedirectToRoute("providers").AssertHeader("Cache-Control", "no-store")
-	client.Get("/tools/providers").AssertInertia("Providers").
+		AssertRedirectToRoute("tools").AssertHeader("Cache-Control", "no-store")
+	client.Get("/tools").AssertInertia("Tools").
 		AssertFlash("status", "Key disabled.").AssertProp("keys.0.state", "disabled")
 
 	client.Patch(path, url.Values{"enabled": {"true"}}).
-		AssertRedirectToRoute("providers").AssertHeader("Cache-Control", "no-store")
-	client.Get("/tools/providers").AssertInertia("Providers").
+		AssertRedirectToRoute("tools").AssertHeader("Cache-Control", "no-store")
+	client.Get("/tools").AssertInertia("Tools").
 		AssertFlash("status", "Key enabled.").AssertProp("keys.0.state", "unverified")
 
-	client.Delete(path).AssertRedirectToRoute("providers").AssertHeader("Cache-Control", "no-store")
-	client.Get("/tools/providers").AssertInertia("Providers").
+	client.Delete(path).AssertRedirectToRoute("tools").AssertHeader("Cache-Control", "no-store")
+	client.Get("/tools").AssertInertia("Tools").
 		AssertFlash("status", "Key deleted.").AssertPropCount("keys", 0)
 }
 
@@ -238,10 +202,10 @@ func TestSavingOrEnablingAKeyQueuesItsCheck(t *testing.T) {
 	queued := queuetest.New(client)
 	owner, orgID := tests.VerifiedUser(t, client)
 	services.From(client.Context()).Accounts = tests.Accounts(t)
-	client = client.ActingAs(&owner).From("/tools/providers").WithoutRedirects()
+	client = client.ActingAs(&owner).From("/tools").WithoutRedirects()
 
 	client.Post("/tools/providers", url.Values{"provider_id": {"test-provider-a"}, "key": {providerKeyFixture}}).
-		AssertRedirectToRoute("providers")
+		AssertRedirectToRoute("tools")
 	keys, err := tests.Accounts(t).ProviderKeys(client.Context(), orgID)
 	if err != nil || len(keys) != 1 {
 		t.Fatalf("keys %v, %v", keys, err)
@@ -255,9 +219,9 @@ func TestSavingOrEnablingAKeyQueuesItsCheck(t *testing.T) {
 	queued.AssertPushedTimes[jobs.VerifyProviderKey](1)
 
 	path := fmt.Sprintf("/tools/providers/%d", id)
-	client.Patch(path, url.Values{"enabled": {"false"}}).AssertRedirectToRoute("providers")
+	client.Patch(path, url.Values{"enabled": {"false"}}).AssertRedirectToRoute("tools")
 	queued.AssertPushedTimes[jobs.VerifyProviderKey](1)
-	client.Patch(path, url.Values{"enabled": {"true"}}).AssertRedirectToRoute("providers")
+	client.Patch(path, url.Values{"enabled": {"true"}}).AssertRedirectToRoute("tools")
 	queued.AssertPushedTimes[jobs.VerifyProviderKey](2)
 
 	// A refused save queues nothing.
@@ -286,10 +250,10 @@ func TestProvidersShowAKeyBeingChecked(t *testing.T) {
 	client = client.ActingAs(&owner)
 
 	// Hunter has a key check and its key is new; Keenable's key is disabled.
-	client.Get("/tools/providers").AssertProp("keys.0.provider_id", "hunter").
+	client.Get("/tools").AssertProp("keys.0.provider_id", "hunter").
 		AssertProp("keys.0.checking", true).AssertProp("keys.1.checking", false)
 	// Past the window, an unanswered check stops the page polling.
-	client.Travel(checkWindowForTest).Get("/tools/providers").AssertProp("keys.0.checking", false)
+	client.Travel(checkWindowForTest).Get("/tools").AssertProp("keys.0.checking", false)
 }
 
 const checkWindowForTest = 2*time.Minute + time.Second
@@ -305,7 +269,7 @@ func TestVerifyProviderKeyJobRunsTheCheck(t *testing.T) {
 
 	client.Attempt(jobs.VerifyProviderKey{OrgID: orgID, ProviderKeyID: id}).AssertSucceeded()
 	client.Attempt(jobs.VerifyProviderKey{OrgID: orgID, ProviderKeyID: id + 1000}).AssertSucceeded()
-	client.ActingAs(&owner).Get("/tools/providers").AssertProp("keys.0.state", "unverified")
+	client.ActingAs(&owner).Get("/tools").AssertProp("keys.0.state", "unverified")
 }
 
 // The page tells a key that worked before from one that was never tried.
@@ -317,7 +281,7 @@ func TestAReenabledKeyRemembersThatItWorked(t *testing.T) {
 	client = client.ActingAs(&owner)
 	verified := func() bool {
 		t.Helper()
-		row := client.Get("/tools/providers").AssertProp("keys.0.state", "unverified").Prop[[]map[string]any]("keys")[0]
+		row := client.Get("/tools").AssertProp("keys.0.state", "unverified").Prop[[]map[string]any]("keys")[0]
 		return row["verified_at"] != nil
 	}
 	if verified() {
@@ -333,7 +297,7 @@ func TestAReenabledKeyRemembersThatItWorked(t *testing.T) {
 	}
 	path := fmt.Sprintf("/tools/providers/%d", id)
 	for _, enabled := range []string{"false", "true"} {
-		client.WithoutRedirects().Patch(path, url.Values{"enabled": {enabled}}).AssertRedirectToRoute("providers")
+		client.WithoutRedirects().Patch(path, url.Values{"enabled": {enabled}}).AssertRedirectToRoute("tools")
 	}
 	if !verified() {
 		t.Error("the key no longer counts as having worked")
