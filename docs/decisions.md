@@ -8,6 +8,7 @@ the linked plans.
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-24 | **Overview is now Home, and what it shows depends on whether the workspace has made a call.** Before it, people need the steps; after it, what needs attention. Warnings come only from what exists now, so nothing has to be dismissed. A budget warns from 80%. | `handlers/home`, `/home` (`/overview` redirects) |
 | 2026-12-24 | **Security shows from where a limited key was refused, for 90 days.** It is the best sign of a stolen key. IP addresses are personal data, so they don't stay longer. There is no count: we write at most once a minute, so it would be wrong. | `internal/accounts/refused_key_uses.go`, Security page |
 | 2026-12-24 | **An API key can be limited to IP addresses and ranges; agents that sign in can't.** A stolen key is then useless elsewhere. Everyone's Claude or ChatGPT calls from the same few addresses, so a list wouldn't tell people apart there. Refused requests count for nobody: for the key, a thief could use up its owner's requests, and for the network, one key in the wrong place would lock out the others there. | `internal/accounts/key_addresses.go` |
 | 2026-12-24 | **Tools lists providers, and each opens to show its tools; the Providers tab is gone.** Both tabs named the same providers with the same Connect button. A search or a category still shows one list of tools, so people who don't know the providers can compare them and their prices. | Tools page |

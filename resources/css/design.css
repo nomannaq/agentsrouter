@@ -136,6 +136,11 @@
     --tw-ring-shadow: 0 0 #0000;
 }
 
+/* The list of workspaces scrolls, which would cut off an outline around its rows. */
+[data-slot='dropdown-menu-radio-group'] :focus-visible {
+    outline-offset: -2px;
+}
+
 [data-slot='alert-dialog-content'],
 [data-slot='dropdown-menu-content'],
 [data-slot='dropdown-menu-sub-content'],
@@ -229,14 +234,10 @@
     flex-shrink: 0;
     justify-content: center;
     padding-block: 0;
-    background-color: color-mix(in oklab, var(--sidebar) 75%, var(--sidebar-border));
-}
-
-[data-slot='sidebar-header'] {
-    border-block-end: 1px solid var(--sidebar-border);
 }
 
 [data-slot='sidebar-footer'] {
+    background-color: color-mix(in oklab, var(--sidebar) 75%, var(--sidebar-border));
     border-top: 1px solid var(--sidebar-border);
 }
 
@@ -258,7 +259,7 @@
     block-size: 3.25rem;
 }
 
-/* Closing the account menu with Escape comes back to its button. A fill and the underlined name show it, not a frame. */
+/* Closing the workspace menu with Escape comes back to its button. A fill and the underlined name show it, not a frame. */
 [data-slot='sidebar-footer'] :focus-visible {
     outline: none;
     background-color: var(--sidebar-accent);

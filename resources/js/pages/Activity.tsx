@@ -1,16 +1,14 @@
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { type FormEvent, useEffect } from 'react';
 
-import { type Call, CallStatus, countedPrice, duration, failure } from '@/components/activity/call';
+import type { Call } from '@/components/activity/call';
 import { CallSheet, type ShownCall } from '@/components/activity/call-sheet';
+import { CallTable } from '@/components/activity/call-table';
 import { EmptyState } from '@/components/empty-state';
-import { ProviderLogo } from '@/components/providers/provider';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatWhen } from '@/lib/dates';
 import { type Currency, formatMoney } from '@/lib/money';
 
 type Range = '24h' | '7d' | '30d';
@@ -113,7 +111,15 @@ export default function Activity({ calls, totals, call, filters, keys, providers
             {calls.data.length === 0 ? (
                 <NoCalls filtered={filtered} newest={newest} range={filters.range} />
             ) : (
-                <CallTable calls={calls.data} href={href} />
+                <CallTable
+                    calls={calls.data}
+                    link={(call) => ({
+                        href: href({ call: String(call.id) }),
+                        only: ['call', 'filters'],
+                        preserveState: true,
+                        preserveScroll: true,
+                    })}
+                />
             )}
             {(!newest || calls.next_cursor) && (
                 <nav aria-label="Pages" className="flex flex-wrap justify-end gap-2">
@@ -246,61 +252,6 @@ function NoCalls({ filtered, newest, range }: { filtered: boolean; newest: boole
                 <TextLink href="/keys">API keys</TextLink>
             </p>
         </EmptyState>
-    );
-}
-
-function CallTable({ calls, href }: { calls: Call[]; href: ReturnType<typeof useHref> }) {
-    return (
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>Time</TableHead>
-                    <TableHead>Tool</TableHead>
-                    <TableHead>Result</TableHead>
-                    <TableHead>Agent or key</TableHead>
-                    <TableHead className="text-right">Duration</TableHead>
-                    <TableHead className="text-right">Price</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {calls.map((call) => (
-                    // The whole row opens the call: the link covers it.
-                    <TableRow key={call.id} className="relative">
-                        <TableCell className="text-muted-foreground tabular-nums">
-                            {formatWhen(call.created_at)}
-                        </TableCell>
-                        <TableCell>
-                            <div className="flex items-center gap-2">
-                                <ProviderLogo id={call.provider_id} name={call.provider_name} />
-                                <div>
-                                    <Link
-                                        href={href({ call: String(call.id) })}
-                                        only={['call', 'filters']}
-                                        preserveState
-                                        preserveScroll
-                                        className="font-medium after:absolute after:inset-0"
-                                    >
-                                        {call.tool_name}
-                                    </Link>
-                                    <span className="block text-xs text-muted-foreground">{call.provider_name}</span>
-                                </div>
-                            </div>
-                        </TableCell>
-                        <TableCell>
-                            <span className="flex items-center gap-2">
-                                <CallStatus call={call} />
-                                <span className="text-muted-foreground">{failure(call)}</span>
-                            </span>
-                        </TableCell>
-                        <TableCell className="max-w-56 truncate">
-                            {call.key_name || <span className="text-muted-foreground">A deleted key</span>}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{duration(call)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{countedPrice(call)}</TableCell>
-                    </TableRow>
-                ))}
-            </TableBody>
-        </Table>
     );
 }
 

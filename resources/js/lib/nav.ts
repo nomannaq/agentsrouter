@@ -5,21 +5,20 @@ import {
     LayersIcon,
     CardIcon,
     KeyIcon,
-    WidgetIcon,
+    HomeIcon,
     ClipboardListIcon,
     SettingsIcon,
     ShieldIcon,
     UsersGroupRoundedIcon,
 } from '@solar-icons/react/linear';
 
-export type NavGroup = {
-    label?: string;
-    items: { title: string; url: string; icon: ComponentType<IconProps>; roles?: string[] }[];
-};
+type NavItem = { title: string; url: string; icon: ComponentType<IconProps>; roles?: string[] };
+
+export type NavGroup = { label?: string; items: NavItem[] };
 
 export const nav: NavGroup[] = [
     {
-        items: [{ title: 'Overview', url: '/overview', icon: WidgetIcon }],
+        items: [{ title: 'Home', url: '/home', icon: HomeIcon }],
     },
     {
         label: 'Build',
@@ -29,25 +28,24 @@ export const nav: NavGroup[] = [
         ],
     },
     {
-        label: 'Monitor',
+        label: 'Manage',
         items: [
             { title: 'Activity', url: '/activity', icon: PulseIcon },
             { title: 'Security', url: '/security', icon: ShieldIcon },
-        ],
-    },
-    {
-        label: 'Account',
-        items: [
-            { title: 'Members', url: '/members', icon: UsersGroupRoundedIcon },
             { title: 'Audit log', url: '/audit', icon: ClipboardListIcon, roles: ['owner', 'admin'] },
             { title: 'Billing', url: '/billing', icon: CardIcon },
-            { title: 'Settings', url: '/settings', icon: SettingsIcon },
         ],
     },
 ];
 
-// url is Inertia's page URL: a path that may carry a query string.
+/** Pages about the workspace itself. They are in the menu at the bottom of the sidebar. */
+export const workspacePages: NavItem[] = [
+    { title: 'Members', url: '/members', icon: UsersGroupRoundedIcon },
+    { title: 'Settings', url: '/settings', icon: SettingsIcon },
+];
+
+// url is Inertia's page URL: a path that may carry a query string and a hash.
 export function isActive(url: string, itemUrl: string) {
-    const path = url.split('?')[0];
+    const path = url.split(/[?#]/)[0];
     return path === itemUrl || path.startsWith(itemUrl + '/');
 }

@@ -41,6 +41,17 @@ func (b Budget) Remaining() *money.Micro {
 	return new(max(0, *b.Limit-b.Spent-b.Reserved))
 }
 
+// UsedPercent is the share of the limit that is spent or held, rounded down and
+// 100 at most. It is 0 without a limit, and for a limit of 0, which someone sets
+// to stop every paid call.
+func (b Budget) UsedPercent() int64 {
+	if b.Limit == nil || *b.Limit == 0 {
+		return 0
+	}
+
+	return min(100, int64(b.Spent+b.Reserved)*100/int64(*b.Limit))
+}
+
 // Budgets returns every limit and every use this month, for the workspace and
 // all its keys, workspace first.
 func (s *Service) Budgets(ctx context.Context, orgID int64) ([]Budget, error) {

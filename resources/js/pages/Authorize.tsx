@@ -132,7 +132,7 @@ function CannotConnect({ problem }: { problem?: Problem }) {
                     Back to the app
                 </Button>
             )}
-            <TextLink href="/overview">Go to dashboard</TextLink>
+            <TextLink href="/home">Go to dashboard</TextLink>
         </section>
     );
 }

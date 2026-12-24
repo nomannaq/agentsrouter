@@ -64,10 +64,10 @@ func TestAMemberSkipsStepsTheyCannotDo(t *testing.T) {
 	as := client.ActingAs(&member).WithSession(map[string]any{"org_id": orgID})
 
 	as.Get("/onboarding/invite").AssertRedirect("/onboarding/key")
-	as.Get("/onboarding/key").AssertRedirect("/overview")
+	as.Get("/onboarding/key").AssertRedirect("/home")
 	as.Post("/onboarding/invite", url.Values{"email": {"new@example.com"}, "role": {"member"}}).AssertForbidden()
 	as.Post("/onboarding/key", url.Values{"name": {"k"}}).AssertForbidden()
-	as.Get("/overview").AssertOK().AssertPropCount("setup", 0).AssertProp("can_connect", false)
+	as.Get("/home").AssertOK().AssertPropCount("setup", 0).AssertProp("can_connect", false)
 }
 
 func TestTheChecklistFollowsWhatExists(t *testing.T) {
@@ -76,16 +76,18 @@ func TestTheChecklistFollowsWhatExists(t *testing.T) {
 	mailtest.New(client)
 	as := client.ActingAs(&owner)
 
-	as.Get("/overview").AssertOK().
-		AssertProp("setup.0.href", "/members").
-		AssertProp("setup.0.done", false).
-		AssertProp("setup.1.href", "/keys/agents").
-		AssertProp("setup.1.done", false)
+	as.Get("/home").AssertOK().AssertPropCount("setup", 4).
+		AssertProp("setup.0.href", "/tools").AssertProp("setup.0.done", false).
+		AssertProp("setup.1.href", "/keys/agents").AssertProp("setup.1.done", false).
+		AssertProp("setup.2.href", "/home#try").AssertProp("setup.2.done", false).
+		AssertProp("setup.3.href", "/members").AssertProp("setup.3.done", false)
 
 	as.Post("/onboarding/invite", url.Values{"email": {"new@example.com"}, "role": {"member"}})
 	as.Post("/onboarding/key", url.Values{"name": {"k"}})
 
-	as.Get("/overview").AssertOK().AssertProp("can_connect", true).
-		AssertProp("setup.0.done", true).
-		AssertProp("setup.1.done", true)
+	as.Get("/home").AssertOK().AssertProp("can_connect", true).
+		AssertProp("setup.0.done", false).
+		AssertProp("setup.1.done", true).
+		AssertProp("setup.2.done", false).
+		AssertProp("setup.3.done", true)
 }

@@ -48,8 +48,8 @@ func TestAnInviteeAcceptsTheInvitation(t *testing.T) {
 		AssertProp("invitation.state", "pending")
 
 	client.ActingAs(&invitee).Post(path, url.Values{}).
-		AssertRedirect("/overview").
-		AssertInertia("Overview").
+		AssertRedirect("/home").
+		AssertInertia("Home").
 		AssertFlash("status", "You joined "+owner.Name+".").
 		AssertSessionHas("org_id", orgID)
 }
@@ -115,7 +115,7 @@ func TestSwitchingAccountsComesBackToTheInvitation(t *testing.T) {
 
 	path := "/invitations/" + token
 	client.Post("/login", url.Values{"email": {other.Email}, "password": {"password"}}).
-		AssertRedirect("/overview")
+		AssertRedirect("/home")
 
 	client.Post(path+"/switch", nil).
 		AssertRedirect(path).
@@ -307,7 +307,7 @@ func TestAGuestWhoSignsUpReturnsToTheInvitation(t *testing.T) {
 		t.Fatalf("orgs before accept = %v, %v; want none", ids, err)
 	}
 
-	client.Post(path, nil).AssertRedirect("/overview").AssertInertia("Overview").AssertSessionHas("org_id", orgID)
+	client.Post(path, nil).AssertRedirect("/home").AssertInertia("Home").AssertSessionHas("org_id", orgID)
 	ids, err = tests.Accounts(t).OrgIDs(client.Context(), userID)
 	if err != nil || len(ids) != 1 || ids[0] != orgID {
 		t.Fatalf("orgs = %v, %v; want [%d]", ids, err, orgID)
@@ -316,7 +316,7 @@ func TestAGuestWhoSignsUpReturnsToTheInvitation(t *testing.T) {
 	if err != nil || role != accounts.RoleMember {
 		t.Fatalf("role = %s, %v; want member", role, err)
 	}
-	client.Get("/onboarding").AssertRedirect("/overview")
+	client.Get("/onboarding").AssertRedirect("/home")
 }
 
 func TestAGuestWhoLogsInReturnsToTheInvitation(t *testing.T) {
@@ -346,7 +346,7 @@ func TestAnUnverifiedUserReturnsToTheInvitationAfterVerifying(t *testing.T) {
 	path := "/invitations/" + token
 
 	client.Post("/login", url.Values{"email": {invitee.Email}, "password": {"password"}}).
-		AssertRedirect("/overview")
+		AssertRedirect("/home")
 	client.Get(path).AssertRedirect("/email/verify")
 	client.Post("/email/verification-notification", nil)
 
@@ -402,7 +402,7 @@ func TestAnInviteeDeclinesTheInvitation(t *testing.T) {
 	client.ActingAs(&other).Post(path+"/decline", nil).AssertNotFound()
 
 	client.ActingAs(&invitee).Post(path+"/decline", nil).
-		AssertRedirect("/overview").
+		AssertRedirect("/home").
 		AssertFlash("status", "Invitation declined.")
 	client.ActingAs(&invitee).Get(path).AssertOK().
 		AssertProp("invitation.state", "declined")

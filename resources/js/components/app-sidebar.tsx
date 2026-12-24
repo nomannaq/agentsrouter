@@ -1,30 +1,7 @@
-import { Form, Link, router, usePage } from '@inertiajs/react';
-import { GradientAvatar } from '@outpacelabs/avatars';
-import { SortVerticalIcon, AddIcon } from '@solar-icons/react/linear';
-import { useState } from 'react';
+import { Link, usePage } from '@inertiajs/react';
+import { useEffect } from 'react';
 
-import { FormField } from '@/components/form-field';
 import { LiquidNav } from '@/components/liquid-nav';
-import { NavUser } from '@/components/nav-user';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuRadioGroup,
-    DropdownMenuRadioItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
     Sidebar,
     SidebarContent,
@@ -37,113 +14,21 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { Spinner } from '@/components/ui/spinner';
+import { WorkspaceMenu } from '@/components/workspace-menu';
 import { isActive, nav } from '@/lib/nav';
-import type { OrgSummary } from '@/types/inertia';
-
-// Seeded by id, so the avatar survives a rename and two orgs with one name differ.
-function OrgAvatar({ id, size }: { id: number; size: number }) {
-    return (
-        <span className="shrink-0 overflow-hidden rounded-lg">
-            <GradientAvatar seed={`org:${id}`} size={size} pattern="dither" radius={0} />
-        </span>
-    );
-}
-
-function OrgSwitcher({ orgs, currentID }: { orgs: OrgSummary[] | null; currentID: number | null }) {
-    const { isMobile } = useSidebar();
-    const [createOpen, setCreateOpen] = useState(false);
-    const list = orgs ?? [];
-    const current = list.find((org) => org.id === currentID) ?? list[0];
-    if (!current) {
-        return null;
-    }
-
-    return (
-        <SidebarMenu>
-            <SidebarMenuItem>
-                <DropdownMenu>
-                    <DropdownMenuTrigger render={<SidebarMenuButton className="aria-expanded:bg-muted" />}>
-                        <span className="min-w-0 flex-1 truncate font-medium">{current.name}</span>
-                        <SortVerticalIcon className="ml-auto" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                        className="min-w-56"
-                        side={isMobile ? 'bottom' : 'right'}
-                        align="end"
-                        sideOffset={4}
-                    >
-                        <DropdownMenuRadioGroup
-                            value={String(current.id)}
-                            onValueChange={(value) => {
-                                if (value !== String(current.id)) {
-                                    router.post(`/orgs/${value}/switch`);
-                                }
-                            }}
-                        >
-                            <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
-                            {list.map((org) => (
-                                <DropdownMenuRadioItem key={org.id} value={String(org.id)}>
-                                    <OrgAvatar id={org.id} size={24} />
-                                    <span className="truncate">{org.name}</span>
-                                </DropdownMenuRadioItem>
-                            ))}
-                        </DropdownMenuRadioGroup>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => setCreateOpen(true)}>
-                            <AddIcon />
-                            Create workspace
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-                <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>Create workspace</DialogTitle>
-                            <DialogDescription>
-                                You'll be its owner. You can invite people from Members.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <Form
-                            action="/orgs"
-                            method="post"
-                            className="grid gap-4"
-                            onSuccess={() => setCreateOpen(false)}
-                        >
-                            {({ errors, processing }) => (
-                                <>
-                                    <FormField
-                                        label="Name"
-                                        name="name"
-                                        required
-                                        maxLength={100}
-                                        autoFocus
-                                        error={errors.name}
-                                    />
-                                    <DialogFooter>
-                                        <Button type="submit" disabled={processing}>
-                                            {processing && <Spinner data-icon="inline-start" />}
-                                            Create
-                                        </Button>
-                                    </DialogFooter>
-                                </>
-                            )}
-                        </Form>
-                    </DialogContent>
-                </Dialog>
-            </SidebarMenuItem>
-        </SidebarMenu>
-    );
-}
 
 export function AppSidebar() {
     const { url, props } = usePage();
-    const role = (props.orgs ?? []).find((org) => org.id === props.current_org_id)?.role;
+    const { setOpenMobile } = useSidebar();
+    // The layout stays between pages, so on a phone the sidebar would keep covering the new one.
+    useEffect(() => setOpenMobile(false), [url, setOpenMobile]);
+    const orgs = props.orgs ?? [];
+    const current = orgs.find((org) => org.id === props.current_org_id);
     const groups = nav
         .map((group) => ({
             ...group,
             items: group.items.filter(
-                (item) => item.roles === undefined || (role !== undefined && item.roles.includes(role)),
+                (item) => item.roles === undefined || (current !== undefined && item.roles.includes(current.role)),
             ),
         }))
         .filter((group) => group.items.length > 0);
@@ -151,12 +36,14 @@ export function AppSidebar() {
     return (
         <Sidebar>
             <SidebarHeader>
-                <OrgSwitcher orgs={props.orgs} currentID={props.current_org_id} />
+                <Link href="/home" className="self-start rounded-sm px-2 font-semibold">
+                    agentsrouter
+                </Link>
             </SidebarHeader>
             <SidebarContent>
                 <LiquidNav activeKey={url}>
                     {groups.map(({ label, items }) => (
-                        <SidebarGroup key={label ?? 'overview'}>
+                        <SidebarGroup key={label ?? 'home'}>
                             {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
                             <SidebarMenu>
                                 {items.map((item) => (
@@ -176,7 +63,9 @@ export function AppSidebar() {
                     ))}
                 </LiquidNav>
             </SidebarContent>
-            <SidebarFooter>{props.user && <NavUser user={props.user} />}</SidebarFooter>
+            <SidebarFooter>
+                {props.user && current && <WorkspaceMenu user={props.user} orgs={orgs} current={current} />}
+            </SidebarFooter>
         </Sidebar>
     );
 }

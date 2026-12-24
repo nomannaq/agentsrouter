@@ -76,7 +76,7 @@ function Invalid() {
                 </p>
             </div>
             {user ? (
-                <Button nativeButton={false} render={<Link href="/overview" />}>
+                <Button nativeButton={false} render={<Link href="/home" />}>
                     Go to dashboard
                 </Button>
             ) : (
@@ -137,7 +137,7 @@ function WrongAccount({ email }: { email: string }) {
                         </Button>
                     )}
                 </Form>
-                <TextLink href="/overview">Go to dashboard</TextLink>
+                <TextLink href="/home">Go to dashboard</TextLink>
             </div>
         </section>
     );
@@ -165,7 +165,7 @@ function Accept() {
                     )}
                 </Form>
             </div>
-            <TextLink href="/overview">Decide later</TextLink>
+            <TextLink href="/home">Decide later</TextLink>
         </div>
     );
 }
@@ -177,7 +177,7 @@ function Closed({ state }: { state: Exclude<InvitationState, 'pending'> }) {
             {(state === 'revoked' || state === 'expired') && (
                 <p className="text-sm text-muted-foreground">Ask the person who invited you to send a new one.</p>
             )}
-            <TextLink href="/overview">Go to the dashboard</TextLink>
+            <TextLink href="/home">Go to the dashboard</TextLink>
         </div>
     );
 }

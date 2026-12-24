@@ -16,7 +16,7 @@ func TestTheDashboardUsesThePersonalOrg(t *testing.T) {
 	client := tests.New(t)
 	user, orgID := tests.VerifiedUser(t, client)
 
-	client.ActingAs(&user).Get("/overview").AssertOK().AssertInertia("Overview").
+	client.ActingAs(&user).Get("/home").AssertOK().AssertInertia("Home").
 		AssertSessionHas("org_id", orgID)
 }
 
@@ -26,7 +26,7 @@ func TestAForeignOrgInTheSessionIsReplaced(t *testing.T) {
 	_, foreign := tests.VerifiedUser(t, client)
 
 	client.ActingAs(&user).WithSession(map[string]any{"org_id": foreign}).
-		Get("/overview").AssertOK().
+		Get("/home").AssertOK().
 		AssertSessionHas("org_id", orgID)
 }
 
@@ -34,7 +34,7 @@ func TestAVerifiedUserWithNoOrgGoesToOnboarding(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Get("/overview").AssertRedirect("/onboarding")
+	client.ActingAs(&user).Get("/home").AssertRedirect("/onboarding")
 }
 
 func TestARemovedMembershipIsNotReused(t *testing.T) {
@@ -46,14 +46,14 @@ func TestARemovedMembershipIsNotReused(t *testing.T) {
 	}
 
 	as := client.ActingAs(&user)
-	as.Get("/overview").AssertOK().AssertSessionHas("org_id", first)
+	as.Get("/home").AssertOK().AssertSessionHas("org_id", first)
 
 	tests.InOrg(t, client.Context(), first)
 	if _, err := db.Exec(client.Context(), "delete from memberships where user_id = ? and org_id = ?", user.ID, first); err != nil {
 		t.Fatal(err)
 	}
 
-	as.Get("/overview").AssertOK().AssertSessionHas("org_id", second)
+	as.Get("/home").AssertOK().AssertSessionHas("org_id", second)
 }
 
 func TestCreatingAnOrgSwitchesToIt(t *testing.T) {
@@ -98,7 +98,7 @@ func TestAnAdminCannotRenameTheOrg(t *testing.T) {
 	joinOrg(t, client.Context(), orgID, admin.ID, accounts.RoleAdmin)
 
 	client.ActingAs(&admin).Post(fmt.Sprintf("/orgs/%d/switch", orgID), nil).
-		AssertRedirect("/overview").
+		AssertRedirect("/home").
 		AssertSessionHas("org_id", orgID)
 	client.ActingAs(&admin).Patch("/org", url.Values{"name": {"Nope"}}).AssertForbidden()
 }

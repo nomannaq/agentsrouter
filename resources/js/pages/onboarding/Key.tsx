@@ -79,7 +79,7 @@ function Connect({ agents, url }: { agents: ConnectedAgent[]; url: string }) {
                 variant={connected ? 'default' : 'ghost'}
                 className="w-full"
                 nativeButton={false}
-                render={<Link href="/overview" />}
+                render={<Link href="/home" />}
             >
                 {connected ? 'Go to dashboard' : 'Skip for now'}
             </Button>
@@ -111,7 +111,7 @@ function Issued({ issued, keyURL }: { issued: IssuedKey; keyURL: string }) {
                 <CopyButton text={example} what="command" label="Copy command" variant="outline" size="sm" />
             </div>
             {/* Leaving replaces the page, so the secret is not kept in history state. */}
-            <Button className="w-full" nativeButton={false} render={<Link href="/overview" replace />}>
+            <Button className="w-full" nativeButton={false} render={<Link href="/home" replace />}>
                 Go to dashboard
             </Button>
         </>
