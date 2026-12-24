@@ -24,11 +24,14 @@ func (c Credential) Format(w fmt.State, _ rune) {
 	_, _ = io.WriteString(w, "relay.Credential{Secret:[REDACTED]}")
 }
 
-// Credentials finds what a call to an approved provider is made with, and records
-// its use: the org's provider key, or for a provider that uses accounts the one
-// that this API key may use. Credential returns ErrNoCredential when there is none.
-// ReportUse records a completed call against the revision it used.
+// Credentials says whether an API key may use a tool, finds what a call to an
+// approved provider is made with, and records its use: the org's provider key, or
+// for a provider that uses accounts the one that this API key may use. Allow
+// returns a *ToolNotAllowedError when the key's rules forbid the tool, and
+// Credential returns ErrNoCredential when there is none. ReportUse records a
+// completed call against the revision it used.
 type Credentials interface {
+	Allow(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool) error
 	Credential(ctx context.Context, orgID, apiKeyID int64, provider catalog.Provider) (Credential, error)
 	ReportUse(ctx context.Context, orgID int64, cred Credential, status catalog.KeyStatus) error
 }

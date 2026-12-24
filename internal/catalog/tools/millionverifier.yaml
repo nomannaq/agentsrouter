@@ -19,6 +19,7 @@ tools:
     path: /api/v3
     timeout: 65s
     guard: scan
+    exit: true
     # Entry pay-as-you-go pack: $39 for 10,000 credits. One credit per definitive check.
     # We charge every call, including risky or unknown results the provider does not charge for.
     params:

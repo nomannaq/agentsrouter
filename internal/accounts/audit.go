@@ -19,6 +19,8 @@ const (
 	AuditOrgRenamed          AuditAction = "org.renamed"
 	AuditKeyCreated          AuditAction = "key.created"
 	AuditKeyRevoked          AuditAction = "key.revoked"
+	AuditKeyToolsChanged     AuditAction = "key.tools_changed"
+	AuditSendingOutAllowed   AuditAction = "key.sending_out_allowed"
 	AuditAppConnected        AuditAction = "app.connected"
 	AuditAppDisconnected     AuditAction = "app.disconnected"
 	AuditInvitationSent      AuditAction = "invitation.sent"
@@ -50,6 +52,10 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditKeyCreated, nil
 	case AuditKeyRevoked:
 		return AuditKeyRevoked, nil
+	case AuditKeyToolsChanged:
+		return AuditKeyToolsChanged, nil
+	case AuditSendingOutAllowed:
+		return AuditSendingOutAllowed, nil
 	case AuditAppConnected:
 		return AuditAppConnected, nil
 	case AuditAppDisconnected:
@@ -147,6 +153,8 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 					when 'org.created' then orgs.name
 					when 'key.created' then api_keys.name
 					when 'key.revoked' then api_keys.name
+					when 'key.tools_changed' then api_keys.name
+					when 'key.sending_out_allowed' then api_keys.name
 					when 'app.connected' then api_keys.name
 					when 'app.disconnected' then api_keys.name
 					when 'invitation.sent' then invitations.email
@@ -172,7 +180,8 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 			left join orgs on orgs.id = audit_events.target_id and audit_events.action = 'org.created'
 			left join api_keys on api_keys.id = audit_events.target_id
 				and api_keys.org_id = audit_events.org_id
-				and audit_events.action in ('key.created', 'key.revoked', 'app.connected', 'app.disconnected', 'budget.set', 'budget.removed')
+				and audit_events.action in ('key.created', 'key.revoked', 'key.tools_changed', 'key.sending_out_allowed',
+					'app.connected', 'app.disconnected', 'budget.set', 'budget.removed')
 			left join invitations on invitations.id = audit_events.target_id
 				and invitations.org_id = audit_events.org_id
 				and audit_events.action in ('invitation.sent', 'invitation.revoked', 'invitation.accepted', 'invitation.declined')

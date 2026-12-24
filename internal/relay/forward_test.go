@@ -55,6 +55,8 @@ func (f fakeCredentials) ReportUse(ctx context.Context, orgID int64, cred relay.
 	return f.report(ctx, orgID, cred, status)
 }
 
+func (fakeCredentials) Allow(context.Context, int64, int64, catalog.Tool) error { return nil }
+
 func rejectReport(t *testing.T) func(context.Context, int64, relay.Credential, catalog.KeyStatus) error {
 	return func(context.Context, int64, relay.Credential, catalog.KeyStatus) error {
 		t.Error("reported use without a recorded completed call")

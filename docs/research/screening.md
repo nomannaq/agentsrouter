@@ -1,8 +1,8 @@
 # Agent firewall: research and plan
 
-First researched 2026-12-22, redone 2026-12-23 after the idea grew from screening to a firewall. This is a
-proposal: nothing here is decided or built. Once approved, the plan moves to `docs/plans/` and the answers to
-`docs/decisions.md`.
+First researched 2026-12-22, redone 2026-12-23 after the idea grew from screening to a firewall. Since then
+the key rules (part 1) are built, and Wolf Defender is chosen as the detector: see `docs/decisions.md`. The key rules work by
+category, and need no `private` label: a key that may read a linked account counts as private. The rest is a proposal.
 
 ## What I recommend
 **Build the fixed rules first and the AI detector second.** A detector can be talked out of its answer. A rule

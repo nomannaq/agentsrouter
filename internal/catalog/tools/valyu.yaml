@@ -47,6 +47,7 @@ tools:
     path: /contents
     timeout: 60s
     guard: scan
+    exit: true
     params:
       - { name: urls, type: array, required: true, min_items: 1, max_items: 10, items: { type: string, max_length: 2000 }, description: Page URLs }
       - { name: extract_effort, type: string, enum: [auto, normal, high], default: auto, description: Extraction effort }

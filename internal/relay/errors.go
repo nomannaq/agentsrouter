@@ -17,6 +17,7 @@ var (
 	ErrBusy                = errors.New("too many concurrent calls")
 	ErrTooManyCalls        = errors.New("too many concurrent calls for one org")
 	ErrNoCredential        = errors.New("no usable provider credential")
+	ErrToolNotAllowed      = errors.New("tool not allowed for this key")
 	ErrCredentialRequired  = errors.New("provider credential required")
 	ErrBudgetExceeded      = errors.New("budget exceeded")
 	ErrReservationClosed   = errors.New("reservation is closed")
@@ -49,6 +50,19 @@ type BudgetExceededError struct {
 func (e *BudgetExceededError) Error() string { return ErrBudgetExceeded.Error() }
 
 func (e *BudgetExceededError) Unwrap() error { return ErrBudgetExceeded }
+
+// ToolNotAllowedError says why a key may not use a tool, and so who can change it.
+type ToolNotAllowedError struct {
+	// App says that the key is a connected app.
+	App bool
+	// SendsOut says that the tool could carry data out, and the key can read
+	// someone's account. Otherwise the key may not use this kind of tool.
+	SendsOut bool
+}
+
+func (e *ToolNotAllowedError) Error() string { return ErrToolNotAllowed.Error() }
+
+func (e *ToolNotAllowedError) Unwrap() error { return ErrToolNotAllowed }
 
 // InvalidArgsError holds the catalog's client-facing validation message.
 type InvalidArgsError struct{ Detail string }

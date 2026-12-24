@@ -56,6 +56,7 @@ tools:
     path: /youtube/channel
     timeout: 60s
     guard: scan
+    exit: true
     params:
       - { name: channelId, type: string, max_length: 50, description: Channel ID }
       - { name: handle, type: string, max_length: 100, description: Channel handle }

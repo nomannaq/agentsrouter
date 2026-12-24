@@ -19,6 +19,8 @@ import (
 
 type lookupFunc func(context.Context, int64, string) (relay.Credential, error)
 
+func (lookupFunc) Allow(context.Context, int64, int64, catalog.Tool) error { return nil }
+
 func (lookupFunc) ReportUse(context.Context, int64, relay.Credential, catalog.KeyStatus) error {
 	return nil
 }

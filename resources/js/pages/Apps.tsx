@@ -34,6 +34,8 @@ type Account = {
     state: 'active' | 'expired';
     /** The keys and connected apps that may use it. Always empty for someone else's. */
     key_ids: number[];
+    /** Those of them that may also send data out. */
+    send_out_key_ids: number[];
     created_at: string;
     last_used_at: string | null;
 };
@@ -156,7 +158,11 @@ function AppItem({ app, keys, canManage }: { app: App; keys: Key[]; canManage: b
                         )
                     )}
                     {/* A new choice starts from what is saved. */}
-                    <AllowedKeys key={`${account.id}:${account.key_ids.join()}`} account={account} keys={keys} />
+                    <AllowedKeys
+                        key={`${account.id}:${account.key_ids.join()}:${account.send_out_key_ids.join()}`}
+                        account={account}
+                        keys={keys}
+                    />
                 </div>
             )}
         </li>
@@ -167,8 +173,9 @@ function AllowedKeys({ account, keys }: { account: Account; keys: Key[] }) {
     const id = useId();
     const { errors } = usePage().props;
     const [chosen, setChosen] = useState(account.key_ids);
+    const [sendOut, setSendOut] = useState(account.send_out_key_ids);
     const [saving, setSaving] = useState(false);
-    const changed = chosen.length !== account.key_ids.length || chosen.some((key) => !account.key_ids.includes(key));
+    const changed = !sameKeys(chosen, account.key_ids) || !sameKeys(sendOut, account.send_out_key_ids);
 
     if (keys.length === 0) {
         return (
@@ -182,7 +189,7 @@ function AllowedKeys({ account, keys }: { account: Account; keys: Key[] }) {
     function save() {
         router.patch(
             `/tools/apps/${account.id}`,
-            { key_ids: chosen },
+            { key_ids: chosen, send_out_key_ids: sendOut },
             { preserveScroll: true, onStart: () => setSaving(true), onFinish: () => setSaving(false) },
         );
     }
@@ -196,20 +203,44 @@ function AllowedKeys({ account, keys }: { account: Account; keys: Key[] }) {
                 )}
             </legend>
             {keys.map((key) => (
-                <div key={key.id} className="flex items-center gap-2">
-                    <Checkbox
-                        id={`${id}-${key.id}`}
-                        checked={chosen.includes(key.id)}
-                        onCheckedChange={(on) =>
-                            setChosen(on ? [...chosen, key.id] : chosen.filter((other) => other !== key.id))
-                        }
-                    />
-                    <Label htmlFor={`${id}-${key.id}`} className="font-normal wrap-anywhere">
-                        {key.name}
-                        <span className="text-muted-foreground">{key.kind === 'app' ? 'App' : 'API key'}</span>
-                    </Label>
+                <div key={key.id} className="grid gap-3">
+                    <div className="flex items-center gap-2">
+                        <Checkbox
+                            id={`${id}-${key.id}`}
+                            checked={chosen.includes(key.id)}
+                            onCheckedChange={(on) => {
+                                setChosen(toggle(chosen, key.id, on));
+                                if (!on) setSendOut(toggle(sendOut, key.id, false));
+                            }}
+                        />
+                        <Label htmlFor={`${id}-${key.id}`} className="font-normal wrap-anywhere">
+                            {key.name}
+                            <span className="text-muted-foreground">{key.kind === 'app' ? 'App' : 'API key'}</span>
+                        </Label>
+                    </div>
+                    {chosen.includes(key.id) && (
+                        <div className="flex items-center gap-2 ps-6">
+                            <Checkbox
+                                id={`${id}-${key.id}-out`}
+                                checked={sendOut.includes(key.id)}
+                                onCheckedChange={(on) => setSendOut(toggle(sendOut, key.id, on))}
+                                aria-describedby={`${id}-risk`}
+                            />
+                            <Label htmlFor={`${id}-${key.id}-out`} className="font-normal">
+                                May also send data out, for example open web pages or check email addresses
+                                <span className="sr-only">: {key.name}</span>
+                            </Label>
+                        </div>
+                    )}
                 </div>
             ))}
+            {chosen.length > 0 && (
+                <p id={`${id}-risk`} className="max-w-prose text-sm text-muted-foreground">
+                    Allow that only when an agent needs both. Text that someone else wrote, such as an issue, could
+                    trick it into sending your private data out. This covers the tools here, not a browser the agent has
+                    itself.
+                </p>
+            )}
             {errors.key_ids && (
                 <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
                     {errors.key_ids}
@@ -221,6 +252,14 @@ function AllowedKeys({ account, keys }: { account: Account; keys: Key[] }) {
             </Button>
         </fieldset>
     );
+}
+
+function toggle(ids: number[], id: number, on: boolean) {
+    return on ? [...ids, id] : ids.filter((other) => other !== id);
+}
+
+function sameKeys(a: number[], b: number[]) {
+    return a.length === b.length && a.every((id) => b.includes(id));
 }
 
 // The answer is a redirect to the app, which Inertia follows as a full page visit.

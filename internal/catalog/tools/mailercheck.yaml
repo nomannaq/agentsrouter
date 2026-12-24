@@ -21,6 +21,7 @@ tools:
     path: /check/single
     timeout: 60s
     guard: scan
+    exit: true
     params:
       - { name: email, type: string, required: true, max_length: 320, description: Email address }
     example: { email: "jane@example.com" }

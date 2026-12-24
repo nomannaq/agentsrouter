@@ -215,7 +215,11 @@ func describeTool(ctx context.Context, in describeInput) (*mcp.CallToolResult, e
 		return failed("tool_not_found", unknownTool), nil
 	}
 	if err != nil {
-		return nil, err
+		problem, ok := tools.CallProblem(ctx, err, provider, id)
+		if !ok {
+			return nil, err
+		}
+		return failed(problem.Code, problem.Message), nil
 	}
 
 	return answer(struct {

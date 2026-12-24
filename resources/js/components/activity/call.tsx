@@ -18,7 +18,8 @@ export type Call = {
         | 'too_large'
         | 'undecodable'
         | 'no_provider_key'
-        | 'over_budget';
+        | 'over_budget'
+        | 'not_allowed';
     /** The provider's HTTP status, or null when it never answered. */
     status: number | null;
     duration_ms: number;
@@ -47,11 +48,15 @@ const reasons: Record<Exclude<Call['outcome'], 'completed'>, { short: string; lo
         short: 'Over budget',
         long: 'The most this call could cost didn’t fit in a monthly budget, so the call wasn’t sent.',
     },
+    not_allowed: {
+        short: 'Not allowed',
+        long: 'This app or key may not use this tool, so the call wasn’t sent. Change its tools under API keys or Connections. If it can read someone’s account, that person decides under Apps whether it may also send data out.',
+    },
 };
 
 /** We turned the call away ourselves, before sending it. */
 export function refused({ outcome }: Call) {
-    return outcome === 'no_provider_key' || outcome === 'over_budget';
+    return outcome === 'no_provider_key' || outcome === 'over_budget' || outcome === 'not_allowed';
 }
 
 const statusHelp: Record<number, string> = {

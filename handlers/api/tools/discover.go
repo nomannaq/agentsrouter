@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/api"
+	"app/internal/accounts"
 	"app/internal/catalog"
 	"app/internal/money"
 	"app/internal/relay"
@@ -71,19 +71,20 @@ func Index(r *web.Request) *web.Response {
 // Show describes one tool: what it takes, what it costs and an example.
 func Show(r *web.Request) *web.Response {
 	tool, err := Describe(r, r.PathValue("provider"), r.PathValue("tool"))
-	if errors.Is(err, relay.ErrToolNotFound) {
-		return toolNotFound()
-	}
 	if err != nil {
-		return web.Fail(err)
+		return callError(r, err)
 	}
 
 	return web.JSON(tool)
 }
 
-// Find returns the tools the current workspace can call, best match first when
+// Find returns the tools the current API key may use, best match first when
 // searching. A nil connected takes tools with and without a provider key.
 func Find(ctx context.Context, filter catalog.Filter, connected *bool) ([]Tool, error) {
+	rules, err := keyRules(ctx)
+	if err != nil {
+		return nil, err
+	}
 	providers, err := connectedProviders(ctx)
 	if err != nil {
 		return nil, err
@@ -91,7 +92,7 @@ func Find(ctx context.Context, filter catalog.Filter, connected *bool) ([]Tool, 
 
 	tools := []Tool{}
 	for _, match := range services.From(ctx).Catalog.Search(filter) {
-		if connected != nil && providers[match.Provider.ID] != *connected {
+		if services.CheckTool(rules, match.Tool) != nil || connected != nil && providers[match.Provider.ID] != *connected {
 			continue
 		}
 		tool, err := describe(ctx, match, providers[match.Provider.ID])
@@ -104,11 +105,19 @@ func Find(ctx context.Context, filter catalog.Filter, connected *bool) ([]Tool, 
 	return tools, nil
 }
 
-// Describe returns one tool, or relay.ErrToolNotFound when nobody can call it.
+// Describe returns one tool, relay.ErrToolNotFound when nobody can call it, or
+// relay.ErrToolNotAllowed when the current API key may not.
 func Describe(ctx context.Context, provider, tool string) (Detail, error) {
 	match, ok := services.From(ctx).Catalog.Callable(provider, tool)
 	if !ok {
 		return Detail{}, relay.ErrToolNotFound
+	}
+	rules, err := keyRules(ctx)
+	if err != nil {
+		return Detail{}, err
+	}
+	if err := services.CheckTool(rules, match.Tool); err != nil {
+		return Detail{}, err
 	}
 	connected, err := connectedProviders(ctx)
 	if err != nil {
@@ -160,6 +169,12 @@ func connectURL(ctx context.Context, provider, tool string) string {
 	orgID, _ := api.Current(ctx)
 
 	return fmt.Sprintf("%s/tools/%s/%s?workspace=%d", config.From(ctx).App.URL, url.PathEscape(provider), url.PathEscape(tool), orgID)
+}
+
+func keyRules(ctx context.Context) (accounts.KeyRules, error) {
+	orgID, keyID := api.Current(ctx)
+
+	return services.From(ctx).Accounts.KeyRules(ctx, orgID, keyID)
 }
 
 // connectedProviders says which providers the current API key can call.

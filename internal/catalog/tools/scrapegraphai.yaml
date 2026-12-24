@@ -28,6 +28,7 @@ tools:
     path: /extract
     timeout: 2m
     guard: scan
+    exit: true
     # 5 credits. schema is an object and is left out; html and markdown inputs are left out.
     params:
       - { name: url, type: string, required: true, max_length: 2048, description: Full URL of the page }
@@ -69,6 +70,7 @@ tools:
     path: /scrape
     timeout: 2m
     guard: scan
+    exit: true
     # Markdown costs 1 credit. Other formats either cost more (screenshot 2, branding 25) or have no
     # published cost, and the price of several formats in one call isn't stated, so only one is allowed.
     params:

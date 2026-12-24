@@ -14,8 +14,10 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/api"
+	"app/handlers/keyrules"
 	"app/handlers/orgs"
 	"app/internal/accounts"
+	"app/internal/catalog"
 	"app/models"
 	"app/policies"
 	"app/services"
@@ -30,6 +32,9 @@ type listedApp struct {
 	OwnerName  *string    `json:"owner_name"`
 	CreatedAt  time.Time  `json:"created_at"`
 	LastUsedAt *time.Time `json:"last_used_at"`
+	// Only holds the kinds of tools it may use. Empty means every tool: Inertia
+	// sends nil as [], and a choice is never empty.
+	Only []catalog.Category `json:"only"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -42,6 +47,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	props["can_manage"] = can
+	props["categories"] = keyrules.Categories()
 
 	return inertia.Render("Connections", props)
 }
@@ -95,7 +101,7 @@ func list(rows []accounts.Key) []listedApp {
 		}
 		apps = append(apps, listedApp{
 			ID: row.ID, Name: row.Name, Host: host(row.ClientID), OwnerName: row.CreatedByName,
-			CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt,
+			CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt, Only: row.Only,
 		})
 	}
 

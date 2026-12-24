@@ -64,7 +64,7 @@ paths:
           schema: { type: boolean }
       responses:
         "200":
-          description: The matching tools.
+          description: The matching tools. Tools this API key may not use are left out.
           content:
             application/json:
               schema:
@@ -109,6 +109,11 @@ paths:
           description: The API key is missing or invalid.
           headers:
             WWW-Authenticate: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: This API key may not use the tool (tool_not_allowed). The message says who can change that, and where.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -185,7 +190,9 @@ paths:
         "403":
           description: |
             The workspace needs a usable provider key, or the key's owner has to sign in to the provider and let
-            the key use their account (credential_required). The message has the link where a person can do it.
+            the key use their account (credential_required). Or this API key may not use the tool (tool_not_allowed):
+            the workspace limited it to other kinds of tools, or the tool could carry data out and the key can read
+            someone's private account. The message has the link where a person can change it.
           headers:
             X-AR-Call-ID:
               description: The ID of the recorded call. Missing if it couldn't be recorded.
@@ -416,6 +423,7 @@ components:
                 - busy
                 - too_many_calls
                 - credential_required
+                - tool_not_allowed
                 - budget_exceeded
                 - provider_timeout
                 - provider_unreachable

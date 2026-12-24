@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"go.laravel.com/config"
 	"go.laravel.com/web"
 
 	"app/handlers/api"
@@ -111,6 +112,8 @@ func CallProblem(ctx context.Context, err error, provider, tool string) (Problem
 	case errors.Is(err, relay.ErrCredentialRequired):
 		return Problem{Status: http.StatusForbidden, Code: "credential_required",
 			Message: connectMessage(ctx, provider) + connectURL(ctx, provider, tool)}, true
+	case errors.Is(err, relay.ErrToolNotAllowed):
+		return Problem{Status: http.StatusForbidden, Code: "tool_not_allowed", Message: notAllowedMessage(ctx, err)}, true
 	case errors.Is(err, relay.ErrBudgetExceeded):
 		return Problem{Status: http.StatusPaymentRequired, Code: "budget_exceeded", Message: budgetMessage(err)}, true
 	case errors.Is(err, relay.ErrProviderTimeout):
@@ -142,8 +145,20 @@ func connectMessage(ctx context.Context, providerID string) string {
 
 const noSuchTool = "No such tool."
 
-func toolNotFound() *web.Response {
-	return api.ErrorResponse(http.StatusNotFound, "tool_not_found", noSuchTool)
+// notAllowedMessage says who can change a key's rules, and on which page.
+func notAllowedMessage(ctx context.Context, err error) string {
+	key, page := "API key", "/keys"
+	var refused *relay.ToolNotAllowedError
+	if errors.As(err, &refused) && refused.App {
+		key, page = "app", "/connections"
+	}
+	dashboard := config.From(ctx).App.URL
+	if refused != nil && refused.SendsOut {
+		return fmt.Sprintf("This tool could carry data out, and this %s can read someone's private account. "+
+			"Only the person who connected that account can allow both: %s/tools/apps", key, dashboard)
+	}
+
+	return fmt.Sprintf("This %s may not use this kind of tool. An owner or admin of the workspace can change that: %s%s", key, dashboard, page)
 }
 
 // budgetMessage names the budget, because an agent can't fix it but must tell someone who can.

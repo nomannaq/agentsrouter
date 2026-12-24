@@ -8,6 +8,8 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+
+	"app/internal/catalog"
 )
 
 const hashVersion = 1
@@ -46,6 +48,8 @@ type Key struct {
 	LastUsedAt    *time.Time `db:"last_used_at"`
 	ExpiresAt     *time.Time `db:"expires_at"`
 	RevokedAt     *time.Time `db:"revoked_at"`
+	// Only holds the categories of tools it may use. Nil means all of them.
+	Only []catalog.Category `db:"tool_categories"`
 }
 
 // Label tells keys and apps apart in a list. Two people can connect the same
@@ -65,26 +69,32 @@ type keyLookup struct {
 
 // CreateKey makes a key for orgID and returns it once. The stored row keeps
 // the display prefix and an HMAC, with hash_version 1. Someone outside the org
-// gets ErrNotMember.
-func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name string, expiresAt *time.Time) (string, int64, error) {
+// gets ErrNotMember. The key can use every tool, or only those of the given
+// categories.
+func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name string, expiresAt *time.Time, only ...catalog.Category) (string, int64, error) {
+	stored, err := storedCategories(only)
+	if err != nil {
+		return "", 0, fmt.Errorf("accounts: create key: %w", err)
+	}
 	key := newKey(rand.Text())
 	if !validFormat(key) {
 		return "", 0, fmt.Errorf("accounts: create key: generated key has an unexpected shape")
 	}
 
 	var id int64
-	err := inOrg(ctx, orgID, func(ctx context.Context) error {
+	err = inOrg(ctx, orgID, func(ctx context.Context) error {
 		if err := lockMembership(ctx, orgID, userID); err != nil {
 			return err
 		}
 		values := db.Values{
-			"org_id":         orgID,
-			"name":           name,
-			"display_prefix": displayPrefix(key),
-			"hash":           hashKey(s.keySecret, key),
-			"hash_version":   hashVersion,
-			"created_by":     userID,
-			"created_at":     date.Now(ctx),
+			"org_id":          orgID,
+			"name":            name,
+			"display_prefix":  displayPrefix(key),
+			"hash":            hashKey(s.keySecret, key),
+			"hash_version":    hashVersion,
+			"created_by":      userID,
+			"created_at":      date.Now(ctx),
+			"tool_categories": stored,
 		}
 		if expiresAt != nil {
 			values["expires_at"] = *expiresAt
@@ -111,7 +121,7 @@ func (s *Service) Keys(ctx context.Context, orgID int64) ([]Key, error) {
 		var err error
 		keys, err = db.Select[Key](ctx, `
 			select api_keys.id, kind, api_keys.name, display_prefix, oauth_client_id, created_by, users.name as created_by_name,
-				api_keys.created_at, last_used_at, expires_at, revoked_at
+				api_keys.created_at, last_used_at, expires_at, revoked_at, tool_categories
 			from api_keys
 			left join users on users.id = api_keys.created_by
 			where org_id = ?

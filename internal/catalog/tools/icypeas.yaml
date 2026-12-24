@@ -24,6 +24,7 @@ tools:
     path: /scrape/profile
     timeout: 60s
     guard: scan
+    exit: true
     params:
       - { name: url, type: string, required: true, max_length: 500, description: LinkedIn profile URL }
     example: { url: "https://www.linkedin.com/in/janedoe" }

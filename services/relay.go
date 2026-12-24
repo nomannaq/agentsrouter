@@ -23,6 +23,26 @@ type relayCredentials struct {
 	refresh  accounts.RefreshAccess
 }
 
+func (c relayCredentials) Allow(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool) error {
+	rules, err := c.accounts.KeyRules(ctx, orgID, apiKeyID)
+	if err != nil {
+		return err
+	}
+	return CheckTool(rules, tool)
+}
+
+// CheckTool returns a *relay.ToolNotAllowedError when the rules forbid the tool.
+// Calls, search and tool details all use it, so they always agree.
+func CheckTool(rules accounts.KeyRules, tool catalog.Tool) error {
+	err := rules.Check(tool)
+	if err == nil {
+		return nil
+	}
+	return &relay.ToolNotAllowedError{
+		App: rules.Kind == accounts.KindApp, SendsOut: errors.Is(err, accounts.ErrSendingOutNotAllowed),
+	}
+}
+
 func (c relayCredentials) Credential(ctx context.Context, orgID, apiKeyID int64, provider catalog.Provider) (relay.Credential, error) {
 	if provider.UsesAccount() {
 		return c.linkedAccount(ctx, orgID, apiKeyID, provider.ID)
