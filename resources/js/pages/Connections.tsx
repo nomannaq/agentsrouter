@@ -3,6 +3,7 @@ import { Form, usePoll } from '@inertiajs/react';
 import { LastUsed } from '@/components/activity/last-used';
 import { ConnectApp, type ConnectedApp } from '@/components/connections/connect-app';
 import { EmptyState } from '@/components/empty-state';
+import { CanUse, EditTools, type ToolCategory } from '@/components/keys/tool-rules';
 import { TextLink } from '@/components/text-link';
 import {
     AlertDialog,
@@ -20,9 +21,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatWhen } from '@/lib/dates';
 
-type Props = { apps: ConnectedApp[]; mcp_url: string; can_manage: boolean };
+type Props = { apps: ConnectedApp[]; categories: ToolCategory[]; mcp_url: string; can_manage: boolean };
 
-export default function Connections({ apps, mcp_url, can_manage }: Props) {
+export default function Connections({ apps, categories, mcp_url, can_manage }: Props) {
     // People finish connecting in the app, so it shows up here by itself.
     usePoll(4000, { only: ['apps'] });
 
@@ -32,7 +33,7 @@ export default function Connections({ apps, mcp_url, can_manage }: Props) {
                 Use your tools from the AI apps you work in. They sign in to this workspace, and budgets limit what they
                 can spend.
             </p>
-            {apps.length > 0 && <Connected apps={apps} canManage={can_manage} />}
+            {apps.length > 0 && <Connected apps={apps} categories={categories} canManage={can_manage} />}
             {can_manage ? (
                 <section aria-labelledby="connect" className="grid gap-3">
                     <h2 id="connect" className="text-base font-medium">
@@ -55,7 +56,15 @@ export default function Connections({ apps, mcp_url, can_manage }: Props) {
     );
 }
 
-function Connected({ apps, canManage }: { apps: ConnectedApp[]; canManage: boolean }) {
+function Connected({
+    apps,
+    categories,
+    canManage,
+}: {
+    apps: ConnectedApp[];
+    categories: ToolCategory[];
+    canManage: boolean;
+}) {
     return (
         <section aria-labelledby="connected" className="grid gap-3">
             <h2 id="connected" className="text-base font-medium">
@@ -66,12 +75,13 @@ function Connected({ apps, canManage }: { apps: ConnectedApp[]; canManage: boole
                     <TableRow>
                         <TableHead>Name</TableHead>
                         <TableHead>From</TableHead>
+                        <TableHead>Can use</TableHead>
                         <TableHead>Connected by</TableHead>
                         <TableHead>Connected</TableHead>
                         <TableHead>Last used</TableHead>
                         {canManage && (
                             <TableHead>
-                                <span className="sr-only">Disconnect</span>
+                                <span className="sr-only">Actions</span>
                             </TableHead>
                         )}
                     </TableRow>
@@ -81,6 +91,9 @@ function Connected({ apps, canManage }: { apps: ConnectedApp[]; canManage: boole
                         <TableRow key={app.id}>
                             <TableCell>{app.name}</TableCell>
                             <TableCell>{app.host}</TableCell>
+                            <TableCell>
+                                <CanUse only={app.only} categories={categories} />
+                            </TableCell>
                             <TableCell>{app.owner_name}</TableCell>
                             <TableCell>{formatWhen(app.created_at)}</TableCell>
                             <TableCell>
@@ -88,6 +101,7 @@ function Connected({ apps, canManage }: { apps: ConnectedApp[]; canManage: boole
                             </TableCell>
                             {canManage && (
                                 <TableCell className="text-right">
+                                    <EditTools id={app.id} name={app.name} only={app.only} categories={categories} />
                                     <Disconnect app={app} />
                                 </TableCell>
                             )}
