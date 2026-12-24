@@ -71,21 +71,34 @@ func (s *Service) LimitKey(ctx context.Context, orgID, actorID, keyID int64, onl
 		return fmt.Errorf("accounts: limit key: %w", err)
 	}
 	err = inOrg(ctx, orgID, func(ctx context.Context) error {
-		n, err := execCount(ctx, `
-			update api_keys set tool_categories = ?
-			where id = ? and org_id = ? and revoked_at is null`, stored, keyID, orgID)
+		before, err := changeList(ctx, `
+			with before as (
+				select id, tool_categories from api_keys
+				where id = ? and org_id = ? and revoked_at is null for update
+			)
+			update api_keys set tool_categories = ? from before where api_keys.id = before.id
+			returning before.tool_categories as list`, keyID, orgID, stored)
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return ErrKeyNotFound
-		}
-		return record(ctx, orgID, &actorID, AuditKeyToolsChanged, keyID, "")
+		return recordList(ctx, orgID, actorID, AuditKeyToolsChanged, keyID, before, stored)
 	})
 	if err != nil {
 		return fmt.Errorf("accounts: limit key: %w", err)
 	}
 	return nil
+}
+
+// changeList runs an update of one key that returns the list it had before.
+func changeList(ctx context.Context, query string, args ...any) ([]string, error) {
+	var row struct {
+		List []string `db:"list"`
+	}
+	err := db.SelectOneInto(ctx, &row, query, args...)
+	if db.IsNotFound(err) {
+		return nil, ErrKeyNotFound
+	}
+	return row.List, err
 }
 
 // storedCategories checks a choice of categories. Nil means every tool, so an

@@ -113,7 +113,7 @@ func TestRevokingAKeyStopsItWorking(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&owner).Delete(fmt.Sprintf("/keys/%d", id)).
+	client.ActingAs(&owner).From("/keys").Delete(fmt.Sprintf("/keys/%d", id)).
 		AssertRedirect("/keys").
 		AssertInertia("Keys").
 		AssertFlash("status", "Key revoked.").

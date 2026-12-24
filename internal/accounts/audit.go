@@ -3,6 +3,7 @@ package accounts
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -112,8 +113,16 @@ type AuditEvent struct {
 	// OwnerName is whose linked account was changed, when that isn't the actor's own.
 	OwnerName *string
 	// Budget is set for budget changes only.
-	Budget    *BudgetChange
+	Budget *BudgetChange
+	// List is set when a key's tools or addresses changed. Older events don't have it.
+	List      *ListChange
 	CreatedAt time.Time
+}
+
+// ListChange is what a key was limited to before and after a change, in tool
+// categories or addresses. Nil means no limit.
+type ListChange struct {
+	Before, After []string
 }
 
 // BudgetChange is a monthly limit before and after a change. OldLimit is nil
@@ -139,6 +148,9 @@ type auditEventRow struct {
 	Currency *string      `db:"currency"`
 	OldLimit *money.Micro `db:"old_limit_micro"`
 	NewLimit *money.Micro `db:"new_limit_micro"`
+
+	OldList []string `db:"old_list"`
+	NewList []string `db:"new_list"`
 }
 
 // AuditEvents returns this org's newest events.
@@ -178,6 +190,8 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 				audit_events.currency,
 				audit_events.old_limit_micro,
 				audit_events.new_limit_micro,
+				audit_events.old_list,
+				audit_events.new_list,
 				audit_events.created_at
 			from audit_events
 			left join users as actors on actors.id = audit_events.actor_user_id
@@ -246,6 +260,11 @@ func auditEventFrom(row auditEventRow) (AuditEvent, error) {
 		}
 	}
 
+	var list *ListChange
+	if row.OldList != nil || row.NewList != nil {
+		list = &ListChange{Before: row.OldList, After: row.NewList}
+	}
+
 	return AuditEvent{
 		ID:          row.ID,
 		Action:      action,
@@ -256,6 +275,7 @@ func auditEventFrom(row auditEventRow) (AuditEvent, error) {
 		Role:        role,
 		OwnerName:   row.OwnerName,
 		Budget:      budget,
+		List:        list,
 		CreatedAt:   row.CreatedAt,
 	}, nil
 }
@@ -289,6 +309,19 @@ func recordProvider(ctx context.Context, orgID, actorID int64, action AuditActio
 		insert into audit_events (org_id, actor_user_id, action, target_id, provider_id, created_at)
 		values (?, ?, ?, ?, ?, ?)`,
 		orgID, actorID, string(action), targetID, providerID, date.Now(ctx))
+	return err
+}
+
+// recordList inserts one audit row for a key's tools or addresses, unless they
+// stayed the same. Both lists are sorted.
+func recordList(ctx context.Context, orgID, actorID int64, action AuditAction, keyID int64, before, after []string) error {
+	if slices.Equal(before, after) {
+		return nil
+	}
+	_, err := db.Exec(ctx, `
+		insert into audit_events (org_id, actor_user_id, action, target_id, old_list, new_list, created_at)
+		values (?, ?, ?, ?, ?, ?, ?)`,
+		orgID, actorID, string(action), keyID, before, after, date.Now(ctx))
 	return err
 }
 

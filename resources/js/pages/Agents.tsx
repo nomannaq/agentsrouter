@@ -20,7 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatWhen } from '@/lib/dates';
+import { formatDay } from '@/lib/dates';
 
 type Props = { agents: ConnectedAgent[]; categories: ToolCategory[]; mcp_url: string; can_manage: boolean };
 
@@ -97,7 +97,7 @@ function Connected({
                                 <CanUse only={agent.only} categories={categories} />
                             </TableCell>
                             <TableCell>{agent.owner_name}</TableCell>
-                            <TableCell>{formatWhen(agent.created_at)}</TableCell>
+                            <TableCell>{formatDay(agent.created_at)}</TableCell>
                             <TableCell>
                                 <LastUsed id={agent.id} name={agent.name} at={agent.last_used_at} />
                             </TableCell>

@@ -44,4 +44,6 @@ var All = []db.Migration{
 	{Name: "2026_12_23_024200_add_account_actions_to_audit_events", Run: addAccountActionsToAuditEvents},
 	{Name: "2026_12_24_013908_add_tool_rules", Run: addToolRules},
 	{Name: "2026_12_24_050048_add_allowed_addresses_to_api_keys", Run: addAllowedAddressesToApiKeys},
+	{Name: "2026_12_24_150700_create_refused_key_uses_table", Run: createRefusedKeyUsesTable},
+	{Name: "2026_12_24_150701_add_list_changes_to_audit_events", Run: addListChangesToAuditEvents},
 }

@@ -2,6 +2,7 @@
 package audit
 
 import (
+	"cmp"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 	"app/handlers/orgs"
 	"app/internal/accounts"
+	"app/internal/catalog"
 	"app/internal/money"
 	"app/policies"
 	"app/services"
@@ -25,8 +27,17 @@ type listedEvent struct {
 	// OwnerName is whose linked account it was, when not the actor's own.
 	OwnerName *string `json:"owner_name"`
 	// Budget is set for budget changes only.
-	Budget    *listedBudgetChange `json:"budget"`
-	CreatedAt time.Time           `json:"created_at"`
+	Budget *listedBudgetChange `json:"budget"`
+	// List is set when a key's tools or addresses changed, but not for older events.
+	List      *listedChange `json:"list"`
+	CreatedAt time.Time     `json:"created_at"`
+}
+
+// listedChange is a key's limit before and after a change. Empty means no limit:
+// Inertia sends nil as [], and a list is never empty.
+type listedChange struct {
+	Before []string `json:"before"`
+	After  []string `json:"after"`
 }
 
 // listedBudgetChange is a limit before and after a change. Null means no limit.
@@ -86,9 +97,32 @@ func listEvents(rows []accounts.AuditEvent) []listedEvent {
 			Role:        role,
 			OwnerName:   row.OwnerName,
 			Budget:      budget,
+			List:        listChange(row),
 			CreatedAt:   row.CreatedAt,
 		})
 	}
 
 	return listed
+}
+
+// listChange names tools the way people chose them.
+func listChange(row accounts.AuditEvent) *listedChange {
+	if row.List == nil {
+		return nil
+	}
+	if row.Action != accounts.AuditKeyToolsChanged {
+		return &listedChange{Before: row.List.Before, After: row.List.After}
+	}
+
+	return &listedChange{Before: labels(row.List.Before), After: labels(row.List.After)}
+}
+
+// labels keeps the name of a category that the catalog no longer has.
+func labels(categories []string) []string {
+	named := make([]string, len(categories))
+	for i, category := range categories {
+		named[i] = cmp.Or(catalog.Category(category).Label(), category)
+	}
+
+	return named
 }

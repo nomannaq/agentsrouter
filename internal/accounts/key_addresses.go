@@ -44,16 +44,20 @@ func (s *Service) LimitKeyAddresses(ctx context.Context, orgID, actorID, keyID i
 		return fmt.Errorf("accounts: limit key addresses: %w", err)
 	}
 	err = inOrg(ctx, orgID, func(ctx context.Context) error {
-		n, err := execCount(ctx, `
-			update api_keys set allowed_addresses = ?
-			where id = ? and org_id = ? and kind = ? and revoked_at is null`, stored, keyID, orgID, string(KindKey))
+		before, err := changeList(ctx, `
+			with before as (
+				select id, allowed_addresses from api_keys
+				where id = ? and org_id = ? and kind = 'key' and revoked_at is null for update
+			)
+			update api_keys set allowed_addresses = ? from before where api_keys.id = before.id
+			returning before.allowed_addresses as list`, keyID, orgID, stored)
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return ErrKeyNotFound
+		if err := forgetAllowed(ctx, orgID, keyID, stored); err != nil {
+			return err
 		}
-		return record(ctx, orgID, &actorID, AuditKeyAddressesChanged, keyID, "")
+		return recordList(ctx, orgID, actorID, AuditKeyAddressesChanged, keyID, before, stored)
 	})
 	if err != nil {
 		return fmt.Errorf("accounts: limit key addresses: %w", err)

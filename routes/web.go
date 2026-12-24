@@ -6,7 +6,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/head"
-	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -28,6 +27,7 @@ import (
 	"app/handlers/providerrequests"
 	"app/handlers/providers"
 	"app/handlers/registrations"
+	"app/handlers/security"
 	"app/handlers/sessions"
 	"app/handlers/settings"
 	"app/handlers/tools"
@@ -136,7 +136,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/provider-requests", providerrequests.Store).
 			Middleware(middleware.ThrottlePerMinute(5).WithBucket("request-provider"))
 		route.Get("/activity", activity.Index).Name("activity").WithHead(head.Head{Title: "Activity"})
-		route.Get("/security", page("Security")).Name("security").WithHead(head.Head{Title: "Security"})
+		route.Get("/security", security.Index).Name("security").WithHead(head.Head{Title: "Security"})
 		route.Get("/keys", keys.Index).Name("keys").WithHead(head.Head{Title: "API keys"})
 		route.Post("/keys", keys.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
@@ -171,11 +171,4 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Fallback(func(*web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	})
-}
-
-// page renders a component that needs no data.
-func page(component string) web.Handler {
-	return func(*web.Request) *web.Response {
-		return inertia.Render(component, nil)
-	}
 }
