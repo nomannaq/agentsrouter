@@ -40,8 +40,8 @@ func TestAllowedFrom(t *testing.T) {
 }
 
 func TestStoredAddresses(t *testing.T) {
-	if got, err := storedAddresses([]string{"10.1.2.3/8"}); err != nil || got[0] != "10.0.0.0/8" {
-		t.Errorf("the widest range: %v, %v", got, err)
+	if got, err := storedAddresses([]string{"8.1.2.3/8", "2001:db8:1::/32", "127.0.0.1"}); err != nil || !slices.Equal(got, []string{"127.0.0.1", "2001:db8::/32", "8.0.0.0/8"}) {
+		t.Errorf("the widest ranges: %v, %v", got, err)
 	}
 	got, err := storedAddresses([]string{"203.0.113.9/24", "2001:DB8::0001", "203.0.113.7", "203.0.113.7/32", "::ffff:192.0.2.1"})
 	want := []string{"192.0.2.1", "2001:db8::1", "203.0.113.0/24", "203.0.113.7"}
@@ -70,6 +70,13 @@ func TestStoredAddresses(t *testing.T) {
 		{[]string{"203.0.113.7/0"}, "203.0.113.7/0"},
 		{[]string{"203.0.113.7/3"}, "203.0.113.7/3"},
 		{[]string{"::/0"}, "::/0"},
+		{[]string{"2000::/8"}, "2000::/8"},
+		{[]string{"2001:db8::/31"}, "2001:db8::/31"},
+		// We never see these, so the key would stop working.
+		{[]string{"192.168.1.20"}, "192.168.1.20"},
+		{[]string{"10.0.0.0/8"}, "10.0.0.0/8"},
+		{[]string{"fd00::1"}, "fd00::1"},
+		{[]string{"0.0.0.0"}, "0.0.0.0"},
 		{[]string{"203.0.113.7:443"}, "203.0.113.7:443"},
 		{[]string{"::ffff:203.0.113.0/120"}, "::ffff:203.0.113.0/120"},
 		{[]string{"fe80::1%eth0"}, "fe80::1%eth0"},

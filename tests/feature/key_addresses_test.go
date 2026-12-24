@@ -25,7 +25,7 @@ func TestAKeyWorksOnlyFromItsAddresses(t *testing.T) {
 
 	thief := client.WithIP("198.51.100.9").WithToken(secret)
 	refused := map[string]any{"error": map[string]any{"code": "address_not_allowed"}}
-	thief.GetJSON("/v1/key").AssertForbidden().AssertJSON(refused).AssertSee("198.51.100.9").AssertDontSee("203.0.113.7")
+	thief.GetJSON("/v1/key").AssertForbidden().AssertJSON(refused).AssertSee("198.51.100.9").AssertSee("/keys").AssertDontSee("203.0.113.7")
 	thief.GetJSON("/v1/tools").AssertForbidden().AssertJSON(refused)
 	thief.PostJSON("/v1/tools/exa/search", map[string]any{"query": "x"}).AssertForbidden().AssertJSON(refused)
 	thief.PostJSON("/v1/mcp", map[string]any{}).AssertForbidden().AssertJSON(refused)

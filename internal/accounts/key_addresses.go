@@ -14,14 +14,16 @@ import (
 // api_keys check has the same number.
 const MaxAddresses = 20
 
-// WidestRange is the shortest prefix a range may have. Anything wider is hardly
-// a limit, and most likely a typo.
-const WidestRange = 8
+// WidestIPv4 and WidestIPv6 are the shortest prefixes a range may have. Anything
+// wider is hardly a limit, and most likely a typo.
+const (
+	WidestIPv4 = 8
+	WidestIPv6 = 32
+)
 
 // AddressError means a list of addresses can't be saved.
 type AddressError struct {
-	// Entry is the one that isn't an address or range, or is wider than
-	// WidestRange. It is empty when the list has none, or more than MaxAddresses.
+	// Entry is the one that can't be in the list. It is empty when the list has none, or more than MaxAddresses.
 	Entry string
 }
 
@@ -29,7 +31,7 @@ func (e *AddressError) Error() string {
 	if e.Entry == "" {
 		return fmt.Sprintf("the list needs 1 to %d addresses", MaxAddresses)
 	}
-	return fmt.Sprintf("%q is not an address, or a range of /%d or narrower", e.Entry, WidestRange)
+	return fmt.Sprintf("%q is not a public address or range, or is too wide", e.Entry)
 }
 
 // LimitKeyAddresses lets an API key be used only from these addresses and
@@ -112,6 +114,9 @@ func storedAddresses(addresses []string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		if !limits(prefix) {
+			return nil, &AddressError{Entry: entry}
+		}
 		stored[i] = prefix.String()
 		if prefix.IsSingleIP() {
 			stored[i] = prefix.Addr().String()
@@ -121,13 +126,24 @@ func storedAddresses(addresses []string) ([]string, error) {
 	return slices.Compact(stored), nil
 }
 
+// limits reports whether a range is narrow enough, and has addresses we can see.
+// A private one never reaches us, so the key would just stop working. Loopback
+// is fine: it is how the app is called in development.
+func limits(prefix netip.Prefix) bool {
+	addr, widest := prefix.Addr(), WidestIPv6
+	if addr.Is4() {
+		widest = WidestIPv4
+	}
+	return prefix.Bits() >= widest && !addr.IsPrivate() && !addr.IsUnspecified()
+}
+
 // parseAddress reads one address or range, IPv4 or IPv6. An address is a range
 // of one.
 func parseAddress(entry string) (netip.Prefix, error) {
 	if strings.Contains(entry, "/") {
 		prefix, err := netip.ParsePrefix(entry)
 		// An IPv4 range written as IPv6 would match nothing.
-		if err != nil || prefix.Addr().Is4In6() || prefix.Bits() < WidestRange {
+		if err != nil || prefix.Addr().Is4In6() {
 			return netip.Prefix{}, &AddressError{Entry: entry}
 		}
 		return prefix.Masked(), nil

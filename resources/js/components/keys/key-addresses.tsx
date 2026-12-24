@@ -107,7 +107,7 @@ export function EditAddresses({ id, name, addresses }: { id: number; name: strin
                 <DialogHeader>
                     <DialogTitle className="wrap-anywhere">Addresses for {name}</DialogTitle>
                     <DialogDescription>
-                        Changes apply from its next call. Someone who steals the key can’t use it from anywhere else.
+                        Changes apply from its next call. With a list, a stolen key doesn’t work from any other address.
                     </DialogDescription>
                 </DialogHeader>
                 <Form

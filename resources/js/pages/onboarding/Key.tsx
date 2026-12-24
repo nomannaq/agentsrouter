@@ -40,7 +40,7 @@ function Connect({ agents, url }: { agents: ConnectedAgent[]; url: string }) {
                 <h1 className="text-xl font-semibold">Connect your first agent</h1>
                 <p className="text-sm text-muted-foreground">
                     Use your tools from Claude, ChatGPT or another agent. You can also do this later, under Keys &
-                    agents.
+                    Agents.
                 </p>
             </div>
             <p role="status" className={connected ? 'flex items-center gap-1.5 text-sm text-success' : 'sr-only'}>
