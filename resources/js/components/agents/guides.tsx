@@ -41,7 +41,7 @@ const openai: Logo = { src: openaiBlack, dark: openaiWhite, spaced: true };
 
 const allow = 'Your browser opens. Log in here if it asks, and choose Allow.';
 
-// From each app's own documentation, read on 2026-12-23. Check again when someone says a step is wrong:
+// From each agent's own documentation, read on 2026-12-23. Check again when someone says a step is wrong:
 // Claude         support.claude.com/en/articles/11175166
 // Claude Code    code.claude.com/docs/en/mcp
 // ChatGPT        help.openai.com/en/articles/12584461
@@ -167,14 +167,14 @@ export const guides: Guide[] = [
         ],
     },
     {
-        name: 'Another app',
+        name: 'Another agent',
         kind: 'Anything that supports MCP',
         steps: (url) => [
             { text: 'Add a remote MCP server with this address.', code: url, label: 'address' },
             {
                 text: (
                     <>
-                        Sign in if the app offers it. If it can’t, send an <TextLink href="/keys">API key</TextLink> in
+                        Sign in if it offers that. If it can’t, send an <TextLink href="/keys">API key</TextLink> in
                         this header.
                     </>
                 ),

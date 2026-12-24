@@ -18,7 +18,7 @@ import { Spinner } from '@/components/ui/spinner';
 
 export type ToolCategory = { value: string; label: string };
 
-/** Which tools a key or app may use: every one, or those of the chosen kinds. */
+/** Which tools a key or agent may use: every one, or those of the chosen kinds. */
 export type ToolRules = { every: boolean; chosen: string[] };
 
 export const everyTool: ToolRules = { every: true, chosen: [] };
@@ -98,7 +98,7 @@ export function ToolChoice({
     );
 }
 
-/** The button and dialog that change what one key or connected app may use. */
+/** The button and dialog that change what one key or agent may use. */
 export function EditTools({
     id,
     name,

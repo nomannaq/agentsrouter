@@ -1,5 +1,5 @@
-// Package keyrules limits which tools an API key or connected app may use. The
-// API keys and Connections pages share it.
+// Package keyrules limits which tools an API key or connected agent may use. The
+// API keys and Agents tabs share it.
 package keyrules
 
 import (
@@ -66,7 +66,7 @@ func Only(tools string, categories []catalog.Category) []catalog.Category {
 	return append([]catalog.Category{}, categories...)
 }
 
-// Update changes which tools one key or connected app may use.
+// Update changes which tools one key or connected agent may use.
 func Update(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, policies.ManageKeys()); err != nil {
 		return web.Fail(err)

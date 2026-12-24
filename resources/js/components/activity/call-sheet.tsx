@@ -69,7 +69,7 @@ function Details({ call }: { call: ShownCall }) {
                         <CopyButton text={String(call.id)} what="call ID" label="" variant="ghost" size="icon-sm" />
                     </Row>
                     <Row label="Time">{formatExactly(call.created_at)}</Row>
-                    <Row label="App or key">{call.key_name || 'A deleted key'}</Row>
+                    <Row label="Agent or key">{call.key_name || 'A deleted key'}</Row>
                     <Row label="Duration">{duration(call)}</Row>
                     <Row label="Provider status">{call.status ?? (refused(call) ? 'Not sent' : 'No answer')}</Row>
                     <Row label="Prompt injection">Not screened</Row>

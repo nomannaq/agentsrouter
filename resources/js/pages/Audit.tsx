@@ -74,9 +74,9 @@ function describe(event: AuditEvent): ReactNode {
         case 'key.sending_out_allowed':
             return <>let {named(event.target_label, 'a deleted key')} read their account and also send data out</>;
         case 'app.connected':
-            return <>connected the app {named(event.target_label, 'a deleted app')}</>;
+            return <>connected the agent {named(event.target_label, 'a deleted agent')}</>;
         case 'app.disconnected':
-            return <>disconnected the app {named(event.target_label, 'a deleted app')}</>;
+            return <>disconnected the agent {named(event.target_label, 'a deleted agent')}</>;
         case 'invitation.sent':
             return (
                 <>

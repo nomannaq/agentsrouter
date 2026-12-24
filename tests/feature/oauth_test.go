@@ -22,6 +22,7 @@ import (
 
 	"app/database/factories"
 	"app/internal/accounts"
+	"app/internal/catalog"
 	"app/models"
 	"app/services"
 	"app/tests"
@@ -456,7 +457,7 @@ func TestOnePersonsBadTokensDontLockOutTheOthers(t *testing.T) {
 	client.WithToken("not-a-key").GetJSON("/v1/key").AssertUnauthorized()
 }
 
-func TestConnectedApps(t *testing.T) {
+func TestConnectedAgents(t *testing.T) {
 	client := newOAuthClient(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	tokens := connectApp(t, client, &owner, orgID)
@@ -467,27 +468,34 @@ func TestConnectedApps(t *testing.T) {
 
 	as := client.ActingAs(&owner)
 	as.Get("/keys").AssertOK().AssertPropCount("keys", 1).AssertProp("keys.0.name", "ci")
-	page := as.Get("/connections").AssertOK().
+	page := as.Get("/keys/agents").AssertOK().
 		AssertProp("can_manage", true).AssertProp("mcp_url", testAPIURL+"/v1/mcp").
-		AssertPropCount("apps", 1).AssertProp("apps.0.name", "Claude").AssertProp("apps.0.host", "claude.example.com").AssertProp("apps.0.owner_name", owner.Name)
-	path := fmt.Sprintf("/connections/%d", page.Prop[int64]("apps.0.id"))
-	if page.Prop[*string]("apps.0.last_used_at") == nil {
-		t.Error("the app was used, but the page says never")
+		AssertPropCount("agents", 1).AssertProp("agents.0.name", "Claude").AssertProp("agents.0.host", "claude.example.com").AssertProp("agents.0.owner_name", owner.Name)
+	path := fmt.Sprintf("/keys/agents/%d", page.Prop[int64]("agents.0.id"))
+	if page.Prop[*string]("agents.0.last_used_at") == nil {
+		t.Error("the agent was used, but the page says never")
 	}
 	as.Get("/billing").AssertOK().AssertSee("Claude (" + owner.Name + ")")
 
 	member := client.Create(factories.User)
 	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
-	client.NewBrowser().ActingAs(&member).Get("/connections").AssertOK().
-		AssertProp("can_manage", false).AssertPropCount("apps", 1)
+	client.NewBrowser().ActingAs(&member).Get("/keys/agents").AssertOK().
+		AssertProp("can_manage", false).AssertPropCount("agents", 1)
 	client.NewBrowser().ActingAs(&member).Delete(path).AssertForbidden()
 	stranger, _ := tests.VerifiedUser(t, client)
-	client.NewBrowser().ActingAs(&stranger).Get("/connections").AssertOK().AssertPropCount("apps", 0)
+	client.NewBrowser().ActingAs(&stranger).Get("/keys/agents").AssertOK().AssertPropCount("agents", 0)
 	client.NewBrowser().ActingAs(&stranger).Delete(path).AssertNotFound()
 	callMCP(t, client, tokens.AccessToken).AssertOK()
 
-	as.Get("/onboarding/key").AssertOK().AssertPropCount("apps", 1)
-	as.Delete(path).AssertRedirect("/connections").AssertFlash("status", "App disconnected.").AssertPropCount("apps", 0)
+	// A refused agent says where a person can change that.
+	if err := tests.Accounts(t).LimitKey(client.Context(), orgID, owner.ID, page.Prop[int64]("agents.0.id"), []catalog.Category{catalog.CategoryPeople}); err != nil {
+		t.Fatal(err)
+	}
+	toolFixture{client: client, token: tokens.AccessToken}.assertMCPError(t, map[string]any{"tool": "exa/search"}, "describe_tool",
+		"tool_not_allowed: This agent may not use this kind of tool. An owner or admin of the workspace can change that: "+testAppURL+"/keys/agents")
+
+	as.Get("/onboarding/key").AssertOK().AssertPropCount("agents", 1)
+	as.Delete(path).AssertRedirect("/keys/agents").AssertFlash("status", "Agent disconnected.").AssertPropCount("agents", 0)
 	as.Get("/keys").AssertOK().AssertPropCount("keys", 1)
 	callMCP(t, client, tokens.AccessToken).AssertUnauthorized()
 	postForm(client, "/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {tokens.RefreshToken}}).

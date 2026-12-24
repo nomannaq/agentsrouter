@@ -1,9 +1,10 @@
 import { Form, usePoll } from '@inertiajs/react';
 
 import { LastUsed } from '@/components/activity/last-used';
-import { ConnectApp, type ConnectedApp } from '@/components/connections/connect-app';
+import { ConnectAgent, type ConnectedAgent } from '@/components/agents/connect-agent';
 import { EmptyState } from '@/components/empty-state';
 import { CanUse, EditTools, type ToolCategory } from '@/components/keys/tool-rules';
+import { accessTabs, PageTabs } from '@/components/page-tabs';
 import { TextLink } from '@/components/text-link';
 import {
     AlertDialog,
@@ -21,34 +22,35 @@ import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatWhen } from '@/lib/dates';
 
-type Props = { apps: ConnectedApp[]; categories: ToolCategory[]; mcp_url: string; can_manage: boolean };
+type Props = { agents: ConnectedAgent[]; categories: ToolCategory[]; mcp_url: string; can_manage: boolean };
 
-export default function Connections({ apps, categories, mcp_url, can_manage }: Props) {
-    // People finish connecting in the app, so it shows up here by itself.
-    usePoll(4000, { only: ['apps'] });
+export default function Agents({ agents, categories, mcp_url, can_manage }: Props) {
+    // People finish connecting in the agent, so it shows up here by itself.
+    usePoll(4000, { only: ['agents'] });
 
     return (
         <>
+            <PageTabs tabs={accessTabs} active="Agents" />
             <p className="max-w-prose text-sm text-muted-foreground">
-                Use your tools from the AI apps you work in. They sign in to this workspace, and budgets limit what they
-                can spend.
+                Most agents, such as Claude and ChatGPT, sign in to this workspace and need no API key. Budgets limit
+                what they can spend.
             </p>
-            {apps.length > 0 && <Connected apps={apps} categories={categories} canManage={can_manage} />}
+            {agents.length > 0 && <Connected agents={agents} categories={categories} canManage={can_manage} />}
             {can_manage ? (
                 <section aria-labelledby="connect" className="grid gap-3">
                     <h2 id="connect" className="text-base font-medium">
-                        Connect an app
+                        Connect an agent
                     </h2>
-                    <ConnectApp url={mcp_url} className="sm:grid-cols-2 xl:grid-cols-3" />
+                    <ConnectAgent url={mcp_url} className="sm:grid-cols-2 xl:grid-cols-3" />
                     <p className="max-w-prose text-sm text-muted-foreground">
                         Calling the API from your own code? Use an <TextLink href="/keys">API key</TextLink>.
                     </p>
                 </section>
             ) : (
-                apps.length === 0 && (
+                agents.length === 0 && (
                     <EmptyState
-                        title="No apps connected yet"
-                        description="Owners and admins of this workspace can connect apps such as Claude and ChatGPT."
+                        title="No agents connected yet"
+                        description="Owners and admins of this workspace can connect agents such as Claude and ChatGPT."
                     />
                 )
             )}
@@ -57,18 +59,18 @@ export default function Connections({ apps, categories, mcp_url, can_manage }: P
 }
 
 function Connected({
-    apps,
+    agents,
     categories,
     canManage,
 }: {
-    apps: ConnectedApp[];
+    agents: ConnectedAgent[];
     categories: ToolCategory[];
     canManage: boolean;
 }) {
     return (
         <section aria-labelledby="connected" className="grid gap-3">
             <h2 id="connected" className="text-base font-medium">
-                Connected apps
+                Connected agents
             </h2>
             <Table>
                 <TableHeader>
@@ -87,22 +89,27 @@ function Connected({
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {apps.map((app) => (
-                        <TableRow key={app.id}>
-                            <TableCell>{app.name}</TableCell>
-                            <TableCell>{app.host}</TableCell>
+                    {agents.map((agent) => (
+                        <TableRow key={agent.id}>
+                            <TableCell>{agent.name}</TableCell>
+                            <TableCell>{agent.host}</TableCell>
                             <TableCell>
-                                <CanUse only={app.only} categories={categories} />
+                                <CanUse only={agent.only} categories={categories} />
                             </TableCell>
-                            <TableCell>{app.owner_name}</TableCell>
-                            <TableCell>{formatWhen(app.created_at)}</TableCell>
+                            <TableCell>{agent.owner_name}</TableCell>
+                            <TableCell>{formatWhen(agent.created_at)}</TableCell>
                             <TableCell>
-                                <LastUsed id={app.id} name={app.name} at={app.last_used_at} />
+                                <LastUsed id={agent.id} name={agent.name} at={agent.last_used_at} />
                             </TableCell>
                             {canManage && (
                                 <TableCell className="text-right">
-                                    <EditTools id={app.id} name={app.name} only={app.only} categories={categories} />
-                                    <Disconnect app={app} />
+                                    <EditTools
+                                        id={agent.id}
+                                        name={agent.name}
+                                        only={agent.only}
+                                        categories={categories}
+                                    />
+                                    <Disconnect agent={agent} />
                                 </TableCell>
                             )}
                         </TableRow>
@@ -116,21 +123,21 @@ function Connected({
     );
 }
 
-function Disconnect({ app }: { app: ConnectedApp }) {
+function Disconnect({ agent }: { agent: ConnectedAgent }) {
     return (
         <AlertDialog>
             <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>Disconnect</AlertDialogTrigger>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Disconnect {app.name}?</AlertDialogTitle>
+                    <AlertDialogTitle>Disconnect {agent.name}?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        It will stop working immediately, on every device where {app.owner_name ?? 'its owner'} signed
+                        It will stop working immediately, on every device where {agent.owner_name ?? 'its owner'} signed
                         in.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <Form action={`/connections/${app.id}`} method="delete">
+                    <Form action={`/keys/agents/${agent.id}`} method="delete">
                         {({ processing }) => (
                             <AlertDialogAction type="submit" variant="destructive" disabled={processing}>
                                 {processing && <Spinner data-icon="inline-start" />}

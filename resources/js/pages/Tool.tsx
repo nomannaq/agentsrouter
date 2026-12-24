@@ -92,7 +92,7 @@ function Needs({ provider, canManage }: { provider: CatalogProvider; canManage: 
         <p className="max-w-prose text-sm text-muted-foreground">
             {provider.uses_account ? (
                 <>
-                    Calls read the {provider.name} account of the person who made the API key or connected the AI app,
+                    Calls read the {provider.name} account of the person who made the API key or connected the agent,
                     and only if they allowed it. <TextLink href="/tools/apps">Choose which may use yours</TextLink>
                 </>
             ) : canManage ? (

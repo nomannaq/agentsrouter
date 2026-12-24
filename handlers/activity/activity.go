@@ -35,7 +35,7 @@ var ranges = map[string]time.Duration{
 type filters struct {
 	Range  string `json:"range"`
 	Failed bool   `json:"failed"`
-	// Key is an API key or a connected app.
+	// Key is an API key or a connected agent.
 	Key      int64  `json:"key"`
 	Provider string `json:"provider"`
 	// Call opens one call. It doesn't narrow the list.

@@ -16,7 +16,7 @@ type Props = {
     problem?: Problem;
     app?: App;
     workspaces?: Workspace[];
-    /** 0 when the person may not connect apps in any workspace. */
+    /** 0 when the person may not connect agents in any workspace. */
     suggested?: number;
     deny_url?: string;
 };
@@ -38,7 +38,7 @@ export default function Authorize({ problem, app, workspaces = [], suggested = 0
             <Origin app={app} />
             {suggested === 0 ? (
                 <p className="text-sm">
-                    Only owners and admins can connect apps. Ask one of them to connect it, or to change your role.
+                    Only owners and admins can connect agents. Ask one of them to connect it, or to change your role.
                 </p>
             ) : (
                 <Allow workspaces={workspaces} suggested={suggested} />
@@ -58,7 +58,7 @@ function Origin({ app }: { app: App }) {
     return (
         <>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                <dt className="text-muted-foreground">App from</dt>
+                <dt className="text-muted-foreground">Agent from</dt>
                 <dd className="font-medium wrap-anywhere">{app.host}</dd>
                 <dt className="text-muted-foreground">Returns to</dt>
                 <dd className="font-medium wrap-anywhere">
@@ -69,7 +69,7 @@ function Origin({ app }: { app: App }) {
             </dl>
             {app.local && (
                 <p role="note" className="text-sm text-warning">
-                    This app runs on your computer, where any program could use its name. Only continue if you just
+                    This agent runs on your computer, where any program could use its name. Only continue if you just
                     started connecting it yourself.
                 </p>
             )}

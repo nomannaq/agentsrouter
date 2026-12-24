@@ -34,7 +34,7 @@ func TestDashboardPages(t *testing.T) {
 		"/tools/exa/search": "Tool",
 		"/tools/providers":  "Providers",
 		"/tools/apps":       "Apps",
-		"/connections":      "Connections",
+		"/keys/agents":      "Agents",
 		"/activity":         "Activity",
 		"/security":         "Security",
 		"/keys":             "Keys",
@@ -47,4 +47,10 @@ func TestDashboardPages(t *testing.T) {
 		client.ActingAs(&unverified).Get(path).AssertRedirect("/email/verify")
 		client.ActingAs(&verified).Get(path).AssertOK().AssertInertia(component)
 	}
+}
+
+func TestTheOldConnectionsAddressStillWorks(t *testing.T) {
+	client := tests.New(t)
+	user, _ := tests.VerifiedUser(t, client)
+	client.ActingAs(&user).Get("/connections").AssertRedirect("/keys/agents")
 }

@@ -9,7 +9,7 @@ import { ProviderLogo, type Provider, type ProviderKey } from '@/components/prov
 import { useKeyCheckPoll } from '@/components/providers/provider-access';
 import { RegionBadge } from '@/components/region-badge';
 import { StatusBadge } from '@/components/status-badge';
-import { ToolsTabs } from '@/components/tools-tabs';
+import { PageTabs, toolsTabs } from '@/components/page-tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -69,7 +69,7 @@ export default function Providers({ keys, providers, can_manage }: Props) {
 
     return (
         <>
-            <ToolsTabs active="Providers" />
+            <PageTabs tabs={toolsTabs} active="Providers" />
             {typeof flash.error === 'string' && (
                 <p role="alert" className="rounded-lg border px-3 py-2 text-sm text-destructive">
                     {flash.error}

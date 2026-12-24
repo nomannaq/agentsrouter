@@ -48,7 +48,7 @@ type listedAccount struct {
 	LastUsedAt    *time.Time `json:"last_used_at"`
 }
 
-// listedKey is an API key or connected app that the person may let use an account.
+// listedKey is an API key or connected agent that the person may let use an account.
 type listedKey struct {
 	ID   int64            `json:"id"`
 	Name string           `json:"name"`
@@ -118,7 +118,7 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
-// Update chooses which of the person's keys and connected apps may use their account.
+// Update chooses which of the person's keys and connected agents may use their account.
 func Update(r *web.Request) *web.Response {
 	id, err := r.PathInt("id")
 	if err != nil {
