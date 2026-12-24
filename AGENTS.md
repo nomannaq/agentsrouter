@@ -204,13 +204,13 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Screening runs on the buffered tool result, after the provider responds and before we return it. The catalog marks each endpoint `guard: scan` or `guard: skip`. Streaming endpoints are `skip`.
 - **Anything not scanned follows the org's fail mode**, whatever the reason: `guard: skip`, over the buffer cap, detector down or out of time. `fail_open` returns it marked `X-AR-Guard: unscanned`; `fail_closed` blocks it, before calling the provider when we already know it can't be scanned. Never pretend a scan happened.
 - For JSON results, scan string values **and object keys**, keeping their JSON paths so `redact` can replace text without breaking the structure. Never skip short strings: join them and scan them together, or an attacker can split an instruction across them.
-- Normalise, then chunk (~512 tokens), then score each chunk; a document's score is the maximum over its chunks. Chunking is what defeats fake "classification policy" text placed at the top of a page.
-- Use at least two detectors from different model families. Disagreement escalates; it never averages away.
+- Normalise (turn invisible tag characters into the text they spell, remove other invisible ones), then chunk (~512 tokens), then score each chunk; a document's score is the maximum over its chunks. Chunking is what defeats fake "classification policy" text placed at the top of a page.
+- The detector is Wolf Defender base. Alone it may only add a warning. Before a score may redact or block anything, use at least two detectors from different model families; disagreement escalates, it never averages away.
 - Cache detector **scores**, never actions. Cache key = hash of normalised content + versions of everything that affects the score: detectors, rules, normaliser, JSON extraction, chunking. The org's policy is applied after the cache lookup.
 - The guard stage has its own time budget inside the call's timeout.
 - Guard results are columns on the per-call audit row (`guard_score`, `guard_action`, `guard_scanned`), not a second write per call. Only flagged calls also get a detail row: which rule or detector fired, and the JSON path or offset.
 - All detectors run in the EU. We never store content sent to a detector, including the text that was flagged: only its hash, scores, action and location.
-- The DeBERTa detector runs as a sidecar by default; the production binary builds without cgo.
+- The detector runs as a sidecar; the production binary builds without cgo.
 - Never put untrusted content in a detector's policy or criteria field. Only our fixed prompts go there.
 - Evaluation datasets are downloaded by a script, never committed. Check each dataset's licence before publishing numbers from it.
 - Changes to `security/` must pass `make eval-security` (precision and recall gates, including the counterfeit-policy set).
