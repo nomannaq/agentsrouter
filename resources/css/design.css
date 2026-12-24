@@ -97,8 +97,8 @@
 
 /*
  * Productive by default: fast, ease-out, no bounce. Effects (opacity, colour)
- * never bounce. Liquid effects are only for the few signature moments, and use
- * their own springs (components/motion/).
+ * never bounce. What React shows or moves uses Motion, with the same timings
+ * (components/motion.tsx). The rest is CSS.
  */
 @theme {
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -110,14 +110,7 @@
     --duration-instant: 50ms; /* hover colour, press feedback */
     --duration-fast: 120ms; /* tooltip, small fades, menu exit */
     --duration-base: 200ms; /* menus and popovers in, page fade, toast */
-    --duration-sidebar-indicator: 260ms;
     --duration-slow: 320ms; /* dialogs and sheets in */
-}
-
-@media (prefers-reduced-motion: reduce) {
-    :root {
-        --duration-sidebar-indicator: 0ms;
-    }
 }
 
 /* ---------- Overrides of generated shadcn classes ---------- */
@@ -246,7 +239,18 @@
     line-height: 1.25rem;
 }
 
-[data-slot='sidebar-menu-button'] > svg {
+/* The outline and the filled icon lie on top of each other. */
+[data-slot='fill-icon'] {
+    display: inline-grid;
+    flex-shrink: 0;
+}
+
+[data-slot='fill-icon'] > span {
+    display: inline-flex;
+    grid-area: 1 / 1;
+}
+
+[data-slot='sidebar-menu-button'] [data-slot='fill-icon'] svg {
     inline-size: 1.125rem;
     block-size: 1.125rem;
 }
@@ -479,13 +483,9 @@
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sidebar-border) 50%, transparent);
 }
 
-[data-slot='sidebar-indicator']:not([data-reduced-motion]) {
-    transition: transform var(--duration-sidebar-indicator) var(--ease-out);
-}
-
-/* Use the button's default fill until the sliding indicator has been measured. */
-[data-sidebar-nav][data-has-indicator] [data-slot='sidebar-menu-button'][data-active],
-[data-sidebar-nav][data-has-indicator] [data-slot='sidebar-menu-button'][data-active]:hover {
+/* The sliding indicator behind it is the fill. */
+[data-sidebar-nav] [data-slot='sidebar-menu-button'][data-active],
+[data-sidebar-nav] [data-slot='sidebar-menu-button'][data-active]:hover {
     background-color: transparent;
 }
 

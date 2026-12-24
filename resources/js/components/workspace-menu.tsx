@@ -1,9 +1,11 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { GradientAvatar } from '@outpacelabs/avatars';
+import * as filled from '@solar-icons/react/bold';
 import { AddIcon, Logout2Icon } from '@solar-icons/react/linear';
 import { useState } from 'react';
 
 import { FormField } from '@/components/form-field';
+import { FillIcon } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -110,13 +112,13 @@ export function WorkspaceMenu({ user, orgs, current }: { user: User; orgs: OrgSu
                                     <Link href={page.url} aria-current={isActive(url, page.url) ? 'page' : undefined} />
                                 }
                             >
-                                <page.icon />
+                                <FillIcon outline={page.icon} filled={page.filled} on={isActive(url, page.url)} />
                                 {page.title}
                             </DropdownMenuItem>
                         ))}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={logOut}>
-                            <Logout2Icon />
+                            <FillIcon outline={Logout2Icon} filled={filled.Logout2Icon} />
                             Log out
                         </DropdownMenuItem>
                     </DropdownMenuContent>

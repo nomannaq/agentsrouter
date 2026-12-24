@@ -1,6 +1,8 @@
+import * as filled from '@solar-icons/react/bold';
 import { CheckIcon, CopyIcon } from '@solar-icons/react/linear';
 import { type ComponentProps, useState } from 'react';
 
+import { FillIcon, Pop } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 
 type Props = Omit<ComponentProps<typeof Button>, 'onClick' | 'children' | 'aria-label'> & {
@@ -15,7 +17,6 @@ type Props = Omit<ComponentProps<typeof Button>, 'onClick' | 'children' | 'aria-
 export function CopyButton({ text, what, label = 'Copy', ...props }: Props) {
     const [copiedText, setCopiedText] = useState<string | null>(null);
     const copied = copiedText === text;
-    const Icon = copied ? CheckIcon : CopyIcon;
 
     async function copy() {
         try {
@@ -33,7 +34,11 @@ export function CopyButton({ text, what, label = 'Copy', ...props }: Props) {
             onClick={() => void copy()}
             {...props}
         >
-            <Icon aria-hidden data-icon={label ? 'inline-start' : undefined} />
+            <span data-icon={label ? 'inline-start' : undefined} className="inline-flex">
+                <Pop done={copied}>
+                    {copied ? <CheckIcon /> : <FillIcon outline={CopyIcon} filled={filled.CopyIcon} />}
+                </Pop>
+            </span>
             {label && (copied ? 'Copied' : label)}
         </Button>
     );

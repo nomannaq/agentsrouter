@@ -1,7 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Fragment, type ReactNode } from 'react';
 
-import { Arrival } from '@/components/pixel-reveal';
+import { Arrival } from '@/components/arrival';
 import { useWorkspaceHeader } from '@/hooks/use-workspace-header';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
@@ -13,8 +13,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     const place = component.startsWith('onboarding/') ? `onboarding:${props.current_org_id}` : null;
 
     return (
-        // The clip is for Arrival's halo.
-        <div className="overflow-clip">
+        <>
             <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 p-6">
                 <Link href="/" className="self-center font-semibold">
                     agentsrouter
@@ -24,12 +23,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
                         {status}
                     </p>
                 )}
-                <Arrival place={place}>
-                    <div className="surface-frame bg-card p-4 sm:p-5">
-                        <Fragment key={props.current_org_id}>{children}</Fragment>
-                    </div>
-                </Arrival>
+                <div className="surface-frame bg-card p-4 sm:p-5">
+                    <Fragment key={props.current_org_id}>{children}</Fragment>
+                </div>
             </main>
-        </div>
+            <Arrival place={place} />
+        </>
     );
 }

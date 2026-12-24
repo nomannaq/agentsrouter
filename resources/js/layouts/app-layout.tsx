@@ -1,8 +1,9 @@
 import { usePage } from '@inertiajs/react';
+import { motion } from 'motion/react';
 import { Fragment, type ReactNode } from 'react';
 
 import { AppSidebar } from '@/components/app-sidebar';
-import { Arrival } from '@/components/pixel-reveal';
+import { Arrival } from '@/components/arrival';
 import { SiteHeader } from '@/components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useWorkspaceHeader } from '@/hooks/use-workspace-header';
@@ -29,23 +30,30 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                         {/* The sidebar already shows the page, except on a phone, where it is closed. */}
                         {title && <h1 className="text-2xl md:sr-only">{title}</h1>}
                         {status && (
-                            <p role="status" className="border px-3 py-2 text-sm">
+                            <motion.p
+                                key={status}
+                                role="status"
+                                initial={{ opacity: 0, y: -4 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className="border px-3 py-2 text-sm"
+                            >
                                 {status}
-                            </p>
+                            </motion.p>
                         )}
-                        {/* The content reaches the edges, so there is no room for a halo. */}
-                        <Arrival
-                            place={`dashboard:${props.current_org_id}`}
-                            haloSize={0}
-                            className="flex flex-1 flex-col"
-                            contentClassName="flex flex-1 flex-col gap-4"
+                        {/* A page rises into place. The tabs of one page stay, and only their line moves. */}
+                        <motion.div
+                            key={title}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="flex flex-1 flex-col gap-4"
                         >
                             {/* Another workspace starts the page afresh, so no open form carries over to it. */}
                             <Fragment key={props.current_org_id}>{children}</Fragment>
-                        </Arrival>
+                        </motion.div>
                     </div>
                 </SidebarInset>
             </div>
+            <Arrival place={`dashboard:${props.current_org_id}`} />
         </SidebarProvider>
     );
 }

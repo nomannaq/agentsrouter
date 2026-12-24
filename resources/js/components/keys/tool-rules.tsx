@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
+import { Reveal } from '@/components/motion';
 import { ShortList } from '@/components/short-list';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -52,7 +53,7 @@ export function ToolChoice({
     const id = useId();
 
     return (
-        <fieldset className="grid gap-3" aria-describedby={error ? `${id}-error` : undefined}>
+        <fieldset className="grid" aria-describedby={error ? `${id}-error` : undefined}>
             <legend className="mb-3 text-sm font-medium">What may it use?</legend>
             <div className="flex items-center gap-2">
                 <Checkbox
@@ -64,8 +65,8 @@ export function ToolChoice({
                     Every tool, also new ones
                 </Label>
             </div>
-            {!rules.every && (
-                <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
+            <Reveal show={!rules.every}>
+                <div className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2">
                     {categories.map(({ value, label }) => (
                         <div key={value} className="flex items-center gap-2">
                             <Checkbox
@@ -86,12 +87,12 @@ export function ToolChoice({
                         </div>
                     ))}
                 </div>
-            )}
-            {error && (
-                <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+            </Reveal>
+            <Reveal show={Boolean(error)}>
+                <p id={`${id}-error`} role="alert" className="pt-3 text-sm text-destructive">
                     {error}
                 </p>
-            )}
+            </Reveal>
         </fieldset>
     );
 }

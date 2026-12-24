@@ -1,6 +1,8 @@
+import * as filled from '@solar-icons/react/bold';
 import { EyeIcon, EyeClosedIcon } from '@solar-icons/react/linear';
 import { type ComponentProps, useState } from 'react';
 
+import { FillIcon } from '@/components/motion';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
@@ -17,7 +19,11 @@ export function PasswordInput({ className, ...props }: ComponentProps<typeof Inp
                 disabled={props.disabled}
                 className="absolute inset-y-1 end-1 flex w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
             >
-                {visible ? <EyeClosedIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                {visible ? (
+                    <EyeClosedIcon className="size-4" />
+                ) : (
+                    <FillIcon outline={EyeIcon} filled={filled.EyeIcon} className="[&_svg]:size-4" />
+                )}
             </button>
         </div>
     );

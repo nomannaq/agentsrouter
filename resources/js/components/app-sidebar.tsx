@@ -1,7 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
-import { LiquidNav } from '@/components/liquid-nav';
+import { ActiveLink, FillIcon } from '@/components/motion';
 import {
     Sidebar,
     SidebarContent,
@@ -20,6 +20,7 @@ import { isActive, nav } from '@/lib/nav';
 export function AppSidebar() {
     const { url, props } = usePage();
     const { setOpenMobile } = useSidebar();
+    const lastActive = useRef<number>(null);
     // The layout stays between pages, so on a phone the sidebar would keep covering the new one.
     useEffect(() => setOpenMobile(false), [url, props.current_org_id, setOpenMobile]);
     const orgs = props.orgs ?? [];
@@ -41,19 +42,24 @@ export function AppSidebar() {
                 </Link>
             </SidebarHeader>
             <SidebarContent>
-                <LiquidNav activeKey={url}>
+                <div data-sidebar-nav>
                     {groups.map(({ label, items }) => (
                         <SidebarGroup key={label ?? 'home'}>
                             {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
                             <SidebarMenu>
                                 {items.map((item) => (
-                                    <SidebarMenuItem key={item.url}>
+                                    <SidebarMenuItem key={item.url} className="isolate">
+                                        {isActive(url, item.url) && <ActiveLink last={lastActive} />}
                                         <SidebarMenuButton
                                             tooltip={item.title}
                                             isActive={isActive(url, item.url)}
                                             render={<Link href={item.url} prefetch />}
                                         >
-                                            <item.icon />
+                                            <FillIcon
+                                                outline={item.icon}
+                                                filled={item.filled}
+                                                on={isActive(url, item.url)}
+                                            />
                                             <span>{item.title}</span>
                                         </SidebarMenuButton>
                                     </SidebarMenuItem>
@@ -61,7 +67,7 @@ export function AppSidebar() {
                             </SidebarMenu>
                         </SidebarGroup>
                     ))}
-                </LiquidNav>
+                </div>
             </SidebarContent>
             <SidebarFooter>
                 {props.user && current && <WorkspaceMenu user={props.user} orgs={orgs} current={current} />}

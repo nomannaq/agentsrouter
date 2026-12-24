@@ -6,6 +6,7 @@ import type { Call } from '@/components/activity/call';
 import { CallTable } from '@/components/activity/call-table';
 import { ConnectAgent } from '@/components/agents/connect-agent';
 import { CopyCode } from '@/components/copy-code';
+import { Pop } from '@/components/motion';
 import { ProviderLogo } from '@/components/providers/provider';
 import { type CatalogProvider, ProviderAccess } from '@/components/providers/provider-access';
 import { TextLink } from '@/components/text-link';
@@ -152,17 +153,20 @@ function GetStarted({ setup }: { setup: SetupStep[] }) {
             <ol className="surface-frame divide-y bg-card text-sm">
                 {setup.map((step) => (
                     <li key={step.title} className="flex items-center gap-2 px-3 py-2.5">
+                        <Pop done={step.done}>
+                            {step.done ? (
+                                <CheckCircleIcon className="size-4 text-success" />
+                            ) : (
+                                <CircleIcon className="size-4 text-muted-foreground" />
+                            )}
+                        </Pop>
                         {step.done ? (
                             <>
-                                <CheckCircleIcon aria-hidden className="size-4 text-success" />
                                 <span className="text-muted-foreground">{step.title}</span>
                                 <span className="sr-only">, done</span>
                             </>
                         ) : (
-                            <>
-                                <CircleIcon aria-hidden className="size-4 text-muted-foreground" />
-                                <TextLink href={step.href}>{step.title}</TextLink>
-                            </>
+                            <TextLink href={step.href}>{step.title}</TextLink>
                         )}
                     </li>
                 ))}

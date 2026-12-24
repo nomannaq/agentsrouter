@@ -1,5 +1,7 @@
 import { Link } from '@inertiajs/react';
+import { motion } from 'motion/react';
 
+import { slide } from '@/components/motion';
 import { cn } from '@/lib/utils';
 
 type Tab = { title: string; url: string };
@@ -26,13 +28,18 @@ export function PageTabs({ tabs, active }: { tabs: Tab[]; active: string }) {
                     href={url}
                     aria-current={title === active ? 'page' : undefined}
                     className={cn(
-                        '-mb-px border-b-2 py-2 text-sm font-medium',
-                        title === active
-                            ? 'border-foreground'
-                            : 'border-transparent text-muted-foreground hover:text-foreground',
+                        'relative -mb-px py-2 text-sm font-medium',
+                        title !== active && 'text-muted-foreground hover:text-foreground',
                     )}
                 >
                     {title}
+                    {title === active && (
+                        <motion.span
+                            layoutId={`tab-${tabs[0].url}`}
+                            transition={slide}
+                            className="absolute inset-x-0 bottom-0 h-0.5 bg-foreground"
+                        />
+                    )}
                 </Link>
             ))}
         </nav>
