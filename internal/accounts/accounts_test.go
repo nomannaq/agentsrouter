@@ -292,7 +292,7 @@ func TestCreateKeyAuthenticates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gotOrg, gotID, err := svc.Authenticate(ctx, key)
+	gotOrg, gotID, err := svc.Authenticate(ctx, key, "")
 	if err != nil || gotOrg != orgID || gotID != id {
 		t.Fatalf("Authenticate = %d, %d, %v; want %d, %d, nil", gotOrg, gotID, err, orgID, id)
 	}
@@ -302,7 +302,7 @@ func TestCreateKeyAuthenticates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gotOrg, gotID, err = svc.Authenticate(ctx, expiring)
+	gotOrg, gotID, err = svc.Authenticate(ctx, expiring, "")
 	if err != nil || gotOrg != orgID || gotID != expiringID {
 		t.Fatalf("expiring key = %d, %d, %v; want %d, %d, nil", gotOrg, gotID, err, orgID, expiringID)
 	}
@@ -333,10 +333,10 @@ func TestCreateKeyAuthenticates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, err := svc.Authenticate(ctx, "nope"); !errors.Is(err, accounts.ErrInvalidKey) {
+	if _, _, err := svc.Authenticate(ctx, "nope", ""); !errors.Is(err, accounts.ErrInvalidKey) {
 		t.Fatalf("malformed key: %v, want ErrInvalidKey", err)
 	}
-	if _, _, err := svc.Authenticate(ctx, accounts.NewKey(rand.Text())); !errors.Is(err, accounts.ErrInvalidKey) {
+	if _, _, err := svc.Authenticate(ctx, accounts.NewKey(rand.Text()), ""); !errors.Is(err, accounts.ErrInvalidKey) {
 		t.Fatalf("unknown key: %v, want ErrInvalidKey", err)
 	}
 }
@@ -354,7 +354,7 @@ func TestUnusableKeysAreRejected(t *testing.T) {
 	if err := svc.RevokeKey(ctx, orgID, user.ID, revokedID); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := svc.Authenticate(ctx, revoked); !errors.Is(err, accounts.ErrInvalidKey) {
+	if _, _, err := svc.Authenticate(ctx, revoked, ""); !errors.Is(err, accounts.ErrInvalidKey) {
 		t.Fatalf("revoked: %v, want ErrInvalidKey", err)
 	}
 
@@ -363,7 +363,7 @@ func TestUnusableKeysAreRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := svc.Authenticate(ctx, expired); !errors.Is(err, accounts.ErrInvalidKey) {
+	if _, _, err := svc.Authenticate(ctx, expired, ""); !errors.Is(err, accounts.ErrInvalidKey) {
 		t.Fatalf("expired: %v, want ErrInvalidKey", err)
 	}
 
@@ -378,7 +378,7 @@ func TestUnusableKeysAreRejected(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := svc.Authenticate(ctx, doomed); !errors.Is(err, accounts.ErrInvalidKey) {
+	if _, _, err := svc.Authenticate(ctx, doomed, ""); !errors.Is(err, accounts.ErrInvalidKey) {
 		t.Fatalf("deleted org: %v, want ErrInvalidKey", err)
 	}
 }
@@ -446,7 +446,7 @@ func TestRevokeKey(t *testing.T) {
 	if err := svc.RevokeKey(ctx, orgA, userA.ID, otherID); !errors.Is(err, accounts.ErrKeyNotFound) {
 		t.Fatalf("revoke org B's key from org A: %v, want ErrKeyNotFound", err)
 	}
-	if _, _, err := svc.Authenticate(ctx, other); err != nil {
+	if _, _, err := svc.Authenticate(ctx, other, ""); err != nil {
 		t.Fatalf("org B's key after the refused revoke: %v", err)
 	}
 
@@ -472,14 +472,14 @@ func TestAuthenticateTouchesLastUsedAtOnceAMinute(t *testing.T) {
 	if got := lastUsedAt(t, svc, ctx, orgID, id); got != nil {
 		t.Fatalf("last_used_at before authenticate = %v, want nil", got)
 	}
-	if _, _, err := svc.Authenticate(ctx, key); err != nil {
+	if _, _, err := svc.Authenticate(ctx, key, ""); err != nil {
 		t.Fatal(err)
 	}
 	first := lastUsedAt(t, svc, ctx, orgID, id)
 	if first == nil {
 		t.Fatal("last_used_at was not set")
 	}
-	if _, _, err := svc.Authenticate(ctx, key); err != nil {
+	if _, _, err := svc.Authenticate(ctx, key, ""); err != nil {
 		t.Fatal(err)
 	}
 	second := lastUsedAt(t, svc, ctx, orgID, id)
@@ -1209,10 +1209,10 @@ func TestRemoveMemberRevokesKeysInThisOrgOnly(t *testing.T) {
 	if got := membershipCount(t, ctx, orgID, person.ID); got != 0 {
 		t.Fatalf("memberships = %d, want 0", got)
 	}
-	if _, _, err := svc.Authenticate(ctx, here); !errors.Is(err, accounts.ErrInvalidKey) {
+	if _, _, err := svc.Authenticate(ctx, here, ""); !errors.Is(err, accounts.ErrInvalidKey) {
 		t.Fatalf("key in this org: %v, want ErrInvalidKey", err)
 	}
-	if _, _, err := svc.Authenticate(ctx, there); err != nil {
+	if _, _, err := svc.Authenticate(ctx, there, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := membershipRole(t, ctx, home, person.ID); got != string(accounts.RoleOwner) {
@@ -1277,10 +1277,10 @@ func TestOneOfTwoOwnersCanBeRemovedAndTheirKeysRevoked(t *testing.T) {
 	if got := membershipCount(t, ctx, orgID, second.ID); got != 0 {
 		t.Fatalf("memberships = %d, want 0", got)
 	}
-	if _, _, err := svc.Authenticate(ctx, secret); !errors.Is(err, accounts.ErrInvalidKey) {
+	if _, _, err := svc.Authenticate(ctx, secret, ""); !errors.Is(err, accounts.ErrInvalidKey) {
 		t.Fatalf("removed owner's key: %v, want ErrInvalidKey", err)
 	}
-	if _, _, err := svc.Authenticate(ctx, kept); err != nil {
+	if _, _, err := svc.Authenticate(ctx, kept, ""); err != nil {
 		t.Fatal(err)
 	}
 }

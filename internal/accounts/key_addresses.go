@@ -1,0 +1,141 @@
+package accounts
+
+import (
+	"context"
+	"fmt"
+	"net/netip"
+	"slices"
+	"strings"
+
+	"go.laravel.com/db"
+)
+
+// MaxAddresses is how many addresses and ranges one key's list may hold. The
+// api_keys check has the same number.
+const MaxAddresses = 20
+
+// WidestRange is the shortest prefix a range may have. Anything wider is hardly
+// a limit, and most likely a typo.
+const WidestRange = 8
+
+// AddressError means a list of addresses can't be saved.
+type AddressError struct {
+	// Entry is the one that isn't an address or range, or is wider than
+	// WidestRange. It is empty when the list has none, or more than MaxAddresses.
+	Entry string
+}
+
+func (e *AddressError) Error() string {
+	if e.Entry == "" {
+		return fmt.Sprintf("the list needs 1 to %d addresses", MaxAddresses)
+	}
+	return fmt.Sprintf("%q is not an address, or a range of /%d or narrower", e.Entry, WidestRange)
+}
+
+// LimitKeyAddresses lets an API key be used only from these addresses and
+// ranges, or from anywhere when addresses is nil. A connected app is
+// ErrKeyNotFound: everyone's Claude or ChatGPT calls from the same addresses.
+// The caller checks that the actor may manage keys.
+func (s *Service) LimitKeyAddresses(ctx context.Context, orgID, actorID, keyID int64, addresses []string) error {
+	stored, err := storedAddresses(addresses)
+	if err != nil {
+		return fmt.Errorf("accounts: limit key addresses: %w", err)
+	}
+	err = inOrg(ctx, orgID, func(ctx context.Context) error {
+		n, err := execCount(ctx, `
+			update api_keys set allowed_addresses = ?
+			where id = ? and org_id = ? and kind = ? and revoked_at is null`, stored, keyID, orgID, string(KindKey))
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrKeyNotFound
+		}
+		return record(ctx, orgID, &actorID, AuditKeyAddressesChanged, keyID, "")
+	})
+	if err != nil {
+		return fmt.Errorf("accounts: limit key addresses: %w", err)
+	}
+	return nil
+}
+
+// checkAddress returns ErrAddressNotAllowed when the key may not be used from ip.
+func checkAddress(ctx context.Context, keyID int64, ip string) error {
+	var row struct {
+		Allowed []string `db:"allowed_addresses"`
+	}
+	err := db.SelectOneInto(ctx, &row, "select allowed_addresses from api_keys where id = ?", keyID)
+	if db.IsNotFound(err) {
+		return ErrInvalidKey // Deleted since the lookup.
+	}
+	if err != nil {
+		return err
+	}
+	return allowedFrom(row.Allowed, ip)
+}
+
+// allowedFrom checks ip against a stored list. A nil list allows every address.
+// Whatever can't be read allows none.
+func allowedFrom(stored []string, ip string) error {
+	if stored == nil {
+		return nil
+	}
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ErrAddressNotAllowed
+	}
+	addr = addr.Unmap()
+	for _, entry := range stored {
+		prefix, err := parseAddress(entry)
+		if err != nil {
+			return err
+		}
+		if prefix.Contains(addr) {
+			return nil
+		}
+	}
+	return ErrAddressNotAllowed
+}
+
+// storedAddresses checks a list and writes each entry in its standard form. Nil
+// means anywhere, so an empty list is an error: it must never turn into that.
+func storedAddresses(addresses []string) ([]string, error) {
+	if addresses == nil {
+		return nil, nil
+	}
+	if len(addresses) == 0 || len(addresses) > MaxAddresses {
+		return nil, &AddressError{}
+	}
+	stored := make([]string, len(addresses))
+	for i, entry := range addresses {
+		prefix, err := parseAddress(entry)
+		if err != nil {
+			return nil, err
+		}
+		stored[i] = prefix.String()
+		if prefix.IsSingleIP() {
+			stored[i] = prefix.Addr().String()
+		}
+	}
+	slices.Sort(stored)
+	return slices.Compact(stored), nil
+}
+
+// parseAddress reads one address or range, IPv4 or IPv6. An address is a range
+// of one.
+func parseAddress(entry string) (netip.Prefix, error) {
+	if strings.Contains(entry, "/") {
+		prefix, err := netip.ParsePrefix(entry)
+		// An IPv4 range written as IPv6 would match nothing.
+		if err != nil || prefix.Addr().Is4In6() || prefix.Bits() < WidestRange {
+			return netip.Prefix{}, &AddressError{Entry: entry}
+		}
+		return prefix.Masked(), nil
+	}
+	addr, err := netip.ParseAddr(entry)
+	if err != nil || addr.Zone() != "" {
+		return netip.Prefix{}, &AddressError{Entry: entry}
+	}
+	addr = addr.Unmap()
+	return netip.PrefixFrom(addr, addr.BitLen()), nil
+}

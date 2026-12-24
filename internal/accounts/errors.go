@@ -27,6 +27,8 @@ var (
 	// ErrSendingOutNotAllowed means a key that can read someone's account may not
 	// use a tool that could carry data out.
 	ErrSendingOutNotAllowed = errors.New("sending data out is not allowed for this key")
+	// ErrAddressNotAllowed means the key works, but not from this IP address.
+	ErrAddressNotAllowed = errors.New("address is not allowed for this key")
 )
 
 var (

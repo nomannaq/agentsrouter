@@ -3,6 +3,7 @@ package accounts_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -78,7 +79,7 @@ func TestLimitKey(t *testing.T) {
 		if err := f.svc.LimitKey(ctx, f.org, user, plain, only); !errors.Is(err, accounts.ErrInvalidCategories) {
 			t.Errorf("%v: %v, want ErrInvalidCategories", only, err)
 		}
-		if _, _, err := f.svc.CreateKey(ctx, f.org, user, "bad", nil, append([]catalog.Category{}, only...)...); !errors.Is(err, accounts.ErrInvalidCategories) {
+		if _, _, err := f.svc.CreateKey(ctx, f.org, user, "bad", nil, accounts.OnlyTools(only)); !errors.Is(err, accounts.ErrInvalidCategories) {
 			t.Errorf("create with %v: %v, want ErrInvalidCategories", only, err)
 		}
 	}
@@ -108,7 +109,7 @@ func TestLimitKey(t *testing.T) {
 		t.Errorf("newest event %+v, error %v", events[0], err)
 	}
 
-	_, limited, err := f.svc.CreateKey(ctx, f.org, user, "limited", nil, catalog.CategoryPeople)
+	_, limited, err := f.svc.CreateKey(ctx, f.org, user, "limited", nil, accounts.OnlyTools([]catalog.Category{catalog.CategoryPeople}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +202,46 @@ func TestSigningInAgainKeepsAnAppsLimits(t *testing.T) {
 	connect(t, ctx, in.org, in.user, testClient)
 	if app := apps()[0]; !slices.Equal(app.Only, only) {
 		t.Errorf("the app may use %v, want %v", app.Only, only)
+	}
+}
+
+func TestAConnectedAppCantHaveAddresses(t *testing.T) {
+	ctx, in := newSignIn(t)
+	keys, err := in.svc.Keys(ctx, in.org)
+	if err != nil || len(keys) != 1 {
+		t.Fatalf("%d keys, error %v, want 1 app", len(keys), err)
+	}
+	if err := in.svc.LimitKeyAddresses(ctx, in.org, in.user, keys[0].ID, []string{"203.0.113.7"}); !errors.Is(err, accounts.ErrKeyNotFound) {
+		t.Errorf("%v, want ErrKeyNotFound", err)
+	}
+	err = accounts.InOrg(ctx, in.org, func(ctx context.Context) error {
+		_, err := db.Exec(ctx, "update api_keys set allowed_addresses = '{203.0.113.7}' where id = ?", keys[0].ID)
+		return err
+	})
+	if queryErr, ok := errors.AsType[*db.QueryError](err); !ok || queryErr.Code != "23514" {
+		t.Errorf("%v, want a check violation", err)
+	}
+}
+
+// The api_keys check has to take as many as the code does.
+func TestTheLongestAddressList(t *testing.T) {
+	f := link(t, tokens("first", time.Hour))
+	list := make([]string, accounts.MaxAddresses)
+	for i := range list {
+		list[i] = fmt.Sprintf("203.0.113.%d", i)
+	}
+	ctx := f.client.Context()
+	if err := f.svc.LimitKeyAddresses(ctx, f.org, f.actor.UserID, f.key, list); err != nil {
+		t.Fatal(err)
+	}
+	for _, set := range []string{"allowed_addresses = '{}'", "allowed_addresses = allowed_addresses || '{203.0.113.99}'"} {
+		err := accounts.InOrg(ctx, f.org, func(ctx context.Context) error {
+			_, err := db.Exec(ctx, "update api_keys set "+set+" where id = ?", f.key)
+			return err
+		})
+		if queryErr, ok := errors.AsType[*db.QueryError](err); !ok || queryErr.Code != "23514" {
+			t.Errorf("%s: %v, want a check violation", set, err)
+		}
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"maps"
 	"time"
 
 	"go.laravel.com/date"
@@ -50,6 +51,9 @@ type Key struct {
 	RevokedAt     *time.Time `db:"revoked_at"`
 	// Only holds the categories of tools it may use. Nil means all of them.
 	Only []catalog.Category `db:"tool_categories"`
+	// Addresses holds where a key may be used from. Nil means anywhere, and for
+	// an app it always is.
+	Addresses []string `db:"allowed_addresses"`
 }
 
 // Label tells keys and apps apart in a list. Two people can connect the same
@@ -67,14 +71,34 @@ type keyLookup struct {
 	OrgID int64 `db:"org_id"`
 }
 
+// KeyOption limits a new key. Without one it can use every tool, from anywhere.
+type KeyOption func(db.Values) error
+
+// OnlyTools is LimitKey for a new key.
+func OnlyTools(only []catalog.Category) KeyOption {
+	return func(values db.Values) (err error) {
+		values["tool_categories"], err = storedCategories(only)
+		return err
+	}
+}
+
+// OnlyFrom is LimitKeyAddresses for a new key.
+func OnlyFrom(addresses []string) KeyOption {
+	return func(values db.Values) (err error) {
+		values["allowed_addresses"], err = storedAddresses(addresses)
+		return err
+	}
+}
+
 // CreateKey makes a key for orgID and returns it once. The stored row keeps
 // the display prefix and an HMAC, with hash_version 1. Someone outside the org
-// gets ErrNotMember. The key can use every tool, or only those of the given
-// categories.
-func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name string, expiresAt *time.Time, only ...catalog.Category) (string, int64, error) {
-	stored, err := storedCategories(only)
-	if err != nil {
-		return "", 0, fmt.Errorf("accounts: create key: %w", err)
+// gets ErrNotMember.
+func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name string, expiresAt *time.Time, options ...KeyOption) (string, int64, error) {
+	limits := db.Values{}
+	for _, limit := range options {
+		if err := limit(limits); err != nil {
+			return "", 0, fmt.Errorf("accounts: create key: %w", err)
+		}
 	}
 	key := newKey(rand.Text())
 	if !validFormat(key) {
@@ -82,20 +106,20 @@ func (s *Service) CreateKey(ctx context.Context, orgID, userID int64, name strin
 	}
 
 	var id int64
-	err = inOrg(ctx, orgID, func(ctx context.Context) error {
+	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		if err := lockMembership(ctx, orgID, userID); err != nil {
 			return err
 		}
 		values := db.Values{
-			"org_id":          orgID,
-			"name":            name,
-			"display_prefix":  displayPrefix(key),
-			"hash":            hashKey(s.keySecret, key),
-			"hash_version":    hashVersion,
-			"created_by":      userID,
-			"created_at":      date.Now(ctx),
-			"tool_categories": stored,
+			"org_id":         orgID,
+			"name":           name,
+			"display_prefix": displayPrefix(key),
+			"hash":           hashKey(s.keySecret, key),
+			"hash_version":   hashVersion,
+			"created_by":     userID,
+			"created_at":     date.Now(ctx),
 		}
+		maps.Copy(values, limits)
 		if expiresAt != nil {
 			values["expires_at"] = *expiresAt
 		}
@@ -121,7 +145,7 @@ func (s *Service) Keys(ctx context.Context, orgID int64) ([]Key, error) {
 		var err error
 		keys, err = db.Select[Key](ctx, `
 			select api_keys.id, kind, api_keys.name, display_prefix, oauth_client_id, created_by, users.name as created_by_name,
-				api_keys.created_at, last_used_at, expires_at, revoked_at, tool_categories
+				api_keys.created_at, last_used_at, expires_at, revoked_at, tool_categories, allowed_addresses
 			from api_keys
 			left join users on users.id = api_keys.created_by
 			where org_id = ?
@@ -193,9 +217,10 @@ func recordRevoked(ctx context.Context, orgID, actorID, keyID int64, rawKind str
 	return record(ctx, orgID, &actorID, action, keyID, "")
 }
 
-// Authenticate returns the org and key IDs for a key that is still usable.
-// A key with the wrong shape is refused before any query.
-func (s *Service) Authenticate(ctx context.Context, key string) (int64, int64, error) {
+// Authenticate returns the org and key IDs for a key that is still usable, and
+// may be used from this IP address. Otherwise the error is ErrInvalidKey or
+// ErrAddressNotAllowed. A key with the wrong shape is refused before any query.
+func (s *Service) Authenticate(ctx context.Context, key, ip string) (int64, int64, error) {
 	if !validFormat(key) {
 		return 0, 0, fmt.Errorf("accounts: authenticate: %w", ErrInvalidKey)
 	}
@@ -208,7 +233,13 @@ func (s *Service) Authenticate(ctx context.Context, key string) (int64, int64, e
 		return 0, 0, fmt.Errorf("accounts: authenticate: %w", err)
 	}
 
-	if err := markUsed(ctx, row.OrgID, row.KeyID); err != nil {
+	err = inOrg(ctx, row.OrgID, func(ctx context.Context) error {
+		if err := checkAddress(ctx, row.KeyID, ip); err != nil {
+			return err
+		}
+		return markUsed(ctx, row.KeyID)
+	})
+	if err != nil {
 		return 0, 0, fmt.Errorf("accounts: authenticate: %w", err)
 	}
 
@@ -216,14 +247,13 @@ func (s *Service) Authenticate(ctx context.Context, key string) (int64, int64, e
 }
 
 // markUsed sets last_used_at at most once a minute, so a busy key does not write on every call.
-func markUsed(ctx context.Context, orgID, keyID int64) error {
-	return inOrg(ctx, orgID, func(ctx context.Context) error {
-		_, err := db.Exec(ctx, `
-			update api_keys
-			set last_used_at = now()
-			where id = ? and (last_used_at is null or last_used_at < now() - interval '1 minute')`,
-			keyID)
+// The caller runs it inside inOrg.
+func markUsed(ctx context.Context, keyID int64) error {
+	_, err := db.Exec(ctx, `
+		update api_keys
+		set last_used_at = now()
+		where id = ? and (last_used_at is null or last_used_at < now() - interval '1 minute')`,
+		keyID)
 
-		return err
-	})
+	return err
 }

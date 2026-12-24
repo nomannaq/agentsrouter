@@ -248,7 +248,10 @@ func (s *Service) AuthenticateToken(ctx context.Context, access string) (orgID, 
 	if !found.Usable {
 		return 0, 0, fmt.Errorf("accounts: authenticate token: %w", ErrInvalidToken)
 	}
-	if err := markUsed(ctx, found.OrgID, found.KeyID); err != nil {
+	err = inOrg(ctx, found.OrgID, func(ctx context.Context) error {
+		return markUsed(ctx, found.KeyID)
+	})
+	if err != nil {
 		return 0, 0, fmt.Errorf("accounts: authenticate token: %w", err)
 	}
 

@@ -199,7 +199,7 @@ func TestRemovingAMemberRevokesTheirKey(t *testing.T) {
 		AssertPropCount("members", 1)
 	client.ActingAs(&owner).Delete(fmt.Sprintf("/members/%d", member.ID)).AssertNotFound()
 
-	if _, _, err := tests.Accounts(t).Authenticate(client.Context(), secret); !errors.Is(err, accounts.ErrInvalidKey) {
+	if _, _, err := tests.Accounts(t).Authenticate(client.Context(), secret, ""); !errors.Is(err, accounts.ErrInvalidKey) {
 		t.Fatalf("authenticate: %v", err)
 	}
 }
