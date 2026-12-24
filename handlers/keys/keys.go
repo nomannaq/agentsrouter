@@ -1,10 +1,13 @@
-// Package keys lists, creates and revokes the current org's API keys.
+// Package keys lists, creates, limits and revokes the current org's API keys.
 package keys
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
+	"unicode"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -34,7 +37,17 @@ type listedKey struct {
 	// Only holds the kinds of tools it may use. Empty means every tool: Inertia
 	// sends nil as [], and a choice is never empty.
 	Only []catalog.Category `json:"only"`
+	// Addresses holds where it may be used from. Empty means anywhere, as above.
+	Addresses []string `json:"addresses"`
 }
+
+// Anywhere and listed are what a form sends: a key may be used from anywhere, or
+// only from the addresses it lists. Saying which one it is keeps an empty list
+// from meaning anywhere.
+const (
+	anywhere = "anywhere"
+	listed   = "listed"
+)
 
 // issuedKey is a key just created. Key is the secret, and this response is the only place it is sent.
 type issuedKey struct {
@@ -48,6 +61,9 @@ type createKey struct {
 	// Without a choice, as in onboarding, the key can use every tool.
 	Tools      string             `json:"tools"`
 	Categories []catalog.Category `json:"categories"`
+	// Without a choice it can be used from anywhere.
+	From      string `json:"from"`
+	Addresses string `json:"addresses"`
 }
 
 func (f *createKey) Rules() validation.Rules {
@@ -55,7 +71,40 @@ func (f *createKey) Rules() validation.Rules {
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
 		rule.Field(&f.Tools, rule.In(keyrules.Every, keyrules.Chosen)),
 		rule.Field(&f.Categories, rule.Max(100)),
+		rule.Field(&f.From, rule.In(anywhere, listed)),
+		rule.Field(&f.Addresses, rule.Max(2000)),
 	)
+}
+
+type updateKey struct {
+	From      string `json:"from"`
+	Addresses string `json:"addresses"`
+}
+
+func (f *updateKey) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.From, rule.Required, rule.In(anywhere, listed)),
+		rule.Field(&f.Addresses, rule.Max(2000)),
+	)
+}
+
+// addresses turns a form's choice into what accounts takes: nil for anywhere.
+func addresses(from, typed string) []string {
+	if from != listed {
+		return nil
+	}
+
+	// Never nil, or an empty list would mean anywhere.
+	return append([]string{}, strings.FieldsFunc(typed, func(c rune) bool { return c == ',' || unicode.IsSpace(c) })...)
+}
+
+// invalidAddresses tells someone why their list wasn't saved.
+func invalidAddresses(err *accounts.AddressError) *web.Response {
+	if err.Entry == "" {
+		return web.Invalid("addresses", fmt.Sprintf("Enter 1 to %d addresses.", accounts.MaxAddresses))
+	}
+
+	return web.Invalid("addresses", fmt.Sprintf("“%s” isn't an IP address or range. The widest range is /%d.", err.Entry, accounts.WidestRange))
 }
 
 func Index(r *web.Request) *web.Response {
@@ -117,20 +166,59 @@ func create(r *web.Request) (*issuedKey, *web.Response) {
 		return nil, web.Fail(err)
 	}
 
+	if form.From == "" && form.Addresses != "" {
+		return nil, web.Invalid("from", "Say whether the key may be used from anywhere or only from these addresses.")
+	}
+
 	orgID, _ := orgs.Current(r)
 	secret, id, err := services.From(r).Accounts.CreateKey(r, orgID, models.CurrentUser(r).ID, form.Name, nil,
-		keyrules.Only(form.Tools, form.Categories)...)
+		accounts.OnlyTools(keyrules.Only(form.Tools, form.Categories)),
+		accounts.OnlyFrom(addresses(form.From, form.Addresses)))
 	if errors.Is(err, accounts.ErrNotMember) {
 		return nil, web.Abort(http.StatusNotFound) // Removed since the request began.
 	}
 	if errors.Is(err, accounts.ErrInvalidCategories) {
 		return nil, web.Invalid("categories", keyrules.NoneChosen)
 	}
+	if invalid, ok := errors.AsType[*accounts.AddressError](err); ok {
+		return nil, invalidAddresses(invalid)
+	}
 	if err != nil {
 		return nil, web.Fail(err)
 	}
 
 	return &issuedKey{ID: id, Name: form.Name, Key: secret}, nil
+}
+
+// Update changes where a key may be used from. Which tools it may use is
+// keyrules.Update, because agents have that too.
+func Update(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, policies.ManageKeys()); err != nil {
+		return web.Fail(err)
+	}
+	id, err := r.PathInt("id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[updateKey]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	orgID, _ := orgs.Current(r)
+	err = services.From(r).Accounts.LimitKeyAddresses(r, orgID, models.CurrentUser(r).ID, id, addresses(form.From, form.Addresses))
+	if errors.Is(err, accounts.ErrKeyNotFound) {
+		return web.Abort(http.StatusNotFound)
+	}
+	if invalid, ok := errors.AsType[*accounts.AddressError](err); ok {
+		return invalidAddresses(invalid)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Saved.")
+
+	return web.RedirectRoute("keys")
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -182,12 +270,12 @@ func render(r *web.Request, issued *issuedKey) *web.Response {
 }
 
 func listKeys(rows []accounts.Key) []listedKey {
-	listed := make([]listedKey, 0, len(rows))
+	shown := make([]listedKey, 0, len(rows))
 	for _, row := range rows {
 		if row.Kind != accounts.KindKey {
 			continue
 		}
-		listed = append(listed, listedKey{
+		shown = append(shown, listedKey{
 			ID:            row.ID,
 			Name:          row.Name,
 			DisplayPrefix: row.DisplayPrefix,
@@ -195,8 +283,9 @@ func listKeys(rows []accounts.Key) []listedKey {
 			LastUsedAt:    row.LastUsedAt,
 			RevokedAt:     row.RevokedAt,
 			Only:          row.Only,
+			Addresses:     row.Addresses,
 		})
 	}
 
-	return listed
+	return shown
 }

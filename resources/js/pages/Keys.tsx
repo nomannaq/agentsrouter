@@ -6,6 +6,7 @@ import { CopyButton } from '@/components/copy-button';
 import { LastUsed } from '@/components/activity/last-used';
 import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
+import { AddressChoice, addressesData, EditAddresses, fromAnywhere, UsedFrom } from '@/components/keys/key-addresses';
 import {
     CanUse,
     EditTools,
@@ -52,6 +53,8 @@ type KeyRow = {
     revoked_at: string | null;
     /** The kinds of tools it may use. Empty for every tool. */
     only: string[];
+    /** Where it may be used from. Empty for anywhere. */
+    addresses: string[];
 };
 
 type IssuedKey = {
@@ -71,11 +74,13 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
     const [createOpen, setCreateOpen] = useState(false);
     const [revealOpen, setRevealOpen] = useState(new_key != null);
     const [rules, setRules] = useState(everyTool);
+    const [addresses, setAddresses] = useState(fromAnywhere);
     const droppedKey = useRef(false);
 
     useEffect(() => {
         setCreateOpen(false);
         setRules(everyTool);
+        setAddresses(fromAnywhere);
         droppedKey.current = false;
         setRevealOpen(new_key != null);
     }, [new_key]);
@@ -102,17 +107,21 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                             <AddIcon data-icon="inline-start" />
                             Create key
                         </DialogTrigger>
-                        <DialogContent>
+                        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">
                             <DialogHeader>
                                 <DialogTitle>Create key</DialogTitle>
                                 <DialogDescription>
-                                    Name it so you can tell it apart later, and choose what it may use.
+                                    Name it so you can tell it apart later, and choose what it may use and from where.
                                 </DialogDescription>
                             </DialogHeader>
                             <Form
                                 action="/keys"
                                 method="post"
-                                transform={(data) => ({ ...data, ...toolRulesData(rules) })}
+                                transform={(data) => ({
+                                    ...data,
+                                    ...toolRulesData(rules),
+                                    ...addressesData(addresses),
+                                })}
                                 className="grid gap-4"
                             >
                                 {({ errors, processing }) => (
@@ -130,6 +139,11 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                             rules={rules}
                                             onChange={setRules}
                                             error={errors.categories}
+                                        />
+                                        <AddressChoice
+                                            value={addresses}
+                                            onChange={setAddresses}
+                                            error={errors.addresses}
                                         />
                                         <DialogFooter>
                                             <Button type="submit" disabled={processing}>
@@ -173,6 +187,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                 </TableCell>
                                 <TableCell>
                                     <CanUse only={key.only} categories={categories} />
+                                    <UsedFrom addresses={key.addresses} />
                                 </TableCell>
                                 <TableCell>{formatWhen(key.created_at)}</TableCell>
                                 <TableCell>
@@ -190,6 +205,9 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                                 only={key.only}
                                                 categories={categories}
                                             />
+                                        )}
+                                        {!key.revoked_at && (
+                                            <EditAddresses id={key.id} name={key.name} addresses={key.addresses} />
                                         )}
                                         {!key.revoked_at && (
                                             <AlertDialog>

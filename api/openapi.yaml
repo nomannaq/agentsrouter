@@ -28,6 +28,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: This API key can't be used from your IP address (address_not_allowed).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "429":
           description: This API key sent more than 120 requests in a minute, or this network sent too many wrong keys (rate_limited).
           headers:
@@ -79,6 +84,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: This API key can't be used from your IP address (address_not_allowed).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "422":
           description: An unknown filter or a value it can't have (invalid_query). The message lists what is allowed.
           content:
@@ -113,7 +123,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "403":
-          description: This API key may not use the tool (tool_not_allowed). The message says who can change that, and where.
+          description: |
+            This API key may not use the tool (tool_not_allowed). The message says who can change that, and where.
+            Or it can't be used from your IP address (address_not_allowed).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -193,6 +205,7 @@ paths:
             the key use their account (credential_required). Or this API key may not use the tool (tool_not_allowed):
             the workspace limited it to other kinds of tools, or the tool could carry data out and the key can read
             someone's private account. The message has the link where a person can change it.
+            Or the key can't be used from your IP address (address_not_allowed).
           headers:
             X-AR-Call-ID:
               description: The ID of the recorded call. Missing if it couldn't be recorded.
@@ -415,6 +428,7 @@ components:
               enum:
                 - missing_api_key
                 - invalid_api_key
+                - address_not_allowed
                 - rate_limited
                 - tool_not_found
                 - invalid_arguments

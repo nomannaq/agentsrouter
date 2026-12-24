@@ -391,6 +391,7 @@ func auditActions() []accounts.AuditAction {
 		accounts.AuditKeyCreated,
 		accounts.AuditKeyRevoked,
 		accounts.AuditKeyToolsChanged,
+		accounts.AuditKeyAddressesChanged,
 		accounts.AuditSendingOutAllowed,
 		accounts.AuditAppConnected,
 		accounts.AuditAppDisconnected,

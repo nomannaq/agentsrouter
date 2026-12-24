@@ -79,6 +79,12 @@ func (k Key) Handle(r *web.Request, next web.Next) *web.Response {
 
 		return k.unauthorized(r, "invalid_api_key", "Invalid API key.")
 	}
+	if errors.Is(err, accounts.ErrAddressNotAllowed) {
+		// Not counted. For the key, someone who stole it could use up its owner's
+		// requests. For the network, it would lock out the other keys there.
+		return ErrorResponse(http.StatusForbidden, "address_not_allowed", fmt.Sprintf(
+			"This API key can't be used from your IP address, %s. An owner or admin of the workspace can change that under API keys.", r.IP()))
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -96,7 +102,7 @@ func (k Key) authenticate(r *web.Request, key string) (orgID, keyID int64, err e
 		return services.From(r).Accounts.AuthenticateToken(r, key)
 	}
 
-	return services.From(r).Accounts.Authenticate(r, key)
+	return services.From(r).Accounts.Authenticate(r, key, r.IP())
 }
 
 // TooManyRequests tells an agent why CountRequest refused it.

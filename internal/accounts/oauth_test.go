@@ -144,7 +144,7 @@ func TestTokensAreNotInterchangeable(t *testing.T) {
 		}
 	}
 	for name, wrong := range map[string]string{"access token": tokens.Access, "refresh token": tokens.Refresh} {
-		if _, _, err := in.svc.Authenticate(ctx, wrong); !errors.Is(err, accounts.ErrInvalidKey) {
+		if _, _, err := in.svc.Authenticate(ctx, wrong, ""); !errors.Is(err, accounts.ErrInvalidKey) {
 			t.Errorf("%s as API key: %v, want ErrInvalidKey", name, err)
 		}
 	}

@@ -55,7 +55,7 @@ func TestAMemberCanViewKeysButNotChangeThem(t *testing.T) {
 	as.Post("/keys", url.Values{"name": {"nope"}}).AssertForbidden()
 	as.Delete(fmt.Sprintf("/keys/%d", id)).AssertForbidden()
 
-	if _, _, err := tests.Accounts(t).Authenticate(client.Context(), secret); err != nil {
+	if _, _, err := tests.Accounts(t).Authenticate(client.Context(), secret, ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -121,7 +121,7 @@ func TestRevokingAKeyStopsItWorking(t *testing.T) {
 			props.Where("keys.0.revoked_at", func(at *string) bool { return at != nil && *at != "" })
 		})
 
-	if _, _, err := tests.Accounts(t).Authenticate(client.Context(), secret); !errors.Is(err, accounts.ErrInvalidKey) {
+	if _, _, err := tests.Accounts(t).Authenticate(client.Context(), secret, ""); !errors.Is(err, accounts.ErrInvalidKey) {
 		t.Fatalf("authenticate: %v", err)
 	}
 }
@@ -137,7 +137,7 @@ func TestRevokingAnotherOrgsKeyIsNotFound(t *testing.T) {
 
 	client.ActingAs(&owner).Delete(fmt.Sprintf("/keys/%d", id)).AssertNotFound()
 
-	if _, _, err := tests.Accounts(t).Authenticate(client.Context(), secret); err != nil {
+	if _, _, err := tests.Accounts(t).Authenticate(client.Context(), secret, ""); err != nil {
 		t.Fatal(err)
 	}
 }

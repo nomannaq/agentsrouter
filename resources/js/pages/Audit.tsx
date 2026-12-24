@@ -71,6 +71,8 @@ function describe(event: AuditEvent): ReactNode {
             return <>revoked API key {named(event.target_label, 'a deleted key')}</>;
         case 'key.tools_changed':
             return <>changed which tools {named(event.target_label, 'a deleted key')} may use</>;
+        case 'key.addresses_changed':
+            return <>changed where {named(event.target_label, 'a deleted key')} may be used from</>;
         case 'key.sending_out_allowed':
             return <>let {named(event.target_label, 'a deleted key')} read their account and also send data out</>;
         case 'app.connected':

@@ -43,4 +43,5 @@ var All = []db.Migration{
 	{Name: "2026_12_23_024157_create_linked_account_keys_table", Run: createLinkedAccountKeysTable},
 	{Name: "2026_12_23_024200_add_account_actions_to_audit_events", Run: addAccountActionsToAuditEvents},
 	{Name: "2026_12_24_013908_add_tool_rules", Run: addToolRules},
+	{Name: "2026_12_24_050048_add_allowed_addresses_to_api_keys", Run: addAllowedAddressesToApiKeys},
 }

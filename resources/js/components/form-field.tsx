@@ -14,7 +14,7 @@ export function FieldControl({ id, label, error, children }: FieldControlProps) 
                 {children}
             </div>
             {error && (
-                <p id={`${id}-error`} className="text-sm text-destructive">
+                <p id={`${id}-error`} className="text-sm wrap-anywhere text-destructive">
                     {error}
                 </p>
             )}
