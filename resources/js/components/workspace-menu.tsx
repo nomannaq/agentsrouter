@@ -91,7 +91,7 @@ export function WorkspaceMenu({ user, orgs, current }: { user: User; orgs: OrgSu
                         >
                             <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
                             {orgs.map((org) => (
-                                <DropdownMenuRadioItem key={org.id} value={String(org.id)}>
+                                <DropdownMenuRadioItem key={org.id} value={String(org.id)} closeOnClick>
                                     <OrgAvatar id={org.id} size={16} />
                                     <span className="truncate">{org.name}</span>
                                 </DropdownMenuRadioItem>
