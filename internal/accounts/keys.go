@@ -3,6 +3,7 @@ package accounts
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"maps"
 	"time"
@@ -239,6 +240,9 @@ func (s *Service) Authenticate(ctx context.Context, key, ip string) (int64, int6
 		}
 		return markUsed(ctx, row.KeyID)
 	})
+	if errors.Is(err, ErrAddressNotAllowed) {
+		recordRefusedUse(ctx, row.OrgID, row.KeyID, ip) // Outside the transaction, which was rolled back.
+	}
 	if err != nil {
 		return 0, 0, fmt.Errorf("accounts: authenticate: %w", err)
 	}

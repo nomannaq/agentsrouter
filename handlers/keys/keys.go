@@ -243,7 +243,7 @@ func Destroy(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "status", "Key revoked.")
 
-	return web.RedirectRoute("keys")
+	return web.Back() // To API keys or Security.
 }
 
 func render(r *web.Request, issued *issuedKey) *web.Response {

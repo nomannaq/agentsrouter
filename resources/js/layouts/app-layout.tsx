@@ -21,7 +21,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <SiteHeader />
             <div className="flex flex-1">
                 <AppSidebar />
-                <SidebarInset>
+                {/* Without min-w-0 a wide table widens the page instead of scrolling. */}
+                <SidebarInset className="min-w-0">
                     <div className="flex flex-1 flex-col gap-4 p-6">
                         {title && <h1 className="text-2xl">{title}</h1>}
                         {status && (

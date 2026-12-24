@@ -14,6 +14,9 @@ type BudgetChange = {
     new_limit_micro: number | null;
 };
 
+/** What a key was limited to. Empty for no limit. */
+type ListChange = { before: string[]; after: string[] };
+
 type AuditEvent = {
     id: number;
     action: string;
@@ -23,6 +26,7 @@ type AuditEvent = {
     /** Whose account it was, when not the actor's own. */
     owner_name: string | null;
     budget: BudgetChange | null;
+    list: ListChange | null;
     created_at: string;
 };
 
@@ -58,6 +62,24 @@ function describeBudget(budget: BudgetChange, keyName: string | null): ReactNode
     );
 }
 
+function describeList({ before, after }: ListChange, keyName: string | null, unlimited: string): ReactNode {
+    const key = named(keyName, 'a deleted key');
+    if (after.length === 0) {
+        return (
+            <>
+                let {key} {unlimited} (was only {before.join(', ')})
+            </>
+        );
+    }
+
+    return (
+        <>
+            limited {key} to {after.join(', ')}
+            {before.length > 0 && ` (was ${before.join(', ')})`}
+        </>
+    );
+}
+
 function describe(event: AuditEvent): ReactNode {
     const role = event.role == null ? '' : roleLabel(event.role);
     switch (event.action) {
@@ -70,8 +92,10 @@ function describe(event: AuditEvent): ReactNode {
         case 'key.revoked':
             return <>revoked API key {named(event.target_label, 'a deleted key')}</>;
         case 'key.tools_changed':
+            if (event.list) return describeList(event.list, event.target_label, 'use every tool');
             return <>changed which tools {named(event.target_label, 'a deleted key')} may use</>;
         case 'key.addresses_changed':
+            if (event.list) return describeList(event.list, event.target_label, 'be used from anywhere');
             return <>changed where {named(event.target_label, 'a deleted key')} may be used from</>;
         case 'key.sending_out_allowed':
             return <>let {named(event.target_label, 'a deleted key')} read their account and also send data out</>;
@@ -158,7 +182,7 @@ export default function Audit({ events }: Props) {
                                         event.actor_name
                                     )}
                                 </TableCell>
-                                <TableCell>{describe(event)}</TableCell>
+                                <TableCell className="min-w-64 whitespace-normal">{describe(event)}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>

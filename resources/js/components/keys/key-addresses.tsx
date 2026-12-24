@@ -1,7 +1,8 @@
 import { Form } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
-import { FormField } from '@/components/form-field';
+import { FieldControl } from '@/components/form-field';
+import { ShortList } from '@/components/short-list';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
 
 /** Where a key may be used from: anywhere, or the addresses typed. */
 export type KeyAddresses = { anywhere: boolean; typed: string };
@@ -31,9 +33,12 @@ export function UsedFrom({ addresses }: { addresses: string[] }) {
     if (addresses.length === 0) return null;
 
     return (
-        <div className="text-xs text-muted-foreground" title={addresses.join(', ')}>
-            only from {addresses[0]}
-            {addresses.length > 1 && ` and ${addresses.length - 1} more`}
+        <div className="text-xs text-muted-foreground">
+            {addresses.length === 1 ? (
+                `only from ${addresses[0]}`
+            ) : (
+                <ShortList summary={`only from ${addresses.length} addresses`} items={addresses} />
+            )}
         </div>
     );
 }
@@ -64,22 +69,25 @@ export function AddressChoice({
             </div>
             {!value.anywhere && (
                 <div className="grid gap-2 border-t pt-3">
-                    <FormField
-                        label="IP addresses or ranges"
-                        name="addresses"
-                        id={`${id}-addresses`}
-                        value={value.typed}
-                        onChange={(event) => onChange({ ...value, typed: event.target.value })}
-                        required
-                        maxLength={2000}
-                        autoComplete="off"
-                        spellCheck={false}
-                        aria-describedby={`${id}-help`}
-                        error={error}
-                    />
+                    <FieldControl id={`${id}-addresses`} label="IP addresses or ranges" error={error}>
+                        <Textarea
+                            id={`${id}-addresses`}
+                            name="addresses"
+                            value={value.typed}
+                            onChange={(event) => onChange({ ...value, typed: event.target.value })}
+                            placeholder="IP addresses or ranges"
+                            data-label-display="placeholder"
+                            required
+                            maxLength={2000}
+                            autoComplete="off"
+                            spellCheck={false}
+                            className="max-h-48"
+                            aria-invalid={error ? true : undefined}
+                            aria-describedby={error ? `${id}-help ${id}-addresses-error` : `${id}-help`}
+                        />
+                    </FieldControl>
                     <p id={`${id}-help`} className="text-sm text-muted-foreground">
-                        The public addresses of your servers, with commas between them, such as 203.0.113.7,
-                        198.51.100.0/24.
+                        The public addresses of your servers, one per line, such as 203.0.113.7 or 198.51.100.0/24.
                     </p>
                 </div>
             )}
@@ -94,7 +102,7 @@ export function EditAddresses({ id, name, addresses }: { id: number; name: strin
 
     function change(next: boolean) {
         // Start from what is saved now, which someone else may have changed.
-        setValue({ anywhere: addresses.length === 0, typed: addresses.join(', ') });
+        setValue({ anywhere: addresses.length === 0, typed: addresses.join('\n') });
         setOpen(next);
     }
 

@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
+import { ShortList } from '@/components/short-list';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -32,12 +33,9 @@ export function toolRulesData({ every, chosen }: ToolRules) {
 export function CanUse({ only, categories }: { only: string[]; categories: ToolCategory[] }) {
     if (only.length === 0) return 'Every tool';
     const names = only.map((value) => categories.find((category) => category.value === value)?.label ?? value);
+    if (names.length <= 2) return names.join(', ');
 
-    return (
-        <span title={names.join(', ')}>
-            {names.length <= 2 ? names.join(', ') : `${names[0]} and ${names.length - 1} more`}
-        </span>
-    );
+    return <ShortList summary={`${names[0]} and ${names.length - 1} more`} items={names} />;
 }
 
 export function ToolChoice({

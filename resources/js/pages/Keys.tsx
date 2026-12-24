@@ -7,6 +7,7 @@ import { LastUsed } from '@/components/activity/last-used';
 import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
 import { AddressChoice, addressesData, EditAddresses, fromAnywhere, UsedFrom } from '@/components/keys/key-addresses';
+import { RevokeKey } from '@/components/keys/revoke-key';
 import {
     CanUse,
     EditTools,
@@ -16,17 +17,6 @@ import {
     toolRulesData,
 } from '@/components/keys/tool-rules';
 import { accessTabs, PageTabs } from '@/components/page-tabs';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { StatusBadge } from '@/components/status-badge';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -42,7 +32,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatWhen } from '@/lib/dates';
+import { formatDay } from '@/lib/dates';
 
 type KeyRow = {
     id: number;
@@ -189,7 +179,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                     <CanUse only={key.only} categories={categories} />
                                     <UsedFrom addresses={key.addresses} />
                                 </TableCell>
-                                <TableCell>{formatWhen(key.created_at)}</TableCell>
+                                <TableCell>{formatDay(key.created_at)}</TableCell>
                                 <TableCell>
                                     <LastUsed id={key.id} name={key.name} at={key.last_used_at} />
                                 </TableCell>
@@ -209,36 +199,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                         {!key.revoked_at && (
                                             <EditAddresses id={key.id} name={key.name} addresses={key.addresses} />
                                         )}
-                                        {!key.revoked_at && (
-                                            <AlertDialog>
-                                                <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>
-                                                    Revoke
-                                                </AlertDialogTrigger>
-                                                <AlertDialogContent>
-                                                    <AlertDialogHeader>
-                                                        <AlertDialogTitle>Revoke {key.name}?</AlertDialogTitle>
-                                                        <AlertDialogDescription>
-                                                            Agents using the key will stop working immediately.
-                                                        </AlertDialogDescription>
-                                                    </AlertDialogHeader>
-                                                    <AlertDialogFooter>
-                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                        <Form action={`/keys/${key.id}`} method="delete">
-                                                            {({ processing }) => (
-                                                                <AlertDialogAction
-                                                                    type="submit"
-                                                                    variant="destructive"
-                                                                    disabled={processing}
-                                                                >
-                                                                    {processing && <Spinner data-icon="inline-start" />}
-                                                                    Revoke
-                                                                </AlertDialogAction>
-                                                            )}
-                                                        </Form>
-                                                    </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                            </AlertDialog>
-                                        )}
+                                        {!key.revoked_at && <RevokeKey id={key.id} name={key.name} />}
                                     </TableCell>
                                 )}
                             </TableRow>
