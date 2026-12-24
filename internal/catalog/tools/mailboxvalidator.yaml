@@ -19,6 +19,7 @@ tools:
     path: /validation/single
     timeout: 30s
     guard: scan
+    exit: true
     params:
       - { name: email, type: string, required: true, max_length: 320, description: "Email address, except Yahoo's" }
       - { name: format, type: string, enum: [json], default: json, description: Response format }

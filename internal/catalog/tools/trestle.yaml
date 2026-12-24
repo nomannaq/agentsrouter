@@ -42,6 +42,7 @@ tools:
     path: /2.0/real_contact
     timeout: 30s
     guard: scan
+    exit: true
     params:
       - { name: name, type: string, required: true, max_length: 200, description: Full name }
       - *trestle_phone

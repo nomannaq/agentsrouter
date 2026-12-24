@@ -20,6 +20,7 @@ tools:
     path: /profile/resolve
     timeout: 60s
     guard: scan
+    exit: true
     params:
       - { name: company_domain, type: string, required: true, max_length: 255, description: Company name or domain }
       - { name: first_name, type: string, required: true, max_length: 100, description: First name }

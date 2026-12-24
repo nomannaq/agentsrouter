@@ -30,6 +30,7 @@ tools:
     path: /email
     timeout: 60s
     guard: scan
+    exit: true
     params:
       - { name: linkedin_profile_url, type: string, max_length: 500, description: LinkedIn profile URL }
       - { name: first_name, type: string, max_length: 100, description: First name }

@@ -28,6 +28,7 @@ tools:
     path: /people/export/single
     timeout: 60s
     guard: scan
+    exit: true
     params:
       - { name: id, type: string, max_length: 100, description: AI Ark person ID (or url) }
       - { name: url, type: string, max_length: 500, description: LinkedIn profile URL }
@@ -47,6 +48,7 @@ tools:
     path: /people/mobile-phone-finder
     timeout: 60s
     guard: scan
+    exit: true
     params:
       - { name: linkedin, type: string, max_length: 500, description: LinkedIn profile URL }
       - { name: domain, type: string, max_length: 255, description: Company domain (with name) }

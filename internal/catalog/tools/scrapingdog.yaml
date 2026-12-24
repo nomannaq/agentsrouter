@@ -21,6 +21,7 @@ tools:
     path: /scrape
     timeout: 60s
     guard: scan
+    exit: true
     params:
       - { name: url, type: string, required: true, max_length: 2000, description: Page URL }
       - { name: dynamic, type: string, enum: ["false", "true"], default: "false", description: Render JavaScript }

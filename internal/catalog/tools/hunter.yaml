@@ -30,6 +30,7 @@ tools:
     path: /domain-search
     timeout: 30s
     guard: scan
+    exit: true
     params:
       - { name: domain, type: string, max_length: 255, description: Company domain }
       - { name: company, type: string, max_length: 200, description: Company name }
@@ -53,6 +54,7 @@ tools:
     path: /email-finder
     timeout: 30s
     guard: scan
+    exit: true
     params:
       - { name: domain, type: string, max_length: 255, description: Company domain }
       - { name: company, type: string, max_length: 200, description: Company name }
@@ -77,6 +79,7 @@ tools:
     path: /email-verifier
     timeout: 30s
     guard: scan
+    exit: true
     params:
       - { name: email, type: string, required: true, max_length: 320, description: Email address to check }
     example: { email: "jane.doe@example.com" }

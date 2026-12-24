@@ -21,6 +21,7 @@ tools:
     path: /
     timeout: 90s
     guard: scan
+    exit: true
     params:
       - { name: url, type: string, required: true, max_length: 2000, description: Page URL }
       - { name: geoCode, type: string, max_length: 2, description: Country to fetch from }
