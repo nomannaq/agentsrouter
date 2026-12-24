@@ -5,6 +5,7 @@ import {
     ChartSquareIcon,
     ChatRoundDotsIcon,
     CodeIcon,
+    GitBranchIcon,
     LetterIcon,
     MagnifierIcon,
     MapPointIcon,
@@ -28,6 +29,7 @@ const categoryIcons: Record<string, typeof MagnifierIcon> = {
     social: ChatRoundDotsIcon,
     finance: ChartSquareIcon,
     location: MapPointIcon,
+    code: GitBranchIcon,
 };
 
 export type CountedCategory = { value: string; label: string; count: number };

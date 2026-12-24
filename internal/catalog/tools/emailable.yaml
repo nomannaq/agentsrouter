@@ -20,6 +20,7 @@ tools:
     path: /verify
     timeout: 30s
     guard: scan
+    exit: true
     params:
       - { name: email, type: string, required: true, max_length: 320, description: Email address }
       - { name: smtp, type: boolean, default: true, description: Run the SMTP check }

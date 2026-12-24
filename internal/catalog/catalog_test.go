@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -524,6 +525,36 @@ func TestProviderLookup(t *testing.T) {
 	again, ok := c.Provider("exa")
 	if !ok || again.Tools[0].ID != id {
 		t.Fatal("changing the returned provider changed the catalog")
+	}
+}
+
+// TestExits fails for a tool that takes an address or a message until someone
+// decides whether it can carry data out: mark it exit in its YAML, or say here
+// why it can't.
+func TestExits(t *testing.T) {
+	const filter = "only narrows a search, so nobody visits it"
+	harmless := map[string]string{
+		"keenable/search":   filter,
+		"octen/search":      filter,
+		"search1api/search": filter,
+		"tinyfish/search":   filter,
+		"valyu/search":      filter,
+	}
+	address := regexp.MustCompile(`(?i)url|link|domain|e-?mail|site|host|web ?page|webhook|callback|recipient|message|^to$`)
+	var takesAddress func(p Param) bool
+	takesAddress = func(p Param) bool {
+		return address.MatchString(p.Name) || address.MatchString(p.Description) ||
+			p.Items != nil && takesAddress(*p.Items) || slices.ContainsFunc(p.Properties, takesAddress)
+	}
+	for _, match := range embedded(t).Search(Filter{}) {
+		name := match.Provider.ID + "/" + match.Tool.ID
+		takes, reason := slices.ContainsFunc(match.Tool.Params, takesAddress), harmless[name]
+		if takes && !match.Tool.Exit && reason == "" {
+			t.Errorf("%s takes an address or a message: can it carry data out?", name)
+		}
+		if reason != "" && (match.Tool.Exit || !takes) {
+			t.Errorf("%s doesn't need a reason anymore", name)
+		}
 	}
 }
 

@@ -43,6 +43,8 @@ type LinkedAccount struct {
 	LastUsedAt *time.Time         `db:"last_used_at"`
 	// KeyIDs leaves out revoked keys: AllowKeys refuses them.
 	KeyIDs []int64 `db:"-"`
+	// SendOutKeyIDs are those of KeyIDs that may also send data out.
+	SendOutKeyIDs []int64 `db:"-"`
 }
 
 // AccountTokens is the access an app gave us. Refresh is empty and ExpiresIn
@@ -141,8 +143,9 @@ func (s *Service) LinkedAccounts(ctx context.Context, orgID int64) ([]LinkedAcco
 		allowed, err := db.Select[struct {
 			AccountID int64 `db:"linked_account_id"`
 			KeyID     int64 `db:"api_key_id"`
+			SendOut   bool  `db:"may_send_out"`
 		}](ctx, `
-			select linked_account_id, api_key_id
+			select linked_account_id, api_key_id, may_send_out
 			from linked_account_keys join api_keys on api_keys.org_id = linked_account_keys.org_id and api_keys.id = api_key_id
 			where linked_account_keys.org_id = ? and revoked_at is null
 			order by api_key_id`, orgID)
@@ -154,8 +157,12 @@ func (s *Service) LinkedAccounts(ctx context.Context, orgID int64) ([]LinkedAcco
 				return err
 			}
 			for _, row := range allowed {
-				if row.AccountID == linked[i].ID {
-					linked[i].KeyIDs = append(linked[i].KeyIDs, row.KeyID)
+				if row.AccountID != linked[i].ID {
+					continue
+				}
+				linked[i].KeyIDs = append(linked[i].KeyIDs, row.KeyID)
+				if row.SendOut {
+					linked[i].SendOutKeyIDs = append(linked[i].SendOutKeyIDs, row.KeyID)
 				}
 			}
 		}
@@ -168,8 +175,9 @@ func (s *Service) LinkedAccounts(ctx context.Context, orgID int64) ([]LinkedAcco
 }
 
 // AllowKeys lets exactly these keys and connected apps use a person's own
-// linked account. They must be the person's own too.
-func (s *Service) AllowKeys(ctx context.Context, orgID int64, actor Actor, id int64, keyIDs []int64) error {
+// linked account. They must be the person's own too. Those of them in
+// sendOutIDs may also use tools that could carry data out, see KeyRules.
+func (s *Service) AllowKeys(ctx context.Context, orgID int64, actor Actor, id int64, keyIDs, sendOutIDs []int64) error {
 	keyIDs = slices.Compact(slices.Sorted(slices.Values(keyIDs)))
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		if err := lockMembership(ctx, orgID, actor.UserID); err != nil {
@@ -180,6 +188,12 @@ func (s *Service) AllowKeys(ctx context.Context, orgID int64, actor Actor, id in
 		if db.IsNotFound(err) {
 			return ErrLinkedAccountNotFound
 		}
+		if err != nil {
+			return err
+		}
+		before, err := db.Select[int64](ctx, `
+			select api_key_id from linked_account_keys
+			where org_id = ? and linked_account_id = ? and may_send_out`, orgID, id)
 		if err != nil {
 			return err
 		}
@@ -196,10 +210,31 @@ func (s *Service) AllowKeys(ctx context.Context, orgID int64, actor Actor, id in
 		if n != int64(len(keyIDs)) {
 			return ErrKeyNotFound
 		}
-		return nil
+		return allowSendingOut(ctx, orgID, actor.UserID, id, before, sendOutIDs)
 	})
 	if err != nil {
 		return fmt.Errorf("accounts: allow keys: %w", err)
+	}
+	return nil
+}
+
+// allowSendingOut marks those of an account's keys that may send data out, and
+// records the ones that couldn't before.
+func allowSendingOut(ctx context.Context, orgID, userID, accountID int64, before, sendOutIDs []int64) error {
+	allowed, err := db.Select[int64](ctx, `
+		update linked_account_keys set may_send_out = true
+		where org_id = ? and linked_account_id = ? and api_key_id = any(?)
+		returning api_key_id`, orgID, accountID, sendOutIDs)
+	if err != nil {
+		return err
+	}
+	for _, keyID := range allowed {
+		if slices.Contains(before, keyID) {
+			continue
+		}
+		if err := record(ctx, orgID, &userID, AuditSendingOutAllowed, keyID, ""); err != nil {
+			return err
+		}
 	}
 	return nil
 }

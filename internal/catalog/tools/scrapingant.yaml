@@ -20,6 +20,7 @@ tools:
     path: /general
     timeout: 90s
     guard: scan
+    exit: true
     params:
       - { name: url, type: string, required: true, max_length: 2000, description: Page URL }
     example: { url: "https://example.com" }

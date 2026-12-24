@@ -36,14 +36,16 @@ type listedApp struct {
 }
 
 type listedAccount struct {
-	ID         int64                       `json:"id"`
-	AppName    string                      `json:"app_name"`
-	OwnerName  string                      `json:"owner_name"`
-	Label      string                      `json:"label"`
-	State      accounts.LinkedAccountState `json:"state"`
-	KeyIDs     []int64                     `json:"key_ids"`
-	CreatedAt  time.Time                   `json:"created_at"`
-	LastUsedAt *time.Time                  `json:"last_used_at"`
+	ID        int64                       `json:"id"`
+	AppName   string                      `json:"app_name"`
+	OwnerName string                      `json:"owner_name"`
+	Label     string                      `json:"label"`
+	State     accounts.LinkedAccountState `json:"state"`
+	KeyIDs    []int64                     `json:"key_ids"`
+	// SendOutKeyIDs are those of them that may also send data out.
+	SendOutKeyIDs []int64    `json:"send_out_key_ids"`
+	CreatedAt     time.Time  `json:"created_at"`
+	LastUsedAt    *time.Time `json:"last_used_at"`
 }
 
 // listedKey is an API key or connected app that the person may let use an account.
@@ -54,11 +56,15 @@ type listedKey struct {
 }
 
 type updateAccount struct {
-	KeyIDs []int64 `json:"key_ids"`
+	KeyIDs        []int64 `json:"key_ids"`
+	SendOutKeyIDs []int64 `json:"send_out_key_ids"`
 }
 
 func (f *updateAccount) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.KeyIDs, rule.Max(1000)))
+	return validation.For(f,
+		rule.Field(&f.KeyIDs, rule.Max(1000)),
+		rule.Field(&f.SendOutKeyIDs, rule.Max(1000)),
+	)
 }
 
 // Index shows people their own accounts. Owners and admins also see who else
@@ -87,7 +93,7 @@ func Index(r *web.Request) *web.Response {
 		case account.UserID == userID:
 			own[account.ProviderID] = &shown
 		case can:
-			shown.KeyIDs = []int64{}
+			shown.KeyIDs, shown.SendOutKeyIDs = []int64{}, []int64{}
 			others = append(others, shown)
 		}
 	}
@@ -125,7 +131,7 @@ func Update(r *web.Request) *web.Response {
 
 	orgID, role := orgs.Current(r)
 	actor := accounts.Actor{UserID: models.CurrentUser(r).ID, Role: role}
-	err = services.From(r).Accounts.AllowKeys(r, orgID, actor, id, form.KeyIDs)
+	err = services.From(r).Accounts.AllowKeys(r, orgID, actor, id, form.KeyIDs, form.SendOutKeyIDs)
 	switch {
 	case errors.Is(err, accounts.ErrLinkedAccountNotFound):
 		return web.Abort(http.StatusNotFound)
@@ -172,7 +178,8 @@ func show(account accounts.LinkedAccount, tools *catalog.Catalog) listedAccount 
 
 	return listedAccount{
 		ID: account.ID, AppName: name, OwnerName: account.UserName, Label: account.Label, State: account.State,
-		KeyIDs: append([]int64{}, account.KeyIDs...), CreatedAt: account.CreatedAt, LastUsedAt: account.LastUsedAt,
+		KeyIDs: append([]int64{}, account.KeyIDs...), SendOutKeyIDs: append([]int64{}, account.SendOutKeyIDs...),
+		CreatedAt: account.CreatedAt, LastUsedAt: account.LastUsedAt,
 	}
 }
 

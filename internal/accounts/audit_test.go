@@ -390,6 +390,8 @@ func auditActions() []accounts.AuditAction {
 		accounts.AuditOrgRenamed,
 		accounts.AuditKeyCreated,
 		accounts.AuditKeyRevoked,
+		accounts.AuditKeyToolsChanged,
+		accounts.AuditSendingOutAllowed,
 		accounts.AuditAppConnected,
 		accounts.AuditAppDisconnected,
 		accounts.AuditInvitationSent,

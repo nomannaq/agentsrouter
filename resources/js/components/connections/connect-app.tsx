@@ -22,6 +22,8 @@ export type ConnectedApp = {
     owner_name: string | null;
     created_at: string;
     last_used_at: string | null;
+    /** The kinds of tools it may use. Empty for every tool. */
+    only: string[];
 };
 
 // Works before any provider is connected.

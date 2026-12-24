@@ -20,6 +20,16 @@ var (
 )
 
 var (
+	// ErrInvalidCategories means a choice of tools is empty or names an unknown category.
+	ErrInvalidCategories = errors.New("invalid tool categories")
+	// ErrCategoryNotAllowed means a key may not use this kind of tool.
+	ErrCategoryNotAllowed = errors.New("tool category is not allowed for this key")
+	// ErrSendingOutNotAllowed means a key that can read someone's account may not
+	// use a tool that could carry data out.
+	ErrSendingOutNotAllowed = errors.New("sending data out is not allowed for this key")
+)
+
+var (
 	// ErrInvalidGrant means a code or refresh token can't be exchanged. OAuth has
 	// one error for every reason, so that an attacker doesn't learn which it was.
 	ErrInvalidGrant = errors.New("invalid grant")

@@ -209,11 +209,16 @@ type Tool struct {
 	Path        string
 	Timeout     time.Duration
 	Guard       Guard
-	Headers     map[string]string `yaml:"headers" json:"-"`
-	Fixed       map[string]any    `yaml:"fixed" json:"-"`
-	Params      []Param
-	Example     map[string]any
-	Pricing     Pricing
+	// Exit says a call could carry data to an outsider: the provider visits or
+	// asks an address that the agent chooses, as a scraper or an email checker
+	// does, or it sends or publishes something. It is also set when the provider's
+	// documents don't rule that out. TestExits finds tools that need a decision.
+	Exit    bool
+	Headers map[string]string `yaml:"headers" json:"-"`
+	Fixed   map[string]any    `yaml:"fixed" json:"-"`
+	Params  []Param
+	Example map[string]any
+	Pricing Pricing
 }
 
 type Param struct {

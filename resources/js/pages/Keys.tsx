@@ -7,6 +7,14 @@ import { LastUsed } from '@/components/activity/last-used';
 import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
 import {
+    CanUse,
+    EditTools,
+    everyTool,
+    type ToolCategory,
+    ToolChoice,
+    toolRulesData,
+} from '@/components/keys/tool-rules';
+import {
     AlertDialog,
     AlertDialogAction,
     AlertDialogCancel,
@@ -41,6 +49,8 @@ type KeyRow = {
     created_at: string;
     last_used_at: string | null;
     revoked_at: string | null;
+    /** The kinds of tools it may use. Empty for every tool. */
+    only: string[];
 };
 
 type IssuedKey = {
@@ -51,17 +61,20 @@ type IssuedKey = {
 
 type Props = {
     keys: KeyRow[];
+    categories: ToolCategory[];
     can_manage: boolean;
     new_key?: IssuedKey | null;
 };
 
-export default function Keys({ keys, can_manage, new_key }: Props) {
+export default function Keys({ keys, categories, can_manage, new_key }: Props) {
     const [createOpen, setCreateOpen] = useState(false);
     const [revealOpen, setRevealOpen] = useState(new_key != null);
+    const [rules, setRules] = useState(everyTool);
     const droppedKey = useRef(false);
 
     useEffect(() => {
         setCreateOpen(false);
+        setRules(everyTool);
         droppedKey.current = false;
         setRevealOpen(new_key != null);
     }, [new_key]);
@@ -90,9 +103,16 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
                         <DialogContent>
                             <DialogHeader>
                                 <DialogTitle>Create key</DialogTitle>
-                                <DialogDescription>A name so you can tell this key apart later.</DialogDescription>
+                                <DialogDescription>
+                                    Name it so you can tell it apart later, and choose what it may use.
+                                </DialogDescription>
                             </DialogHeader>
-                            <Form action="/keys" method="post" className="grid gap-4">
+                            <Form
+                                action="/keys"
+                                method="post"
+                                transform={(data) => ({ ...data, ...toolRulesData(rules) })}
+                                className="grid gap-4"
+                            >
                                 {({ errors, processing }) => (
                                     <>
                                         <FormField
@@ -102,6 +122,12 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
                                             maxLength={100}
                                             autoFocus
                                             error={errors.name}
+                                        />
+                                        <ToolChoice
+                                            categories={categories}
+                                            rules={rules}
+                                            onChange={setRules}
+                                            error={errors.categories}
                                         />
                                         <DialogFooter>
                                             <Button type="submit" disabled={processing}>
@@ -124,12 +150,13 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
                         <TableRow>
                             <TableHead>Name</TableHead>
                             <TableHead>Key</TableHead>
+                            <TableHead>Can use</TableHead>
                             <TableHead>Created</TableHead>
                             <TableHead>Last used</TableHead>
                             <TableHead>Status</TableHead>
                             {can_manage && (
                                 <TableHead>
-                                    <span className="sr-only">Revoke</span>
+                                    <span className="sr-only">Actions</span>
                                 </TableHead>
                             )}
                         </TableRow>
@@ -142,6 +169,9 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
                                     {key.display_prefix}
                                     {'…'}
                                 </TableCell>
+                                <TableCell>
+                                    <CanUse only={key.only} categories={categories} />
+                                </TableCell>
                                 <TableCell>{formatWhen(key.created_at)}</TableCell>
                                 <TableCell>
                                     <LastUsed id={key.id} name={key.name} at={key.last_used_at} />
@@ -151,6 +181,14 @@ export default function Keys({ keys, can_manage, new_key }: Props) {
                                 </TableCell>
                                 {can_manage && (
                                     <TableCell className="text-right">
+                                        {!key.revoked_at && (
+                                            <EditTools
+                                                id={key.id}
+                                                name={key.name}
+                                                only={key.only}
+                                                categories={categories}
+                                            />
+                                        )}
                                         {!key.revoked_at && (
                                             <AlertDialog>
                                                 <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>
