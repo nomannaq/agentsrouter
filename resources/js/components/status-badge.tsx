@@ -1,20 +1,19 @@
 import {
     CheckCircleIcon,
-    ClockCircleIcon,
-    CloseCircleIcon,
-    ForbiddenCircleIcon,
-    History2Icon,
+    ClockIcon,
+    ForbiddenIcon,
+    HistoryIcon,
     MinusCircleIcon,
-} from '@solar-icons/react/linear';
-
+    XCircleIcon,
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 
 const statuses = {
     active: { label: 'Active', Icon: CheckCircleIcon },
-    pending: { label: 'Pending', Icon: ClockCircleIcon },
-    declined: { label: 'Declined', Icon: CloseCircleIcon },
-    expired: { label: 'Expired', Icon: History2Icon },
-    refused: { label: 'Refused', Icon: ForbiddenCircleIcon },
+    pending: { label: 'Pending', Icon: ClockIcon },
+    declined: { label: 'Declined', Icon: XCircleIcon },
+    expired: { label: 'Expired', Icon: HistoryIcon },
+    refused: { label: 'Refused', Icon: ForbiddenIcon },
     revoked: { label: 'Revoked', Icon: MinusCircleIcon },
 };
 

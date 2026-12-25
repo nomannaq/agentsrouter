@@ -1,10 +1,9 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { GradientAvatar } from '@outpacelabs/avatars';
-import * as filled from '@solar-icons/react/bold';
-import { AddIcon, Logout2Icon } from '@solar-icons/react/linear';
 import { useState } from 'react';
 
 import { FormField } from '@/components/form-field';
+import { PlusIcon, SignOutIcon } from '@/components/icons';
 import { FillIcon } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import {
@@ -100,7 +99,7 @@ export function WorkspaceMenu({ user, orgs, current }: { user: User; orgs: OrgSu
                             ))}
                         </DropdownMenuRadioGroup>
                         <DropdownMenuItem onClick={() => setCreateOpen(true)}>
-                            <AddIcon />
+                            <PlusIcon />
                             New workspace
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -112,13 +111,13 @@ export function WorkspaceMenu({ user, orgs, current }: { user: User; orgs: OrgSu
                                     <Link href={page.url} aria-current={isActive(url, page.url) ? 'page' : undefined} />
                                 }
                             >
-                                <FillIcon outline={page.icon} filled={page.filled} on={isActive(url, page.url)} />
+                                <FillIcon icon={page.icon} on={isActive(url, page.url)} />
                                 {page.title}
                             </DropdownMenuItem>
                         ))}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={logOut}>
-                            <FillIcon outline={Logout2Icon} filled={filled.Logout2Icon} />
+                            <FillIcon icon={SignOutIcon} />
                             Log out
                         </DropdownMenuItem>
                     </DropdownMenuContent>

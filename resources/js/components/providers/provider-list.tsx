@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { AltArrowRightIcon } from '@solar-icons/react/linear';
 import { useId, useState } from 'react';
 
+import { ChevronRightIcon } from '@/components/icons';
 import { Reveal } from '@/components/motion';
 import { RegionBadge } from '@/components/region-badge';
 import { StatusBadge } from '@/components/status-badge';
@@ -63,7 +63,7 @@ function ProviderItem({ row, canManage }: { row: ProviderRow; canManage: boolean
                 )}
             >
                 <div className="flex min-w-0 items-center gap-3">
-                    <AltArrowRightIcon
+                    <ChevronRightIcon
                         aria-hidden
                         className={cn(
                             'size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',

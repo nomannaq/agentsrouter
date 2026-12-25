@@ -1,12 +1,11 @@
-import { CrownMinimalisticIcon, ShieldUserIcon, UserIcon } from '@solar-icons/react/linear';
-
+import { CrownIcon, ShieldCheckIcon, UserIcon } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { roleLabel } from '@/lib/roles';
 import { cn } from '@/lib/utils';
 
 const roleIcons = {
-    owner: CrownMinimalisticIcon,
-    admin: ShieldUserIcon,
+    owner: CrownIcon,
+    admin: ShieldCheckIcon,
     member: UserIcon,
 };
 

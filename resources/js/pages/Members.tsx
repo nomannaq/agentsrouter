@@ -1,17 +1,9 @@
 import { Popover } from '@base-ui/react/popover';
 import { Form, router, usePage } from '@inertiajs/react';
-import * as filled from '@solar-icons/react/bold';
-import {
-    CloseCircleIcon,
-    LetterIcon,
-    Logout2Icon,
-    MenuDotsIcon,
-    UserMinusIcon,
-    UserPlusIcon,
-} from '@solar-icons/react/linear';
 import { useRef, useState, type ReactNode } from 'react';
 
 import { FieldControl, FormField } from '@/components/form-field';
+import { MoreIcon, SendIcon, SignOutIcon, UserMinusIcon, UserPlusIcon, XCircleIcon } from '@/components/icons';
 import { FillIcon } from '@/components/motion';
 import { RoleBadge, RoleIcon, RoleLabel } from '@/components/role-label';
 import { StatusBadge } from '@/components/status-badge';
@@ -166,7 +158,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
     const owners = members.filter((member) => member.role === 'owner').length;
     const roleOptions = roles.filter((option) => atLeast(my_role, option));
     const leaving = pending != null && pending.user_id === my_user_id;
-    const MemberActionIcon = leaving ? Logout2Icon : UserMinusIcon;
+    const MemberActionIcon = leaving ? SignOutIcon : UserMinusIcon;
 
     return (
         <>
@@ -177,7 +169,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                 {can_manage && (
                     <Invite.Root open={inviteOpen} onOpenChange={setInviteOpen}>
                         <Invite.Trigger render={<Button ref={inviteTrigger} />}>
-                            <FillIcon outline={UserPlusIcon} filled={filled.UserPlusIcon} data-icon="inline-start" />
+                            <FillIcon icon={UserPlusIcon} data-icon="inline-start" />
                             Invite
                         </Invite.Trigger>
                         <Invite.Content>
@@ -284,7 +276,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                                     />
                                                 }
                                             >
-                                                <MenuDotsIcon />
+                                                <MoreIcon />
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
                                                 {grants.map((option) => (
@@ -308,7 +300,7 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                                         variant="destructive"
                                                         onClick={() => setPending(member)}
                                                     >
-                                                        {mine ? <Logout2Icon /> : <UserMinusIcon />}
+                                                        {mine ? <SignOutIcon /> : <UserMinusIcon />}
                                                         {mine ? 'Leave workspace' : 'Remove'}
                                                     </DropdownMenuItem>
                                                 )}
@@ -417,7 +409,7 @@ function RevokeInvitation({ invitation }: { invitation: InvitationRow }) {
     return (
         <AlertDialog>
             <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>
-                <CloseCircleIcon data-icon="inline-start" />
+                <XCircleIcon data-icon="inline-start" />
                 Revoke
             </AlertDialogTrigger>
             <AlertDialogContent>
@@ -435,7 +427,7 @@ function RevokeInvitation({ invitation }: { invitation: InvitationRow }) {
                                 {processing ? (
                                     <Spinner data-icon="inline-start" />
                                 ) : (
-                                    <CloseCircleIcon data-icon="inline-start" />
+                                    <XCircleIcon data-icon="inline-start" />
                                 )}
                                 Revoke
                             </AlertDialogAction>
@@ -456,7 +448,7 @@ function InviteAgain({ invitation }: { invitation: InvitationRow }) {
                     <input type="hidden" name="email" value={invitation.email} />
                     <input type="hidden" name="role" value={invitation.role} />
                     <Button type="submit" variant="ghost" size="sm" disabled={processing}>
-                        {processing ? <Spinner data-icon="inline-start" /> : <LetterIcon data-icon="inline-start" />}
+                        {processing ? <Spinner data-icon="inline-start" /> : <SendIcon data-icon="inline-start" />}
                         Invite again
                     </Button>
                 </>

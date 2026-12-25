@@ -1,9 +1,8 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import * as filled from '@solar-icons/react/bold';
-import { PlugCircleIcon } from '@solar-icons/react/linear';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { CategoryFilter, type CountedCategory } from '@/components/category-filter';
+import { PlugIcon } from '@/components/icons';
 import { FillIcon } from '@/components/motion';
 import { RequestProvider } from '@/components/providers/dialogs';
 import { ProviderLogo, type ProviderKey } from '@/components/providers/provider';
@@ -121,12 +120,7 @@ export default function Tools({ tools, total, categories, providers, keys, filte
                             aria-pressed={chosen.connected}
                             onClick={() => change({ connected: !chosen.connected })}
                         >
-                            <FillIcon
-                                outline={PlugCircleIcon}
-                                filled={filled.PlugCircleIcon}
-                                on={chosen.connected}
-                                data-icon="inline-start"
-                            />
+                            <FillIcon icon={PlugIcon} on={chosen.connected} data-icon="inline-start" />
                             Connected only
                         </Button>
                     </div>

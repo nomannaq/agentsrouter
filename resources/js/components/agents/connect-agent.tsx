@@ -1,6 +1,5 @@
-import { PlugIcon } from '@solar-icons/react/linear';
-
 import { CopyCode } from '@/components/copy-code';
+import { PlugIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -56,7 +55,7 @@ function AgentLogo({ logo }: { logo?: Logo }) {
     if (!logo) {
         return (
             <span className="grid size-10 shrink-0 place-items-center text-muted-foreground">
-                <PlugIcon aria-hidden className="size-6" />
+                <PlugIcon size={24} />
             </span>
         );
     }

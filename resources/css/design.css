@@ -239,15 +239,9 @@
     line-height: 1.25rem;
 }
 
-/* The outline and the filled icon lie on top of each other. */
 [data-slot='fill-icon'] {
-    display: inline-grid;
-    flex-shrink: 0;
-}
-
-[data-slot='fill-icon'] > span {
     display: inline-flex;
-    grid-area: 1 / 1;
+    flex-shrink: 0;
 }
 
 [data-slot='sidebar-menu-button'] [data-slot='fill-icon'] svg {

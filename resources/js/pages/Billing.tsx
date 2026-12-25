@@ -1,9 +1,9 @@
 import { Form } from '@inertiajs/react';
-import { AddIcon } from '@solar-icons/react/linear';
 import { type ReactElement, useId, useState } from 'react';
 
 import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
+import { PlusIcon } from '@/components/icons';
 import { StatusBadge } from '@/components/status-badge';
 import {
     AlertDialog,
@@ -279,7 +279,7 @@ export default function Billing({ budgets, keys, can_manage }: Props) {
                     <BudgetDialog
                         trigger={
                             <Button>
-                                <AddIcon data-icon="inline-start" />
+                                <PlusIcon data-icon="inline-start" />
                                 Set budget
                             </Button>
                         }

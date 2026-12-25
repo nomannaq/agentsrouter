@@ -1,7 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
-import { CheckIcon } from '@solar-icons/react/linear';
 
 import { FieldControl, FormField } from '@/components/form-field';
+import { CheckIcon } from '@/components/icons';
 import { RoleLabel } from '@/components/role-label';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';

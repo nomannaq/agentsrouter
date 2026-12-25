@@ -1,8 +1,8 @@
 import { Form, router } from '@inertiajs/react';
-import { MenuDotsIcon } from '@solar-icons/react/linear';
 import { useId, useRef, useState } from 'react';
 
 import { FormField } from '@/components/form-field';
+import { MoreIcon } from '@/components/icons';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -188,7 +188,7 @@ export function KeyActions({ saved, provider }: { saved: ProviderKey; provider?:
                     aria-label={`Actions for ${saved.provider_name}`}
                     disabled={updating}
                 >
-                    <MenuDotsIcon aria-hidden />
+                    <MoreIcon aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                     {provider && <DropdownMenuItem onClick={() => setReplaceOpen(true)}>Replace key</DropdownMenuItem>}

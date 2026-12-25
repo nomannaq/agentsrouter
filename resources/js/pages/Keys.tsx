@@ -1,11 +1,11 @@
 import { Form, router } from '@inertiajs/react';
-import { AddIcon } from '@solar-icons/react/linear';
 import { useEffect, useRef, useState } from 'react';
 
 import { CopyButton } from '@/components/copy-button';
 import { LastUsed } from '@/components/activity/last-used';
 import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
+import { PlusIcon } from '@/components/icons';
 import { AddressChoice, addressesData, EditAddresses, fromAnywhere, UsedFrom } from '@/components/keys/key-addresses';
 import { RevokeKey } from '@/components/keys/revoke-key';
 import {
@@ -94,7 +94,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                 {can_manage && (
                     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                         <DialogTrigger render={<Button />}>
-                            <AddIcon data-icon="inline-start" />
+                            <PlusIcon data-icon="inline-start" />
                             Create key
                         </DialogTrigger>
                         <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">

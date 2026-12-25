@@ -1,7 +1,6 @@
-import * as filled from '@solar-icons/react/bold';
-import { CheckIcon, CopyIcon } from '@solar-icons/react/linear';
 import { type ComponentProps, useState } from 'react';
 
+import { CheckIcon, CopyIcon } from '@/components/icons';
 import { FillIcon, Pop } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 
@@ -35,9 +34,7 @@ export function CopyButton({ text, what, label = 'Copy', ...props }: Props) {
             {...props}
         >
             <span data-icon={label ? 'inline-start' : undefined} className="inline-flex">
-                <Pop done={copied}>
-                    {copied ? <CheckIcon /> : <FillIcon outline={CopyIcon} filled={filled.CopyIcon} />}
-                </Pop>
+                <Pop done={copied}>{copied ? <CheckIcon /> : <FillIcon icon={CopyIcon} />}</Pop>
             </span>
             {label && (copied ? 'Copied' : label)}
         </Button>
