@@ -4,7 +4,7 @@ import { ProviderLogo } from '@/components/providers/provider';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatWhen } from '@/lib/dates';
 
-import { type Call, CallStatus, countedPrice, duration, failure } from './call';
+import { type Call, callRowId, CallStatus, countedPrice, duration, failure } from './call';
 
 /** Calls, newest first. link says how to open one. */
 export function CallTable({ calls, link }: { calls: Call[]; link: (call: Call) => InertiaLinkProps }) {
@@ -23,7 +23,7 @@ export function CallTable({ calls, link }: { calls: Call[]; link: (call: Call) =
             <TableBody>
                 {calls.map((call) => (
                     // The whole row opens the call: the link covers it.
-                    <TableRow key={call.id} className="relative">
+                    <TableRow key={call.id} id={callRowId(call.id)} className="relative">
                         <TableCell className="text-muted-foreground tabular-nums">
                             {formatWhen(call.created_at)}
                         </TableCell>

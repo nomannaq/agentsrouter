@@ -1,14 +1,13 @@
 import { Link } from '@inertiajs/react';
-import { motion } from 'motion/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
-import { ArrowLeftIcon, ChevronRightIcon, MaximizeIcon, XIcon } from '@/components/icons';
-import { MorphPanel } from '@/components/morph';
+import { ArrowLeftIcon, ChevronRightIcon, MaximizeIcon } from '@/components/icons';
+import { MorphPanel, MorphPanelBody, MorphPanelClose } from '@/components/morph';
 import { RegionBadge } from '@/components/region-badge';
 import { categoryNames, countTools, type ListedTool, ToolIcon, ToolLink, ToolPrice } from '@/components/tools/tool';
 import { type ShownTool, ToolDetails } from '@/components/tools/tool-details';
 import { Button } from '@/components/ui/button';
-import { DialogClose, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { KeyActions } from './dialogs';
@@ -100,12 +99,10 @@ function Contents({
                             <MaximizeIcon />
                         </Button>
                     )}
-                    <DialogClose render={<Button variant="ghost" size="icon-sm" />} aria-label="Close">
-                        <XIcon />
-                    </DialogClose>
+                    <MorphPanelClose />
                 </div>
             </header>
-            <View key={tool?.id}>
+            <MorphPanelBody key={tool?.id}>
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b p-3">
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         {saved ? (
@@ -132,23 +129,8 @@ function Contents({
                         ))}
                     </ul>
                 )}
-            </View>
+            </MorphPanelBody>
         </>
-    );
-}
-
-// What scrolls below the header. It takes the focus each time it changes, because the button that was clicked is gone,
-// and the arrow keys then scroll it.
-function View({ children }: { children: ReactNode }) {
-    const view = useRef<HTMLDivElement>(null);
-    useEffect(() => view.current?.focus({ preventScroll: true }), []);
-
-    return (
-        <div ref={view} tabIndex={-1} className="min-h-0 overflow-y-auto overscroll-contain">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                {children}
-            </motion.div>
-        </div>
     );
 }
 

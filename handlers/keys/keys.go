@@ -28,10 +28,12 @@ import (
 
 // listedKey is one row of the keys table. It has no hash.
 type listedKey struct {
-	ID            int64      `json:"id"`
-	Name          string     `json:"name"`
-	DisplayPrefix string     `json:"display_prefix"`
-	CreatedAt     time.Time  `json:"created_at"`
+	ID            int64     `json:"id"`
+	Name          string    `json:"name"`
+	DisplayPrefix string    `json:"display_prefix"`
+	CreatedAt     time.Time `json:"created_at"`
+	// CreatedByName is nil when that person's account was deleted.
+	CreatedByName *string    `json:"created_by_name"`
 	LastUsedAt    *time.Time `json:"last_used_at"`
 	RevokedAt     *time.Time `json:"revoked_at"`
 	// Only holds the kinds of tools it may use. Empty means every tool: Inertia
@@ -281,6 +283,7 @@ func listKeys(rows []accounts.Key) []listedKey {
 			Name:          row.Name,
 			DisplayPrefix: row.DisplayPrefix,
 			CreatedAt:     row.CreatedAt,
+			CreatedByName: row.CreatedByName,
 			LastUsedAt:    row.LastUsedAt,
 			RevokedAt:     row.RevokedAt,
 			Only:          row.Only,

@@ -2,12 +2,13 @@ import { Form } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
 import { FieldControl } from '@/components/form-field';
-import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
+import { MorphContent, MorphDescription, MorphTitle } from '@/components/morph';
 import { Reveal } from '@/components/motion';
+import type { Controlled } from '@/components/row-menu';
 import { ShortList } from '@/components/short-list';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DialogFooter, DialogHeader } from '@/components/ui/dialog';
+import { Dialog, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -89,50 +90,51 @@ export function AddressChoice({
     );
 }
 
-/** The button and dialog that change where one key may be used from. */
-export function EditAddresses({ id, name, addresses }: { id: number; name: string; addresses: string[] }) {
-    const [open, setOpen] = useState(false);
-    const [value, setValue] = useState(fromAnywhere);
+type Edited = { id: number; name: string; addresses: string[] };
 
-    function change(next: boolean) {
-        // Start from what is saved now, which someone else may have changed.
-        setValue({ anywhere: addresses.length === 0, typed: addresses.join('\n') });
-        setOpen(next);
-    }
+/** The dialog that changes where one key may be used from. */
+export function EditAddresses({ open, onOpenChange, finalFocus, ...edited }: Edited & Controlled) {
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <MorphContent finalFocus={finalFocus}>
+                <AddressesForm {...edited} onSaved={() => onOpenChange(false)} />
+            </MorphContent>
+        </Dialog>
+    );
+}
+
+// It exists only while the dialog is open, so it starts from what is saved then.
+function AddressesForm({ id, name, addresses, onSaved }: Edited & { onSaved: () => void }) {
+    const [value, setValue] = useState({ anywhere: addresses.length === 0, typed: addresses.join('\n') });
 
     return (
-        <Morph open={open} onOpenChange={change}>
-            <MorphTrigger render={<Button variant="ghost" size="sm" aria-label={`Edit addresses of ${name}`} />}>
-                Edit addresses
-            </MorphTrigger>
-            <MorphContent>
-                <DialogHeader>
-                    <MorphTitle className="wrap-anywhere">Addresses for {name}</MorphTitle>
-                    <MorphDescription>
-                        Changes apply from its next call. With a list, a stolen key doesn’t work from any other address.
-                    </MorphDescription>
-                </DialogHeader>
-                <Form
-                    action={`/keys/${id}`}
-                    method="patch"
-                    transform={() => addressesData(value)}
-                    options={{ preserveScroll: true }}
-                    onSuccess={() => setOpen(false)}
-                    className="grid gap-4"
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <AddressChoice value={value} onChange={setValue} error={errors.addresses} />
-                            <DialogFooter>
-                                <Button type="submit" disabled={processing}>
-                                    {processing && <Spinner data-icon="inline-start" />}
-                                    Save
-                                </Button>
-                            </DialogFooter>
-                        </>
-                    )}
-                </Form>
-            </MorphContent>
-        </Morph>
+        <>
+            <DialogHeader>
+                <MorphTitle className="wrap-anywhere">Addresses for {name}</MorphTitle>
+                <MorphDescription>
+                    Changes apply from its next call. With a list, a stolen key doesn’t work from any other address.
+                </MorphDescription>
+            </DialogHeader>
+            <Form
+                action={`/keys/${id}`}
+                method="patch"
+                transform={() => addressesData(value)}
+                options={{ preserveScroll: true }}
+                onSuccess={onSaved}
+                className="grid gap-4"
+            >
+                {({ errors, processing }) => (
+                    <>
+                        <AddressChoice value={value} onChange={setValue} error={errors.addresses} />
+                        <DialogFooter>
+                            <Button type="submit" disabled={processing}>
+                                {processing && <Spinner data-icon="inline-start" />}
+                                Save
+                            </Button>
+                        </DialogFooter>
+                    </>
+                )}
+            </Form>
+        </>
     );
 }

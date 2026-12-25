@@ -7,7 +7,8 @@ import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
 import { PlusIcon } from '@/components/icons';
 import { AddressChoice, addressesData, EditAddresses, fromAnywhere, UsedFrom } from '@/components/keys/key-addresses';
-import { RevokeKey } from '@/components/keys/revoke-key';
+import { KeyName } from '@/components/keys/key-name';
+import { ConfirmRevoke } from '@/components/keys/revoke-key';
 import {
     CanUse,
     EditTools,
@@ -18,6 +19,8 @@ import {
 } from '@/components/keys/tool-rules';
 import { accessTabs, PageTabs } from '@/components/page-tabs';
 import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
+import { Person } from '@/components/person';
+import { RowMenu } from '@/components/row-menu';
 import { StatusBadge } from '@/components/status-badge';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -39,6 +42,8 @@ type KeyRow = {
     name: string;
     display_prefix: string;
     created_at: string;
+    /** Null when that person's account was deleted. */
+    created_by_name: string | null;
     last_used_at: string | null;
     revoked_at: string | null;
     /** The kinds of tools it may use. Empty for every tool. */
@@ -155,11 +160,11 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                     <TableHeader>
                         <TableRow>
                             <TableHead>Name</TableHead>
-                            <TableHead>Key</TableHead>
-                            <TableHead>Can use</TableHead>
-                            <TableHead>Created</TableHead>
-                            <TableHead>Last used</TableHead>
                             <TableHead>Status</TableHead>
+                            <TableHead>Can use</TableHead>
+                            <TableHead>Last used</TableHead>
+                            <TableHead>Created</TableHead>
+                            <TableHead>Created by</TableHead>
                             {can_manage && (
                                 <TableHead>
                                     <span className="sr-only">Actions</span>
@@ -170,36 +175,55 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                     <TableBody>
                         {keys.map((key) => (
                             <TableRow key={key.id}>
-                                <TableCell>{key.name}</TableCell>
-                                <TableCell className="font-mono">
-                                    {key.display_prefix}
-                                    {'…'}
+                                <TableCell>
+                                    <KeyName name={key.name} code={`${key.display_prefix}…`} />
+                                </TableCell>
+                                <TableCell>
+                                    <StatusBadge status={key.revoked_at ? 'revoked' : 'active'} />
                                 </TableCell>
                                 <TableCell>
                                     <CanUse only={key.only} categories={categories} />
                                     <UsedFrom addresses={key.addresses} />
                                 </TableCell>
-                                <TableCell>{formatDay(key.created_at)}</TableCell>
-                                <TableCell>
+                                <TableCell className="text-muted-foreground">
                                     <LastUsed id={key.id} name={key.name} at={key.last_used_at} />
                                 </TableCell>
+                                <TableCell className="text-muted-foreground">{formatDay(key.created_at)}</TableCell>
                                 <TableCell>
-                                    <StatusBadge status={key.revoked_at ? 'revoked' : 'active'} />
+                                    <Person name={key.created_by_name} />
                                 </TableCell>
                                 {can_manage && (
                                     <TableCell className="text-right">
                                         {!key.revoked_at && (
-                                            <EditTools
-                                                id={key.id}
+                                            <RowMenu
                                                 name={key.name}
-                                                only={key.only}
-                                                categories={categories}
+                                                items={[
+                                                    {
+                                                        label: 'Edit tools',
+                                                        dialog: (controlled) => (
+                                                            <EditTools
+                                                                {...key}
+                                                                {...controlled}
+                                                                categories={categories}
+                                                            />
+                                                        ),
+                                                    },
+                                                    {
+                                                        label: 'Edit addresses',
+                                                        dialog: (controlled) => (
+                                                            <EditAddresses {...key} {...controlled} />
+                                                        ),
+                                                    },
+                                                    {
+                                                        label: 'Revoke',
+                                                        destructive: true,
+                                                        dialog: (controlled) => (
+                                                            <ConfirmRevoke {...key} {...controlled} />
+                                                        ),
+                                                    },
+                                                ]}
                                             />
                                         )}
-                                        {!key.revoked_at && (
-                                            <EditAddresses id={key.id} name={key.name} addresses={key.addresses} />
-                                        )}
-                                        {!key.revoked_at && <RevokeKey id={key.id} name={key.name} />}
                                     </TableCell>
                                 )}
                             </TableRow>

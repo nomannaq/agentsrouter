@@ -9,7 +9,7 @@ import { formatWhen } from '@/lib/dates';
 import { type Currency, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
-import { type Call, CallStatus, countedPrice, failure } from './call';
+import { type Call, callRowId, CallStatus, countedPrice, failure } from './call';
 
 /** A provider with its latest calls. The totals count all of them, one entry for each currency. */
 export type Group = {
@@ -93,7 +93,11 @@ function ProviderGroup({ group, link, more }: { group: Group } & Links) {
                 <div id={listId} className="border-t bg-muted/30">
                     <ul aria-label={`Latest ${provider_name} calls`} className="divide-y divide-border">
                         {calls.map((call) => (
-                            <li key={call.id} className={cn(columns, 'py-2.5 hover:bg-muted/50')}>
+                            <li
+                                key={call.id}
+                                id={callRowId(call.id)}
+                                className={cn(columns, 'py-2.5 hover:bg-muted/50')}
+                            >
                                 <div className="min-w-0 ps-7">
                                     <Link {...link(call)} className="font-medium after:absolute after:inset-0">
                                         {call.tool_name}

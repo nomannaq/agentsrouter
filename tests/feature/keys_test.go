@@ -33,6 +33,7 @@ func TestAnOwnerSeesOnlyTheirOrgsKeys(t *testing.T) {
 		AssertProp("can_manage", true).
 		AssertPropCount("keys", 1).
 		AssertProp("keys.0.name", "ci").
+		AssertProp("keys.0.created_by_name", owner.Name).
 		AssertDontSee("foreign-org-key")
 }
 

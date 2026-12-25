@@ -3,8 +3,11 @@ import { Form, usePoll } from '@inertiajs/react';
 import { LastUsed } from '@/components/activity/last-used';
 import { ConnectAgent, type ConnectedAgent } from '@/components/agents/connect-agent';
 import { EmptyState } from '@/components/empty-state';
+import { KeyName } from '@/components/keys/key-name';
 import { CanUse, EditTools, type ToolCategory } from '@/components/keys/tool-rules';
 import { accessTabs, PageTabs } from '@/components/page-tabs';
+import { Person } from '@/components/person';
+import { type Controlled, RowMenu } from '@/components/row-menu';
 import { TextLink } from '@/components/text-link';
 import {
     AlertDialog,
@@ -15,9 +18,7 @@ import {
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
-    AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDay } from '@/lib/dates';
@@ -76,11 +77,10 @@ function Connected({
                 <TableHeader>
                     <TableRow>
                         <TableHead>Name</TableHead>
-                        <TableHead>From</TableHead>
                         <TableHead>Can use</TableHead>
-                        <TableHead>Connected by</TableHead>
-                        <TableHead>Connected</TableHead>
                         <TableHead>Last used</TableHead>
+                        <TableHead>Connected</TableHead>
+                        <TableHead>Connected by</TableHead>
                         {canManage && (
                             <TableHead>
                                 <span className="sr-only">Actions</span>
@@ -91,25 +91,37 @@ function Connected({
                 <TableBody>
                     {agents.map((agent) => (
                         <TableRow key={agent.id}>
-                            <TableCell>{agent.name}</TableCell>
-                            <TableCell>{agent.host}</TableCell>
+                            <TableCell>
+                                <KeyName name={agent.name} code={agent.host} />
+                            </TableCell>
                             <TableCell>
                                 <CanUse only={agent.only} categories={categories} />
                             </TableCell>
-                            <TableCell>{agent.owner_name}</TableCell>
-                            <TableCell>{formatDay(agent.created_at)}</TableCell>
-                            <TableCell>
+                            <TableCell className="text-muted-foreground">
                                 <LastUsed id={agent.id} name={agent.name} at={agent.last_used_at} />
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">{formatDay(agent.created_at)}</TableCell>
+                            <TableCell>
+                                <Person name={agent.owner_name} />
                             </TableCell>
                             {canManage && (
                                 <TableCell className="text-right">
-                                    <EditTools
-                                        id={agent.id}
+                                    <RowMenu
                                         name={agent.name}
-                                        only={agent.only}
-                                        categories={categories}
+                                        items={[
+                                            {
+                                                label: 'Edit tools',
+                                                dialog: (controlled) => (
+                                                    <EditTools {...agent} {...controlled} categories={categories} />
+                                                ),
+                                            },
+                                            {
+                                                label: 'Disconnect',
+                                                destructive: true,
+                                                dialog: (controlled) => <Disconnect agent={agent} {...controlled} />,
+                                            },
+                                        ]}
                                     />
-                                    <Disconnect agent={agent} />
                                 </TableCell>
                             )}
                         </TableRow>
@@ -123,11 +135,10 @@ function Connected({
     );
 }
 
-function Disconnect({ agent }: { agent: ConnectedAgent }) {
+function Disconnect({ agent, open, onOpenChange, finalFocus }: { agent: ConnectedAgent } & Controlled) {
     return (
-        <AlertDialog>
-            <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>Disconnect</AlertDialogTrigger>
-            <AlertDialogContent>
+        <AlertDialog open={open} onOpenChange={onOpenChange}>
+            <AlertDialogContent finalFocus={finalFocus}>
                 <AlertDialogHeader>
                     <AlertDialogTitle>Disconnect {agent.name}?</AlertDialogTitle>
                     <AlertDialogDescription>
