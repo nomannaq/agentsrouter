@@ -279,6 +279,14 @@
     --role-dot: var(--success);
 }
 
+/* A status is only its word, in a box that fits it. */
+[data-slot='badge'][data-status] {
+    inline-size: fit-content;
+    block-size: 1.25rem;
+    padding-inline: 0.3125rem;
+    border-radius: 0;
+}
+
 [data-slot='badge']:is([data-status='pending'], [data-status='refused']) {
     --badge-fill: var(--warning-subtle);
     --badge-border: var(--warning-border);
@@ -291,13 +299,13 @@
     --badge-text: var(--success);
 }
 
-[data-slot='badge'][data-status='declined'] {
+[data-slot='badge']:is([data-status='declined'], [data-status='expired']) {
     --badge-fill: var(--destructive-subtle);
     --badge-border: var(--destructive-border);
     --badge-text: var(--destructive);
 }
 
-[data-slot='badge']:is([data-status='expired'], [data-status='disabled'], [data-status='deleted']) {
+[data-slot='badge']:is([data-status='disabled'], [data-status='deleted']) {
     --badge-text: var(--muted-foreground);
 }
 
@@ -468,6 +476,37 @@
         transition-duration: var(--duration-fast);
         transition-delay: 0s;
     }
+}
+
+/* A tooltip looks like our other popups. Its arrow is a turned square, with a border on the two sides that point out. */
+[data-slot='tooltip-content'] {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+    line-height: 1.25rem;
+}
+
+[data-slot='tooltip-content'] > [data-side] {
+    border: 0 solid var(--border);
+    border-radius: 0;
+    background-color: var(--popover);
+}
+
+[data-slot='tooltip-content'] > [data-side='top'] {
+    border-width: 0 1px 1px 0;
+}
+
+[data-slot='tooltip-content'] > [data-side='bottom'] {
+    border-width: 1px 0 0 1px;
+}
+
+[data-slot='tooltip-content'] > [data-side='right'] {
+    border-width: 0 0 1px 1px;
+}
+
+[data-slot='tooltip-content'] > [data-side='left'] {
+    border-width: 1px 1px 0 0;
 }
 
 /* Popups enter with ease-out; small ones fast, dialogs and sheets slower.

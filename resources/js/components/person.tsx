@@ -9,7 +9,9 @@ export function Person({ name }: { name: string | null }) {
     return (
         <span className="flex items-center gap-2">
             <Avatar size="sm" aria-hidden>
-                <AvatarFallback className="uppercase">{initials}</AvatarFallback>
+                <AvatarFallback className="bg-foreground font-medium text-background uppercase">
+                    {initials}
+                </AvatarFallback>
             </Avatar>
             {name}
         </span>

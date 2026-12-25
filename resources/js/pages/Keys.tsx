@@ -215,7 +215,11 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                         {keys.map((key) => (
                             <TableRow key={key.id}>
                                 <TableCell>
-                                    <KeyName name={key.name} code={`${key.display_prefix}…`} />
+                                    <KeyName
+                                        name={key.name}
+                                        code={`${key.display_prefix}…`}
+                                        hint="For security, we show a full key only once, when you create it. If you lost it, create a new one."
+                                    />
                                 </TableCell>
                                 <TableCell>
                                     <StatusBadge status={key.status} />
