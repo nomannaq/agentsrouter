@@ -71,7 +71,7 @@ func TestRefusedKeyUses(t *testing.T) {
 	f := newRefused(t)
 	f.refuse(t, "198.51.100.9")
 	first := f.uses(t)[0]
-	if first.Network != "198.51.100.9" || first.KeyID != f.key || first.KeyName != "ci" || first.Revoked || !first.FirstSeenAt.Equal(first.LastSeenAt) {
+	if first.Network != "198.51.100.9" || first.KeyID != f.key || first.KeyName != "ci" || first.Status != accounts.KeyStatusActive || !first.FirstSeenAt.Equal(first.LastSeenAt) {
 		t.Fatalf("%+v", first)
 	}
 
@@ -109,7 +109,7 @@ func TestRefusedKeyUses(t *testing.T) {
 	if err := f.svc.RevokeKey(f.client.Context(), f.org, f.user, f.key); err != nil {
 		t.Fatal(err)
 	}
-	if uses := f.uses(t); len(uses) != 1 || !uses[0].Revoked {
+	if uses := f.uses(t); len(uses) != 1 || uses[0].Status != accounts.KeyStatusDeleted {
 		t.Fatalf("after revoking: %+v", uses)
 	}
 }
@@ -132,11 +132,11 @@ func TestRefusedKeyUsesOfOtherKeysStayVisible(t *testing.T) {
 	if uses := f.uses(t); len(uses) != 11 || uses[10].KeyName != "stolen" {
 		t.Errorf("both keys: %+v", uses)
 	}
-	if err := f.svc.RevokeKey(ctx, f.org, f.user, f.key); err != nil {
+	if err := f.svc.DisableKey(ctx, f.org, f.user, f.key); err != nil {
 		t.Fatal(err)
 	}
-	if uses := f.uses(t); len(uses) != 11 || uses[0].KeyName != "stolen" {
-		t.Errorf("a revoked key comes last: %+v", uses)
+	if uses := f.uses(t); len(uses) != 11 || uses[0].KeyName != "stolen" || uses[1].Status != accounts.KeyStatusDisabled {
+		t.Errorf("a disabled key comes last: %+v", uses)
 	}
 }
 

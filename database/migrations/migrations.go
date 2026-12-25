@@ -46,4 +46,5 @@ var All = []db.Migration{
 	{Name: "2026_12_24_050048_add_allowed_addresses_to_api_keys", Run: addAllowedAddressesToApiKeys},
 	{Name: "2026_12_24_150700_create_refused_key_uses_table", Run: createRefusedKeyUsesTable},
 	{Name: "2026_12_24_150701_add_list_changes_to_audit_events", Run: addListChangesToAuditEvents},
+	{Name: "2026_12_25_120000_add_state_to_api_keys", Run: addStateToApiKeys},
 }

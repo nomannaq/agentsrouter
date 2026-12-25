@@ -1,13 +1,14 @@
 import { router } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
-import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
+import { MorphContent, MorphDescription, MorphTitle } from '@/components/morph';
 import { Reveal } from '@/components/motion';
+import type { Controlled } from '@/components/row-menu';
 import { ShortList } from '@/components/short-list';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DialogFooter, DialogHeader } from '@/components/ui/dialog';
+import { Dialog, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -90,29 +91,24 @@ export function ToolChoice({
     );
 }
 
-/** The button and dialog that change what one key or agent may use. */
-export function EditTools({
-    id,
-    name,
-    only,
-    categories,
-}: {
-    id: number;
-    name: string;
-    only: string[];
-    categories: ToolCategory[];
-}) {
-    const [open, setOpen] = useState(false);
-    const [rules, setRules] = useState(everyTool);
+type Edited = { id: number; name: string; only: string[]; categories: ToolCategory[] };
+
+/** The dialog that changes what one key or agent may use. */
+export function EditTools({ open, onOpenChange, finalFocus, ...edited }: Edited & Controlled) {
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <MorphContent finalFocus={finalFocus}>
+                <ToolsForm {...edited} onSaved={() => onOpenChange(false)} />
+            </MorphContent>
+        </Dialog>
+    );
+}
+
+// It exists only while the dialog is open, so it starts from what is saved then.
+function ToolsForm({ id, name, only, categories, onSaved }: Edited & { onSaved: () => void }) {
+    const [rules, setRules] = useState({ every: only.length === 0, chosen: only });
     const [error, setError] = useState<string>();
     const [saving, setSaving] = useState(false);
-
-    function change(next: boolean) {
-        // Start from what is saved now, which someone else may have changed.
-        setRules({ every: only.length === 0, chosen: only });
-        setError(undefined);
-        setOpen(next);
-    }
 
     function save() {
         router.patch(`/keys/${id}/tools`, toolRulesData(rules), {
@@ -120,32 +116,27 @@ export function EditTools({
             preserveState: true,
             onStart: () => setSaving(true),
             onFinish: () => setSaving(false),
-            onSuccess: () => setOpen(false),
+            onSuccess: onSaved,
             onError: (errors) => setError(errors.categories ?? errors.tools),
         });
     }
 
     return (
-        <Morph open={open} onOpenChange={change}>
-            <MorphTrigger render={<Button variant="ghost" size="sm" aria-label={`Edit tools of ${name}`} />}>
-                Edit tools
-            </MorphTrigger>
-            <MorphContent>
-                <DialogHeader>
-                    <MorphTitle className="wrap-anywhere">Tools for {name}</MorphTitle>
-                    <MorphDescription>
-                        Changes apply from its next call. When it can read someone’s account, that person also decides
-                        under <TextLink href="/tools/apps">Apps</TextLink> whether it may send data out.
-                    </MorphDescription>
-                </DialogHeader>
-                <ToolChoice categories={categories} rules={rules} onChange={setRules} error={error} />
-                <DialogFooter>
-                    <Button disabled={saving} onClick={save}>
-                        {saving && <Spinner data-icon="inline-start" />}
-                        Save
-                    </Button>
-                </DialogFooter>
-            </MorphContent>
-        </Morph>
+        <>
+            <DialogHeader>
+                <MorphTitle className="wrap-anywhere">Tools for {name}</MorphTitle>
+                <MorphDescription>
+                    Changes apply from its next call. When it can read someone’s account, that person also decides under{' '}
+                    <TextLink href="/tools/apps">Apps</TextLink> whether it may send data out.
+                </MorphDescription>
+            </DialogHeader>
+            <ToolChoice categories={categories} rules={rules} onChange={setRules} error={error} />
+            <DialogFooter>
+                <Button disabled={saving} onClick={save}>
+                    {saving && <Spinner data-icon="inline-start" />}
+                    Save
+                </Button>
+            </DialogFooter>
+        </>
     );
 }

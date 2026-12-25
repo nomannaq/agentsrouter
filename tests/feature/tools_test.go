@@ -327,7 +327,7 @@ func TestToolCallTruncatesArgumentErrorDetailAtUTF8Boundary(t *testing.T) {
 func TestToolCallRequiresValidAPIKey(t *testing.T) {
 	f, _ := invalidToolRequestFixture(t, toolProvider())
 	assertToolError(t, f.client.PostJSON(toolPath, nil), http.StatusUnauthorized, "missing_api_key", "Missing API key.")
-	assertToolError(t, f.client.WithToken("invalid").PostJSON(toolPath, nil), http.StatusUnauthorized, "invalid_api_key", "Invalid API key.")
+	assertToolError(t, f.client.WithToken("invalid").PostJSON(toolPath, nil), http.StatusUnauthorized, "invalid_api_key", "Invalid API key. It may have been disabled or deleted, or have expired.")
 }
 
 func TestToolCallRejectsOversizedRequest(t *testing.T) {

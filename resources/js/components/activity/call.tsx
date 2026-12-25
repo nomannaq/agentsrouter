@@ -54,6 +54,9 @@ const reasons: Record<Exclude<Call['outcome'], 'completed'>, { short: string; lo
     },
 };
 
+/** The id of a call's row, which its panel grows out of. */
+export const callRowId = (id: number) => `call-${id}`;
+
 /** We turned the call away ourselves, before sending it. */
 export function refused({ outcome }: Call) {
     return outcome === 'no_provider_key' || outcome === 'over_budget' || outcome === 'not_allowed';

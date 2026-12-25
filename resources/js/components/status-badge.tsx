@@ -14,7 +14,8 @@ const statuses = {
     declined: { label: 'Declined', Icon: XCircleIcon },
     expired: { label: 'Expired', Icon: HistoryIcon },
     refused: { label: 'Refused', Icon: ForbiddenIcon },
-    revoked: { label: 'Revoked', Icon: MinusCircleIcon },
+    disabled: { label: 'Disabled', Icon: MinusCircleIcon },
+    deleted: { label: 'Deleted', Icon: XCircleIcon },
 };
 
 export function StatusBadge({ status, label }: { status: keyof typeof statuses; label?: string }) {

@@ -1,5 +1,6 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { Popover } from '@base-ui/react/popover';
+import { motion } from 'motion/react';
 import {
     type ComponentProps,
     type CSSProperties,
@@ -16,6 +17,7 @@ import { XIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogOverlay,
@@ -174,6 +176,32 @@ function PanelPopup({ from, children }: { from: string; children: ReactNode }) {
         >
             {children}
         </DialogPrimitive.Popup>
+    );
+}
+
+/**
+ * What scrolls below the panel's header. It takes the focus when it appears, so the arrow keys scroll it. Give it a key
+ * when its content can change, because the button that was clicked is then gone.
+ */
+export function MorphPanelBody({ children }: { children: ReactNode }) {
+    const body = useRef<HTMLDivElement>(null);
+    useEffect(() => body.current?.focus({ preventScroll: true }), []);
+
+    return (
+        <div ref={body} tabIndex={-1} className="min-h-0 overflow-y-auto overscroll-contain">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                {children}
+            </motion.div>
+        </div>
+    );
+}
+
+/** Closes the panel, from its header. */
+export function MorphPanelClose() {
+    return (
+        <DialogClose render={<Button variant="ghost" size="icon-sm" />} aria-label="Close">
+            <XIcon />
+        </DialogClose>
     );
 }
 

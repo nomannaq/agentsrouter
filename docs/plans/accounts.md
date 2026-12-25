@@ -29,7 +29,7 @@ Unique `(org_id, user_id)`. Deleted with the user or the org.
 One pending invitation per `(org_id, email)`: a partial unique index `where state = 'pending'`.
 Accepting needs a logged-in user whose **verified** email equals the invitation's email; holding the link isn't enough, since links get forwarded. Inviting gives the same answer whether or not the email has an account, so the form can't be used to find out who has one. A guest opening the link is shown only the step that works for the invited email (log in, or create an account), and never the email or the org; sign-up already reveals whether an email is taken, so this adds nothing for an attacker.
 
-**api_keys**: `id`, `org_id`, `name`, `display_prefix` (`ar_live_K7Q2`), `hash` (unique), `hash_version`, `created_by`, `created_at`, `last_used_at`, `expires_at` (nullable), `revoked_at` (one-way).
+**api_keys**: `id`, `org_id`, `name`, `display_prefix` (`ar_live_K7Q2`), `hash` (unique), `hash_version`, `created_by`, `created_at`, `last_used_at`, `expires_at` (nullable), `state` (`active`, `disabled`, `revoked`), `revoked_at` (set exactly when revoked).
 
 **audit_events**: `id`, `org_id`, `actor_user_id` (nullable; no `actor_key_id` yet, because nothing changes accounts with an API key), `action` (enum with `CHECK`; the action implies the target, so there is no `target_type`), `target_id`, `role` (nullable, the same values as a membership), `created_at`. IDs only: no names, emails, IP addresses or content. A name or label is joined when the log is read, and is not stored. Retention to decide.
 
@@ -45,7 +45,7 @@ Create:
 
 Authenticate, on every `/v1` request:
 1. Reject at once if the prefix or checksum is wrong, with no database query.
-2. Look up by `hash` where `revoked_at is null`, the key hasn't expired, and its org isn't deleted. The lookup is by hash, so there's no secret to compare in constant time.
+2. Look up by `hash` where `state = 'active'`, the key hasn't expired, and its org isn't deleted. The lookup is by hash, so there's no secret to compare in constant time.
 3. Failed attempts are throttled per IP address before the lookup. The checksum is no defence here: anyone can compute a CRC32, so an attacker can make keys that pass it and force a lookup each time.
 4. Update `last_used_at` at most once a minute, with one conditional `UPDATE`.
 5. Return the org ID and key ID. `api.Key` puts them on the request.

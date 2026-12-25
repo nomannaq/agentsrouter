@@ -75,7 +75,7 @@ func refusedKeys(ctx context.Context, orgID int64) ([]warning, error) {
 	seen := map[int64]bool{}
 	found := []warning{}
 	for _, use := range uses {
-		if use.Revoked || seen[use.KeyID] || use.LastSeenAt.Before(since) {
+		if use.Status != accounts.KeyStatusActive || seen[use.KeyID] || use.LastSeenAt.Before(since) {
 			continue
 		}
 		seen[use.KeyID] = true
@@ -90,10 +90,10 @@ func usedBudgets(ctx context.Context, orgID int64, keys []accounts.Key) ([]warni
 	if err != nil {
 		return nil, err
 	}
-	// A revoked key makes no more calls, so its budget doesn't matter.
+	// A key that doesn't work makes no calls, so its budget doesn't matter.
 	owners := map[int64]string{0: "the workspace"}
 	for _, key := range keys {
-		if key.RevokedAt == nil {
+		if key.Status(date.Now(ctx)) == accounts.KeyStatusActive {
 			owners[key.ID] = "“" + key.Label() + "”"
 		}
 	}

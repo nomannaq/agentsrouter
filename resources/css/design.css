@@ -297,7 +297,7 @@
     --badge-text: var(--destructive);
 }
 
-[data-slot='badge']:is([data-status='expired'], [data-status='revoked']) {
+[data-slot='badge']:is([data-status='expired'], [data-status='disabled'], [data-status='deleted']) {
     --badge-text: var(--muted-foreground);
 }
 

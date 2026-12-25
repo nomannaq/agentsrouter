@@ -102,7 +102,7 @@ func TestHomeWarns(t *testing.T) {
 	// Members don't see addresses being tried, here or on Security.
 	client.NewBrowser().ActingAs(&member).Get("/home").AssertPropCount("attention", 2).AssertDontSee("“ci” was used")
 
-	// A week later the attempt is only on Security. A revoked key doesn't matter at all.
+	// A week later the attempt is only on Security. A key that doesn't work doesn't matter at all.
 	client.Travel(7*24*time.Hour + time.Minute)
 	as.Get("/home").AssertDontSee("“ci” was used")
 }

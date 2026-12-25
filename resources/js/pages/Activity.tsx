@@ -2,15 +2,21 @@ import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { type FormEvent, useEffect } from 'react';
 
 import type { Call } from '@/components/activity/call';
-import { CallSheet, type ShownCall } from '@/components/activity/call-sheet';
+import { CallPanel, type ShownCall } from '@/components/activity/call-panel';
 import { CallTable } from '@/components/activity/call-table';
 import { type Group, ProviderGroups } from '@/components/activity/provider-groups';
 import { EmptyState } from '@/components/empty-state';
-import { XCircleIcon } from '@/components/icons';
+import { ChevronRightIcon, XCircleIcon } from '@/components/icons';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { type Currency, formatMoney } from '@/lib/money';
 
 type Range = '24h' | '7d' | '30d';
@@ -146,7 +152,7 @@ export default function Activity({ calls, totals, groups, call, filters, provide
                     )}
                 </nav>
             )}
-            <CallSheet
+            <CallPanel
                 call={call}
                 onClose={() =>
                     router.replace<Props>({
@@ -178,19 +184,27 @@ function Choice({
     const names = new Map(options.map(({ id, name }) => [String(id), name]));
 
     return (
-        <Select value={value} onValueChange={(next) => onChange(next || null)}>
-            <SelectTrigger aria-label={label} className="max-w-56">
-                <SelectValue>{(chosen: string) => names.get(chosen) ?? all}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-                {all && <SelectItem value="">{all}</SelectItem>}
-                {[...names].map(([id, name]) => (
-                    <SelectItem key={id} value={id}>
-                        {name}
-                    </SelectItem>
-                ))}
-            </SelectContent>
-        </Select>
+        <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" className="max-w-56" />}>
+                <span className="sr-only">{label}: </span>
+                <span className="truncate">{names.get(value) ?? all}</span>
+                <ChevronRightIcon data-icon="inline-end" className="rotate-90 text-muted-foreground" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-auto max-w-72">
+                <DropdownMenuRadioGroup value={value} onValueChange={(next: string) => onChange(next || null)}>
+                    {all && (
+                        <DropdownMenuRadioItem value="" closeOnClick>
+                            {all}
+                        </DropdownMenuRadioItem>
+                    )}
+                    {[...names].map(([id, name]) => (
+                        <DropdownMenuRadioItem key={id} value={id} closeOnClick>
+                            <span className="truncate">{name}</span>
+                        </DropdownMenuRadioItem>
+                    ))}
+                </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
 

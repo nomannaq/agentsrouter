@@ -138,7 +138,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.RedirectRoute("dashboard")
 	}
 
-	inertia.Flash(r, "status", "Member removed. Their API keys were revoked.")
+	inertia.Flash(r, "status", "Member removed. Their API keys were deleted.")
 
 	return web.RedirectRoute("members")
 }

@@ -15,7 +15,7 @@ const keyStatuses = {
     unverified: { status: 'pending', label: 'Saved', detail: 'Not yet verified' },
     active: { status: 'active', label: 'Verified' },
     invalid: { status: 'declined', label: 'Rejected', detail: 'By provider' },
-    disabled: { status: 'revoked', label: 'Disabled' },
+    disabled: { status: 'disabled', label: 'Disabled' },
 } as const;
 
 /** A provider with its tools and the workspace's key. Without `provider` it left the catalog, and only the key remains. */
