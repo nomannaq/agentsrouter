@@ -1,11 +1,11 @@
 import { Link, usePoll } from '@inertiajs/react';
-import { AddIcon, CheckCircleIcon, CircleIcon, DangerTriangleIcon } from '@solar-icons/react/linear';
 import type { ReactNode } from 'react';
 
 import type { Call } from '@/components/activity/call';
 import { CallTable } from '@/components/activity/call-table';
 import { ConnectAgent } from '@/components/agents/connect-agent';
 import { CopyCode } from '@/components/copy-code';
+import { CheckCircleIcon, CircleIcon, PlusIcon, WarningIcon } from '@/components/icons';
 import { Pop } from '@/components/motion';
 import { ProviderLogo } from '@/components/providers/provider';
 import { type CatalogProvider, ProviderAccess } from '@/components/providers/provider-access';
@@ -73,7 +73,7 @@ export default function Home(props: Props) {
                 </p>
                 {can_connect && (
                     <Button nativeButton={false} render={<Link href="/keys/agents" />}>
-                        <AddIcon data-icon="inline-start" />
+                        <PlusIcon data-icon="inline-start" />
                         Connect an agent
                     </Button>
                 )}
@@ -111,7 +111,7 @@ function Attention({ warnings }: { warnings: Warning[] }) {
             <ul className="surface-frame divide-y bg-card text-sm">
                 {warnings.map((warning) => (
                     <li key={warning.text} className="flex items-start gap-2 px-3 py-2.5">
-                        <DangerTriangleIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+                        <WarningIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
                         <span className="min-w-0 flex-1 wrap-anywhere">{warning.text}</span>
                         <TextLink href={warning.href} className="shrink-0">
                             {warning.action}

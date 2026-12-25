@@ -13,7 +13,7 @@ export function EmptyState({ title, description, className, children }: EmptySta
     return (
         <div
             className={cn(
-                'flex min-h-48 flex-1 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dotted border-foreground/20 p-6 text-center text-balance',
+                'flex min-h-48 flex-1 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dotted border-foreground/20 p-6 text-center text-balance',
                 className,
             )}
         >

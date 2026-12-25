@@ -1,20 +1,13 @@
 import { router } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
+import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
 import { Reveal } from '@/components/motion';
 import { ShortList } from '@/components/short-list';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import { DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -133,17 +126,17 @@ export function EditTools({
     }
 
     return (
-        <Dialog open={open} onOpenChange={change}>
-            <DialogTrigger render={<Button variant="ghost" size="sm" aria-label={`Edit tools of ${name}`} />}>
+        <Morph open={open} onOpenChange={change}>
+            <MorphTrigger render={<Button variant="ghost" size="sm" aria-label={`Edit tools of ${name}`} />}>
                 Edit tools
-            </DialogTrigger>
-            <DialogContent>
+            </MorphTrigger>
+            <MorphContent>
                 <DialogHeader>
-                    <DialogTitle className="wrap-anywhere">Tools for {name}</DialogTitle>
-                    <DialogDescription>
+                    <MorphTitle className="wrap-anywhere">Tools for {name}</MorphTitle>
+                    <MorphDescription>
                         Changes apply from its next call. When it can read someone’s account, that person also decides
                         under <TextLink href="/tools/apps">Apps</TextLink> whether it may send data out.
-                    </DialogDescription>
+                    </MorphDescription>
                 </DialogHeader>
                 <ToolChoice categories={categories} rules={rules} onChange={setRules} error={error} />
                 <DialogFooter>
@@ -152,7 +145,7 @@ export function EditTools({
                         Save
                     </Button>
                 </DialogFooter>
-            </DialogContent>
-        </Dialog>
+            </MorphContent>
+        </Morph>
     );
 }

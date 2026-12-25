@@ -55,11 +55,7 @@ export function AppSidebar() {
                                             isActive={isActive(url, item.url)}
                                             render={<Link href={item.url} prefetch />}
                                         >
-                                            <FillIcon
-                                                outline={item.icon}
-                                                filled={item.filled}
-                                                on={isActive(url, item.url)}
-                                            />
+                                            <FillIcon icon={item.icon} on={isActive(url, item.url)} />
                                             <span>{item.title}</span>
                                         </SidebarMenuButton>
                                     </SidebarMenuItem>

@@ -30,6 +30,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                             label="New password"
                             name="password"
                             type="password"
+                            minLength={8}
                             autoComplete="new-password"
                             required
                             autoFocus

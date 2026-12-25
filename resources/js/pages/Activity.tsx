@@ -4,7 +4,9 @@ import { type FormEvent, useEffect } from 'react';
 import type { Call } from '@/components/activity/call';
 import { CallSheet, type ShownCall } from '@/components/activity/call-sheet';
 import { CallTable } from '@/components/activity/call-table';
+import { type Group, ProviderGroups } from '@/components/activity/provider-groups';
 import { EmptyState } from '@/components/empty-state';
+import { XCircleIcon } from '@/components/icons';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,15 +18,19 @@ type Option = { id: number | string; name: string };
 type Totals = { currency: Currency; calls: number; failed: number; counted_micro: number };
 
 type Props = {
-    calls: { data: Call[]; next_cursor: string | null; prev_cursor: string | null };
+    /** The calls to the chosen provider. Null when none is, because then they are grouped. */
+    calls: { data: Call[]; next_cursor: string | null; prev_cursor: string | null } | null;
     /** One entry for each currency, because they can't be added up. */
     totals: Totals[];
+    /** The providers with their latest calls. Empty when one provider is chosen. */
+    groups: Group[];
     /** The opened call. Null when none is, or when the workspace has no such call. */
     call: ShownCall | null;
     /** key is 0 and provider empty when they don't filter. call is 0 when none is asked for. */
     filters: { range: Range; failed: boolean; key: number; provider: string; call: number };
+    /** The name of the chosen provider. */
+    provider: string;
     keys: Option[];
-    providers: Option[];
 };
 
 const ranges: Record<Range, string> = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days' };
@@ -46,7 +52,7 @@ function useHref() {
     };
 }
 
-export default function Activity({ calls, totals, call, filters, keys, providers }: Props) {
+export default function Activity({ calls, totals, groups, call, filters, provider, keys }: Props) {
     const { url } = usePage();
     const href = useHref();
     const newest = !new URLSearchParams(url.split('?')[1]).has('cursor');
@@ -54,10 +60,17 @@ export default function Activity({ calls, totals, call, filters, keys, providers
 
     // Only the newest calls change. The list also stays still while someone reads one.
     const live = newest && call == null;
-    const { start, stop } = usePoll(5000, { only: ['calls', 'totals'] }, { autoStart: false });
+    const { start, stop } = usePoll(5000, { only: ['calls', 'totals', 'groups'] }, { autoStart: false });
     useEffect(() => (live ? start() : stop()), [live, start, stop]);
     // A refresh still under way when the address changes would bring back the previous list.
     useEffect(() => () => router.cancelAll({ sync: false, prefetch: false }), [url]);
+
+    const openCall = (id: number) => ({
+        href: href({ call: String(id) }),
+        only: ['call', 'filters'],
+        preserveState: true,
+        preserveScroll: true,
+    });
 
     function filter(name: string, value: string | null) {
         router.get(
@@ -70,8 +83,8 @@ export default function Activity({ calls, totals, call, filters, keys, providers
     return (
         <>
             <p className="max-w-prose text-sm text-muted-foreground">
-                Every call your agents and API keys made, whether it worked, and what it counted against your budgets.
-                New calls appear by themselves.
+                The calls your agents and API keys made to each provider, whether they worked, and what they counted
+                against your budgets. New calls appear by themselves.
             </p>
             <div className="grid gap-3">
                 <div className="dashboard-toolbar">
@@ -89,13 +102,6 @@ export default function Activity({ calls, totals, call, filters, keys, providers
                             options={keys}
                             onChange={(key) => filter('key', key)}
                         />
-                        <Choice
-                            label="Provider"
-                            all="All providers"
-                            value={filters.provider}
-                            options={providers}
-                            onChange={(provider) => filter('provider', provider)}
-                        />
                         <Button
                             variant={filters.failed ? 'secondary' : 'outline'}
                             aria-pressed={filters.failed}
@@ -103,25 +109,33 @@ export default function Activity({ calls, totals, call, filters, keys, providers
                         >
                             Failed only
                         </Button>
+                        {provider && (
+                            <Button
+                                variant="secondary"
+                                aria-label={`${provider}, show every provider`}
+                                onClick={() => filter('provider', null)}
+                            >
+                                {provider}
+                                <XCircleIcon data-icon="inline-end" />
+                            </Button>
+                        )}
                     </div>
                     <FindCall missing={filters.call !== 0 && call == null ? filters.call : 0} />
                 </div>
                 <Summary totals={totals} />
             </div>
-            {calls.data.length === 0 ? (
+            {(calls?.data ?? groups).length === 0 ? (
                 <NoCalls filtered={filtered} newest={newest} range={filters.range} />
+            ) : calls ? (
+                <CallTable calls={calls.data} link={(call) => openCall(call.id)} />
             ) : (
-                <CallTable
-                    calls={calls.data}
-                    link={(call) => ({
-                        href: href({ call: String(call.id) }),
-                        only: ['call', 'filters'],
-                        preserveState: true,
-                        preserveScroll: true,
-                    })}
+                <ProviderGroups
+                    groups={groups}
+                    link={(call) => openCall(call.id)}
+                    more={(id) => href({ provider: id, cursor: null, call: null })}
                 />
             )}
-            {(!newest || calls.next_cursor) && (
+            {calls && (!newest || calls.next_cursor) && (
                 <nav aria-label="Pages" className="flex flex-wrap justify-end gap-2">
                     {!newest && <PageLink href={href({ cursor: null, call: null })}>Newest</PageLink>}
                     {!newest && calls.prev_cursor && (

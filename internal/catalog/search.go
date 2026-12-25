@@ -25,6 +25,9 @@ func ValidQuery(q string) bool {
 	return utf8.ValidString(q) && utf8.RuneCountInString(q) <= MaxQuery
 }
 
+// ValidID reports whether text from outside can be the ID of a provider or tool.
+func ValidID(id string) bool { return idPattern.MatchString(id) }
+
 // Match is a tool and the provider offering it.
 type Match struct {
 	Provider Provider

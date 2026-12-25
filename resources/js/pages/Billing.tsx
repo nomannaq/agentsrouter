@@ -1,9 +1,10 @@
 import { Form } from '@inertiajs/react';
-import { AddIcon } from '@solar-icons/react/linear';
 import { type ReactElement, useId, useState } from 'react';
 
 import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
+import { PlusIcon } from '@/components/icons';
+import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
 import { StatusBadge } from '@/components/status-badge';
 import {
     AlertDialog,
@@ -17,15 +18,7 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import { DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -66,17 +59,17 @@ function BudgetDialog({ trigger, keys, budget }: { trigger: ReactElement; keys: 
     const names = new Map([['0', 'Workspace'], ...keys.map((key) => [String(key.id), key.name] as const)]);
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger render={trigger} />
-            <DialogContent>
+        <Morph open={open} onOpenChange={setOpen}>
+            <MorphTrigger render={trigger} />
+            <MorphContent primary={!budget}>
                 <DialogHeader>
-                    <DialogTitle>
+                    <MorphTitle>
                         {budget ? `${ownerName(budget)} budget in ${budget.currency}` : 'Set a budget'}
-                    </DialogTitle>
-                    <DialogDescription>
+                    </MorphTitle>
+                    <MorphDescription>
                         The most that can be spent each month. Calls that don't fit are refused before they reach the
                         provider. 0 stops every paid call.
-                    </DialogDescription>
+                    </MorphDescription>
                 </DialogHeader>
                 <Form action="/billing/budgets" method="post" className="grid gap-4" onSuccess={() => setOpen(false)}>
                     {({ errors, processing }) => (
@@ -132,10 +125,16 @@ function BudgetDialog({ trigger, keys, budget }: { trigger: ReactElement; keys: 
                                 id={`${id}-limit`}
                                 label="Monthly limit"
                                 name="limit"
+                                type="number"
                                 inputMode="decimal"
+                                min={0}
+                                max={1_000_000}
+                                step={0.01}
+                                // Scrolling over a focused number field would change the amount unnoticed.
+                                onWheel={(event) => event.currentTarget.blur()}
+                                className="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                                 autoComplete="off"
                                 required
-                                maxLength={20}
                                 autoFocus
                                 defaultValue={budget?.limit_micro == null ? undefined : decimal(budget.limit_micro)}
                                 error={errors.limit ?? (budget && (errors.api_key_id ?? errors.currency))}
@@ -149,8 +148,8 @@ function BudgetDialog({ trigger, keys, budget }: { trigger: ReactElement; keys: 
                         </>
                     )}
                 </Form>
-            </DialogContent>
-        </Dialog>
+            </MorphContent>
+        </Morph>
     );
 }
 
@@ -279,7 +278,7 @@ export default function Billing({ budgets, keys, can_manage }: Props) {
                     <BudgetDialog
                         trigger={
                             <Button>
-                                <AddIcon data-icon="inline-start" />
+                                <PlusIcon data-icon="inline-start" />
                                 Set budget
                             </Button>
                         }

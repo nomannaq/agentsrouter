@@ -1,11 +1,11 @@
 import { Form, router } from '@inertiajs/react';
-import { AddIcon } from '@solar-icons/react/linear';
 import { useEffect, useRef, useState } from 'react';
 
 import { CopyButton } from '@/components/copy-button';
 import { LastUsed } from '@/components/activity/last-used';
 import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
+import { PlusIcon } from '@/components/icons';
 import { AddressChoice, addressesData, EditAddresses, fromAnywhere, UsedFrom } from '@/components/keys/key-addresses';
 import { RevokeKey } from '@/components/keys/revoke-key';
 import {
@@ -17,6 +17,7 @@ import {
     toolRulesData,
 } from '@/components/keys/tool-rules';
 import { accessTabs, PageTabs } from '@/components/page-tabs';
+import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
 import { StatusBadge } from '@/components/status-badge';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,6 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -92,17 +92,17 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                     <TextLink href="/keys/agents">Agents</TextLink>. A new key is shown only once.
                 </p>
                 {can_manage && (
-                    <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                        <DialogTrigger render={<Button />}>
-                            <AddIcon data-icon="inline-start" />
+                    <Morph open={createOpen} onOpenChange={setCreateOpen}>
+                        <MorphTrigger render={<Button />}>
+                            <PlusIcon data-icon="inline-start" />
                             Create key
-                        </DialogTrigger>
-                        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">
+                        </MorphTrigger>
+                        <MorphContent primary>
                             <DialogHeader>
-                                <DialogTitle>Create key</DialogTitle>
-                                <DialogDescription>
+                                <MorphTitle>Create key</MorphTitle>
+                                <MorphDescription>
                                     Name it so you can tell it apart later, and choose what it may use and from where.
-                                </DialogDescription>
+                                </MorphDescription>
                             </DialogHeader>
                             <Form
                                 action="/keys"
@@ -144,8 +144,8 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                     </>
                                 )}
                             </Form>
-                        </DialogContent>
-                    </Dialog>
+                        </MorphContent>
+                    </Morph>
                 )}
             </div>
             {keys.length === 0 ? (

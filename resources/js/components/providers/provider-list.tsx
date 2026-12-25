@@ -1,11 +1,10 @@
-import { Link } from '@inertiajs/react';
-import { AltArrowRightIcon } from '@solar-icons/react/linear';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 
-import { Reveal } from '@/components/motion';
+import { LayersIcon } from '@/components/icons';
 import { RegionBadge } from '@/components/region-badge';
 import { StatusBadge } from '@/components/status-badge';
-import { type ListedTool, ToolIcon, ToolPrice } from '@/components/tools/tool';
+import { categoryNames, countTools, type ListedTool } from '@/components/tools/tool';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 import { KeyActions } from './dialogs';
@@ -28,18 +27,38 @@ export type ProviderRow = {
     saved?: ProviderKey;
 };
 
-/** Providers that open to show their tools. */
-export function ProviderList({ rows, canManage }: { rows: ProviderRow[]; canManage: boolean }) {
+/** The id of a provider's row, which the panel grows out of. */
+export const providerRowId = (id: string) => `provider-${id}`;
+
+// The heading row and the providers share these columns.
+const columns =
+    'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_7rem]';
+
+/** Providers that open in a panel to show their tools. */
+export function ProviderList({
+    rows,
+    canManage,
+    onOpen,
+}: {
+    rows: ProviderRow[];
+    canManage: boolean;
+    onOpen: (id: string) => void;
+}) {
     const id = useId();
 
     return (
         <section aria-labelledby={id} className="surface-frame bg-card">
-            <h2 id={id} className="rounded-t-xl border-b bg-muted/50 px-3 py-2 text-sm font-medium">
-                Providers <span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
-            </h2>
+            <div className={cn(columns, 'border-b bg-muted/50 py-2')}>
+                <h2 id={id} className="text-sm font-medium">
+                    Providers <span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+                </h2>
+                <span aria-hidden className="hidden text-xs text-muted-foreground sm:block">
+                    Access
+                </span>
+            </div>
             <ul className="divide-y divide-border">
                 {rows.map((row) => (
-                    <ProviderItem key={row.id} row={row} canManage={canManage} />
+                    <ProviderItem key={row.id} row={row} canManage={canManage} onOpen={onOpen} />
                 ))}
             </ul>
         </section>
@@ -47,103 +66,81 @@ export function ProviderList({ rows, canManage }: { rows: ProviderRow[]; canMana
 }
 
 // The whole row opens the provider: the button covers it, and the action sits above the button.
-function ProviderItem({ row, canManage }: { row: ProviderRow; canManage: boolean }) {
-    const { id, name, provider, tools, saved } = row;
-    const [open, setOpen] = useState(false);
-    const listId = useId();
-    const categories = [...new Set(tools.map(({ category }) => category.label))].sort();
-
+function ProviderItem({
+    row: { id, name, provider, tools, saved },
+    canManage,
+    onOpen,
+}: {
+    row: ProviderRow;
+    canManage: boolean;
+    onOpen: (id: string) => void;
+}) {
     return (
-        <li className="group">
-            <div
-                className={cn(
-                    'relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem]',
-                    provider && 'hover:bg-muted/50',
-                    !open && 'group-last:rounded-b-xl',
-                )}
-            >
-                <div className="flex min-w-0 items-center gap-3">
-                    <AltArrowRightIcon
-                        aria-hidden
-                        className={cn(
-                            'size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
-                            open && 'rotate-90',
-                            !provider && 'invisible',
+        <li id={providerRowId(id)} className={cn(columns, 'relative py-3', provider && 'hover:bg-muted/50')}>
+            <div className="flex min-w-0 items-center gap-3">
+                <ProviderLogo id={id} name={name} />
+                <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium wrap-break-word">
+                        {provider ? (
+                            <button
+                                type="button"
+                                aria-haspopup="dialog"
+                                onClick={() => onOpen(id)}
+                                className="flex cursor-pointer items-center gap-2 text-left after:absolute after:inset-0"
+                            >
+                                {name}
+                                <ToolCount tools={tools} />
+                            </button>
+                        ) : (
+                            name
                         )}
-                    />
-                    <ProviderLogo id={id} name={name} />
-                    <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium wrap-break-word">
-                            {provider ? (
-                                <button
-                                    type="button"
-                                    aria-expanded={open}
-                                    aria-controls={open ? listId : undefined}
-                                    onClick={() => setOpen(!open)}
-                                    className="cursor-pointer text-left after:absolute after:inset-0"
-                                >
-                                    {name}
-                                </button>
-                            ) : (
-                                name
-                            )}
-                            {provider && <RegionBadge region={provider.data_region} />}
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                            {provider
-                                ? `${tools.length} ${tools.length === 1 ? 'tool' : 'tools'} · ${categories.join(', ')}`
-                                : 'No longer available'}
-                        </p>
+                        {provider && <RegionBadge region={provider.data_region} />}
                     </div>
-                </div>
-                <div className="order-last col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground empty:hidden sm:order-none sm:col-span-1 sm:empty:block">
-                    {saved && <KeyStatus saved={saved} />}
-                </div>
-                <div className="relative justify-self-end">
-                    {saved && canManage ? (
-                        <KeyActions saved={saved} provider={provider} />
-                    ) : (
-                        provider && !saved && <ProviderAccess provider={provider} canManage={canManage} />
-                    )}
+                    <p className="text-xs text-muted-foreground">
+                        {provider ? categoryNames(tools) : 'No longer available'}
+                    </p>
                 </div>
             </div>
-            <Reveal show={open}>
-                <ul id={listId} aria-label={`${name} tools`} className="divide-y divide-border border-t bg-muted/30">
-                    {tools.map((tool) => (
-                        <li
-                            key={tool.id}
-                            className="relative grid gap-x-4 gap-y-1 py-2.5 ps-10 pe-3 hover:bg-muted/50 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-                        >
-                            <div className="flex min-w-0 items-center gap-3">
-                                <ToolIcon tool={tool} />
-                                <div className="grid min-w-0 gap-0.5">
-                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                        <Link
-                                            href={`/tools/${id}/${tool.id}`}
-                                            className="text-sm font-medium after:absolute after:inset-0"
-                                        >
-                                            {tool.name}
-                                        </Link>
-                                        {categories.length > 1 && (
-                                            <span className="text-xs text-muted-foreground">{tool.category.label}</span>
-                                        )}
-                                    </div>
-                                    <p className="text-sm text-muted-foreground">{tool.description}</p>
-                                </div>
-                            </div>
-                            {/* On a phone the price goes below, in line with the name. */}
-                            <div className="ps-11 sm:ps-0">
-                                <ToolPrice tool={tool} />
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            </Reveal>
+            {/* On a phone only a saved key gets this line: Connect already says that something is needed. */}
+            <div
+                className={cn(
+                    'order-last col-span-2 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:order-none sm:col-span-1 sm:flex',
+                    saved ? 'flex' : 'hidden',
+                )}
+            >
+                {saved ? <KeyStatus saved={saved} /> : provider?.uses_account ? 'Your account' : 'Your own key'}
+            </div>
+            <div className="relative justify-self-end">
+                {saved && canManage ? (
+                    <KeyActions saved={saved} provider={provider} />
+                ) : (
+                    provider && !saved && <ProviderAccess provider={provider} canManage={canManage} />
+                )}
+            </div>
         </li>
     );
 }
 
-function KeyStatus({ saved }: { saved: ProviderKey }) {
+// Part of the row's button, so a click on it opens the provider too.
+function ToolCount({ tools }: { tools: ListedTool[] }) {
+    return (
+        <Tooltip>
+            <TooltipTrigger
+                render={
+                    <span className="relative z-10 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-normal text-muted-foreground tabular-nums hover:bg-muted hover:text-foreground" />
+                }
+            >
+                <LayersIcon aria-hidden />
+                <span aria-hidden>{tools.length}</span>
+                <span className="sr-only">{countTools(tools)}</span>
+            </TooltipTrigger>
+            <TooltipContent>{countTools(tools)}</TooltipContent>
+        </Tooltip>
+    );
+}
+
+/** The state of a saved key. In full it also says when it was used and how it starts. */
+export function KeyStatus({ saved, full = false }: { saved: ProviderKey; full?: boolean }) {
     const state = keyStatuses[saved.state];
 
     return (
@@ -156,11 +153,15 @@ function KeyStatus({ saved }: { saved: ProviderKey }) {
             ) : (
                 'detail' in state && <span>{state.detail}</span>
             )}
-            <span>{saved.last_used_at ? `Last used ${formatLastUsed(saved.last_used_at)}` : 'Never used'}</span>
-            {saved.hint && (
-                <span>
-                    Key <span className="font-mono">{saved.hint}</span>
-                </span>
+            {full && (
+                <>
+                    <span>{saved.last_used_at ? `Last used ${formatLastUsed(saved.last_used_at)}` : 'Never used'}</span>
+                    {saved.hint && (
+                        <span>
+                            Key <span className="font-mono">{saved.hint}</span>
+                        </span>
+                    )}
+                </>
             )}
         </>
     );

@@ -1,6 +1,6 @@
 import { Form, Link, usePage } from '@inertiajs/react';
-import { CheckIcon, Logout2Icon } from '@solar-icons/react/linear';
 
+import { CheckIcon, SignOutIcon } from '@/components/icons';
 import { TextLink } from '@/components/text-link';
 import { RoleBadge } from '@/components/role-label';
 import { Button } from '@/components/ui/button';
@@ -131,7 +131,7 @@ function WrongAccount({ email }: { email: string }) {
                             {processing ? (
                                 <Spinner data-icon="inline-start" />
                             ) : (
-                                <Logout2Icon data-icon="inline-start" />
+                                <SignOutIcon data-icon="inline-start" />
                             )}
                             Sign out and switch account
                         </Button>

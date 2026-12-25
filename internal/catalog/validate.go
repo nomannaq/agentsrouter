@@ -28,7 +28,7 @@ func (v *problems) add(format string, args ...any) {
 
 func validate(file string, p Provider, now time.Time) []error {
 	v := problems{scope: file}
-	if !idPattern.MatchString(p.ID) || file != p.ID+".yaml" {
+	if !ValidID(p.ID) || file != p.ID+".yaml" {
 		v.add("invalid provider id or filename")
 	}
 	if blank(p.Name) || blank(p.Homepage) {
@@ -95,7 +95,7 @@ func validate(file string, p Provider, now time.Time) []error {
 	seen := map[string]bool{}
 	for _, t := range p.Tools {
 		v.scope = file + " tool " + t.ID
-		if !idPattern.MatchString(t.ID) || seen[t.ID] {
+		if !ValidID(t.ID) || seen[t.ID] {
 			v.add("invalid or duplicate tool id")
 		}
 		seen[t.ID] = true

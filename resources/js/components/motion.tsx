@@ -1,14 +1,7 @@
-import type { IconProps } from '@solar-icons/react/lib/types';
 import { AnimatePresence, hover, motion, MotionConfig, useAnimate, useReducedMotion } from 'motion/react';
-import {
-    type ComponentType,
-    type ReactNode,
-    type RefObject,
-    useEffect,
-    useLayoutEffect,
-    useRef,
-    useState,
-} from 'react';
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+import type { Icon } from '@/components/icons';
 
 // The timings of design.css, in seconds: --duration-base with --ease-out, and --duration-fast to leave.
 const enter = { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as const;
@@ -70,24 +63,22 @@ export function Pop({ done, children }: { done: boolean; children: ReactNode }) 
  * or reaches it with the keyboard. It stays filled when it is on: the current page, a chosen filter.
  */
 export function FillIcon({
-    outline: Outline,
-    filled: Filled,
+    icon: Icon,
     on = false,
     ...props
 }: {
-    outline: ComponentType<IconProps>;
-    filled: ComponentType<IconProps>;
+    icon: Icon;
     on?: boolean;
     className?: string;
     'data-icon'?: string;
 }) {
-    const icon = useRef<HTMLSpanElement>(null);
+    const box = useRef<HTMLSpanElement>(null);
     const [hovered, setHovered] = useState(false);
     const [focused, setFocused] = useState(false);
     const full = on || hovered || focused;
 
     useEffect(() => {
-        const control = icon.current?.closest<HTMLElement>('a, button, [role^=menuitem]');
+        const control = box.current?.closest<HTMLElement>('a, button, [role^=menuitem]');
         if (!control) return;
         const onFocus = () => setFocused(control.matches(':focus-visible'));
         const onBlur = () => setFocused(false);
@@ -105,14 +96,8 @@ export function FillIcon({
     }, []);
 
     return (
-        <span ref={icon} aria-hidden data-slot="fill-icon" {...props}>
-            {/* The outline fades too, because it would show through the gaps of the filled icon. */}
-            <motion.span initial={false} animate={{ opacity: full ? 0 : 1 }}>
-                <Outline />
-            </motion.span>
-            <motion.span initial={false} animate={{ opacity: full ? 1 : 0 }}>
-                <Filled />
-            </motion.span>
+        <span ref={box} aria-hidden data-slot="fill-icon" {...props}>
+            <Icon active={full} />
         </span>
     );
 }

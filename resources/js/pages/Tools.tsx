@@ -1,25 +1,29 @@
-import { Link, router, usePage } from '@inertiajs/react';
-import * as filled from '@solar-icons/react/bold';
-import { PlugCircleIcon } from '@solar-icons/react/linear';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { CategoryFilter, type CountedCategory } from '@/components/category-filter';
+import { PlugIcon } from '@/components/icons';
 import { FillIcon } from '@/components/motion';
 import { RequestProvider } from '@/components/providers/dialogs';
 import { ProviderLogo, type ProviderKey } from '@/components/providers/provider';
 import { type CatalogProvider, ProviderAccess, useKeyCheckPoll } from '@/components/providers/provider-access';
-import { ProviderList, type ProviderRow } from '@/components/providers/provider-list';
+import { ProviderList, type ProviderRow, providerRowId } from '@/components/providers/provider-list';
+import { ProviderPanel } from '@/components/providers/provider-panel';
 import { EmptyState } from '@/components/empty-state';
 import { EuFlag, RegionBadge } from '@/components/region-badge';
 import { PageTabs, toolsTabs } from '@/components/page-tabs';
-import { type ListedTool, ToolPrice } from '@/components/tools/tool';
+import { countTools, type ListedTool, ToolLink, ToolPrice } from '@/components/tools/tool';
+import type { ShownTool } from '@/components/tools/tool-details';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
-type Filters = { q: string; category: string; connected: boolean; eu: boolean };
+/** provider and tool are what the panel shows, and empty when it is closed. They don't narrow the list. */
+type Filters = { q: string; category: string; connected: boolean; eu: boolean; provider: string; tool: string };
 
 type Props = {
+    /** The open tool. Null when none is. */
+    tool: ShownTool | null;
     tools: ListedTool[];
     /** How many tools match when no category is chosen. */
     total: number;
@@ -31,8 +35,8 @@ type Props = {
     can_manage: boolean;
 };
 
-// The filters live in the URL, so a view can be shared and survives a reload.
-function visit({ q, category, connected, eu }: Filters) {
+// The filters and what is open live in the URL, so a view can be shared and survives a reload.
+function visit({ q, category, connected, eu, provider, tool }: Filters) {
     router.get(
         '/tools',
         // One letter is never searched for, so show everything until there are two.
@@ -41,12 +45,19 @@ function visit({ q, category, connected, eu }: Filters) {
             ...(category && { category }),
             ...(connected && { connected: 'true' }),
             ...(eu && { eu: 'true' }),
+            ...(provider && { provider }),
+            ...(tool && { tool }),
         },
-        { preserveState: true, preserveScroll: true, replace: true, only: ['tools', 'total', 'categories', 'filters'] },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            only: ['tool', 'tools', 'total', 'categories', 'filters'],
+        },
     );
 }
 
-export default function Tools({ tools, total, categories, providers, keys, filters, can_manage }: Props) {
+export default function Tools({ tool, tools, total, categories, providers, keys, filters, can_manage }: Props) {
     const { flash } = usePage();
     // What was chosen last. The props lag behind it until the server answers.
     const [chosen, setChosen] = useState(filters);
@@ -69,7 +80,8 @@ export default function Tools({ tools, total, categories, providers, keys, filte
     );
 
     function change(next: Partial<Filters>, delay = 0) {
-        const all = { ...chosen, ...next };
+        // A filter changes the list, so what was open doesn't come back with it.
+        const all = { ...chosen, provider: '', tool: '', ...next };
         setChosen(all);
         clearTimeout(timer.current);
         timer.current = setTimeout(() => visit(all), delay);
@@ -77,6 +89,27 @@ export default function Tools({ tools, total, categories, providers, keys, filte
 
     // Without a search or category, people look around by provider. With one they compare tools, best match first.
     const browsing = !filters.q.trim() && !filters.category;
+    const rows = browsing ? providerRows(tools, providers, keys, filters) : [];
+
+    // The panel opens at once with what the list knows. The rest of a tool follows from the server.
+    function openPanel() {
+        const provider = providers[chosen.provider];
+        const row = rows.find(({ id }) => id === chosen.provider);
+        const isChosen = ({ provider_id, id }: ListedTool) => provider_id === chosen.provider && id === chosen.tool;
+        const details = tool && isChosen(tool) ? tool : undefined;
+        const listed = details ?? tools.find(isChosen);
+        if (!provider || !(row || listed)) return null;
+
+        return {
+            provider,
+            saved: keys.find(({ provider_id }) => provider_id === chosen.provider),
+            tools: row?.tools,
+            tool: listed,
+            details,
+            from: row || !listed ? providerRowId(chosen.provider) : toolRowId(listed),
+        };
+    }
+    const openTool = (opened: ListedTool) => change({ provider: opened.provider_id, tool: opened.id });
 
     return (
         <>
@@ -121,12 +154,7 @@ export default function Tools({ tools, total, categories, providers, keys, filte
                             aria-pressed={chosen.connected}
                             onClick={() => change({ connected: !chosen.connected })}
                         >
-                            <FillIcon
-                                outline={PlugCircleIcon}
-                                filled={filled.PlugCircleIcon}
-                                on={chosen.connected}
-                                data-icon="inline-start"
-                            />
+                            <FillIcon icon={PlugIcon} on={chosen.connected} data-icon="inline-start" />
                             Connected only
                         </Button>
                     </div>
@@ -141,12 +169,12 @@ export default function Tools({ tools, total, categories, providers, keys, filte
                 )}
             </div>
             <p aria-live="polite" className="sr-only">
-                {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
+                {countTools(tools)}
             </p>
             {tools.length === 0 ? (
                 <NoTools filters={filters} />
             ) : browsing ? (
-                <ProviderList rows={providerRows(tools, providers, keys, filters)} canManage={can_manage} />
+                <ProviderList rows={rows} canManage={can_manage} onOpen={(provider) => change({ provider })} />
             ) : (
                 <ToolList
                     title={(filters.category && tools[0].category.label) || 'Best matches'}
@@ -154,8 +182,15 @@ export default function Tools({ tools, total, categories, providers, keys, filte
                     providers={providers}
                     canManage={can_manage}
                     showCategory={!filters.category}
+                    onOpen={openTool}
                 />
             )}
+            <ProviderPanel
+                open={openPanel()}
+                canManage={can_manage}
+                onTool={(opened) => (opened ? openTool(opened) : change({ provider: chosen.provider }))}
+                onClose={() => change({})}
+            />
         </>
     );
 }
@@ -221,18 +256,20 @@ function ToolList({
     providers,
     canManage,
     showCategory = false,
+    onOpen,
 }: {
     title: string;
     tools: ListedTool[];
     providers: Record<string, CatalogProvider>;
     canManage: boolean;
     showCategory?: boolean;
+    onOpen: (tool: ListedTool) => void;
 }) {
     const id = useId();
 
     return (
         <section aria-labelledby={id} className="surface-frame bg-card">
-            <div className={cn(columns, 'rounded-t-xl border-b bg-muted/50 py-2')}>
+            <div className={cn(columns, 'border-b bg-muted/50 py-2')}>
                 <h2 id={id} className="text-sm font-medium">
                     {title} <span className="font-normal text-muted-foreground tabular-nums">{tools.length}</span>
                 </h2>
@@ -248,6 +285,7 @@ function ToolList({
                         provider={providers[tool.provider_id]}
                         canManage={canManage}
                         showCategory={showCategory}
+                        onOpen={onOpen}
                     />
                 ))}
             </ul>
@@ -255,30 +293,30 @@ function ToolList({
     );
 }
 
+/** The id of a tool's row, which the panel grows out of. */
+const toolRowId = ({ provider_id, id }: ListedTool) => `tool-${provider_id}-${id}`;
+
 // The whole row opens the tool: the link covers it, and the action sits above the link.
 function ToolRow({
     tool,
     provider,
     canManage,
     showCategory,
+    onOpen,
 }: {
     tool: ListedTool;
     provider: CatalogProvider;
     canManage: boolean;
     showCategory: boolean;
+    onOpen: (tool: ListedTool) => void;
 }) {
     return (
-        <li className={cn(columns, 'relative py-2.5 last:rounded-b-xl hover:bg-muted/50')}>
+        <li id={toolRowId(tool)} className={cn(columns, 'relative py-2.5 hover:bg-muted/50')}>
             <div className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1">
                 <ProviderLogo id={provider.id} name={provider.name} />
                 <div className="grid min-w-0 gap-0.5">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <Link
-                            href={`/tools/${provider.id}/${tool.id}`}
-                            className="text-sm font-medium after:absolute after:inset-0"
-                        >
-                            {tool.name}
-                        </Link>
+                        <ToolLink tool={tool} onOpen={onOpen} />
                         <span className="text-sm">{provider.name}</span>
                         {showCategory && <span className="text-xs text-muted-foreground">{tool.category.label}</span>}
                         <RegionBadge region={provider.data_region} />

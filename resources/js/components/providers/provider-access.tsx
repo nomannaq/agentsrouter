@@ -1,7 +1,7 @@
 import { Link, usePoll } from '@inertiajs/react';
-import { CheckCircleIcon, ClockCircleIcon } from '@solar-icons/react/linear';
 import { useEffect } from 'react';
 
+import { CheckCircleIcon, ClockIcon } from '@/components/icons';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -27,7 +27,7 @@ export type CatalogProvider = {
 /** Whether calls can use the provider, and what to do when they can't. */
 export function ProviderAccess({ provider, canManage }: { provider: CatalogProvider; canManage: boolean }) {
     if (provider.connected) {
-        const Icon = provider.checking ? ClockCircleIcon : CheckCircleIcon;
+        const Icon = provider.checking ? ClockIcon : CheckCircleIcon;
 
         // Text and not a badge: "Connected" doesn't fit one, and it repeats on every tool of the provider.
         return (
@@ -67,6 +67,26 @@ export function ProviderAccess({ provider, canManage }: { provider: CatalogProvi
     }
 
     return <Connect provider={provider} />;
+}
+
+/** What is still missing before a call works. */
+export function ProviderNeeds({ provider, canManage }: { provider: CatalogProvider; canManage: boolean }) {
+    if (!provider.uses_account && provider.connected) return null;
+
+    return (
+        <p className="max-w-prose text-sm text-muted-foreground">
+            {provider.uses_account ? (
+                <>
+                    Calls read the {provider.name} account of the person who made the API key or connected the agent,
+                    and only if they allowed it. <TextLink href="/tools/apps">Choose which may use yours</TextLink>
+                </>
+            ) : canManage ? (
+                `Calls need your own ${provider.name} key.`
+            ) : (
+                `Calls need a ${provider.name} key. Ask an owner or admin of this workspace to connect it.`
+            )}
+        </p>
+    );
 }
 
 /** Reloads these props until the provider has checked the saved key. */

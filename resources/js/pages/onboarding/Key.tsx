@@ -1,9 +1,9 @@
 import { Form, Link, usePoll } from '@inertiajs/react';
-import { CheckCircleIcon } from '@solar-icons/react/linear';
 
 import { ConnectAgent, type ConnectedAgent } from '@/components/agents/connect-agent';
 import { CopyButton } from '@/components/copy-button';
 import { FieldControl, FormField } from '@/components/form-field';
+import { CheckCircleIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
