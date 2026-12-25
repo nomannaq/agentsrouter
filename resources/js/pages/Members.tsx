@@ -5,6 +5,7 @@ import { FieldControl, FormField } from '@/components/form-field';
 import { MoreIcon, SendIcon, SignOutIcon, UserMinusIcon, UserPlusIcon, XCircleIcon } from '@/components/icons';
 import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
 import { FillIcon } from '@/components/motion';
+import { PersonAvatar } from '@/components/person';
 import { RoleBadge, RoleIcon, RoleLabel } from '@/components/role-label';
 import { StatusBadge } from '@/components/status-badge';
 import {
@@ -201,8 +202,13 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                         return (
                             <TableRow key={member.user_id}>
                                 <TableCell className="leading-5 wrap-anywhere whitespace-normal">
-                                    <div className="font-medium">{member.name}</div>
-                                    <div className="text-xs text-muted-foreground">{member.email}</div>
+                                    <div className="flex items-center gap-2">
+                                        <PersonAvatar name={member.name} />
+                                        <div className="min-w-0">
+                                            <div className="font-medium">{member.name}</div>
+                                            <div className="text-xs text-muted-foreground">{member.email}</div>
+                                        </div>
+                                    </div>
                                 </TableCell>
                                 <TableCell>
                                     <RoleBadge role={member.role} />

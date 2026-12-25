@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { FormField } from '@/components/form-field';
 import { PlusIcon, SignOutIcon } from '@/components/icons';
 import { FillIcon } from '@/components/motion';
+import { PersonAvatar } from '@/components/person';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -76,8 +77,7 @@ export function WorkspaceMenu({ user, orgs, current }: { user: User; orgs: OrgSu
                     <DropdownMenuContent side="top" className="**:[[role^=menuitem]]:py-1.5">
                         <div className="flex items-center gap-2 px-1.5 py-1 text-[0.8125rem] text-muted-foreground">
                             <span className="min-w-0 flex-1 truncate">{user.email}</span>
-                            {/* The browser gets no user id (see share()); the email is just as stable. */}
-                            <GradientAvatar seed={user.email} size={24} pattern="dither" />
+                            <PersonAvatar name={user.name} />
                         </div>
                         <DropdownMenuSeparator />
                         <DropdownMenuRadioGroup
