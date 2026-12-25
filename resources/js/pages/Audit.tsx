@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { EmptyState } from '@/components/empty-state';
+import { Person } from '@/components/person';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { type Currency, formatMoney } from '@/lib/money';
 import { roleLabel } from '@/lib/roles';
@@ -180,11 +181,7 @@ export default function Audit({ events }: Props) {
                             <TableRow key={event.id}>
                                 <TableCell>{formatWhen(event.created_at)}</TableCell>
                                 <TableCell>
-                                    {event.actor_name == null ? (
-                                        <span className="text-muted-foreground">a deleted user</span>
-                                    ) : (
-                                        event.actor_name
-                                    )}
+                                    <Person name={event.actor_name} />
                                 </TableCell>
                                 <TableCell className="min-w-64 whitespace-normal">{describe(event)}</TableCell>
                             </TableRow>
