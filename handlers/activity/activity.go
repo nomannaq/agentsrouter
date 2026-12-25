@@ -292,7 +292,7 @@ func total(t relay.CallTotals) Totals {
 	return Totals{Currency: t.Currency, Calls: t.Calls, Failed: t.Failed, CountedMicro: t.Counted}
 }
 
-// keyOptions keeps revoked keys, because their calls are still listed.
+// keyOptions keeps deleted keys and disconnected apps, because their calls are still listed.
 func keyOptions(keys []accounts.Key) []option {
 	options := make([]option, 0, len(keys))
 	for _, key := range keys {
@@ -311,5 +311,5 @@ func revokedSuffix(kind accounts.KeyKind) string {
 		return ", disconnected"
 	}
 
-	return ", revoked"
+	return ", deleted"
 }

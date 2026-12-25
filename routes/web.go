@@ -142,6 +142,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/keys", keys.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("create-key"))
 		route.Patch("/keys/{id}", keys.Update).Where("id", routing.Number)
+		route.Patch("/keys/{id}/enabled", keys.Switch).Where("id", routing.Number)
 		route.Delete("/keys/{id}", keys.Destroy)
 		route.Get("/keys/agents", agents.Index).Name("agents").WithHead(head.Head{Title: "Agents"})
 		route.Delete("/keys/agents/{id}", agents.Destroy).Where("id", routing.Number)

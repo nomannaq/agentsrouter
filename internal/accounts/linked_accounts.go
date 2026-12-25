@@ -280,7 +280,7 @@ func (s *Service) LinkedProviders(ctx context.Context, orgID, keyID int64) ([]st
 		var err error
 		ids, err = db.Select[string](ctx, `
 			select provider_id from linked_accounts `+usableByKey+`
-			where linked_accounts.org_id = ? and api_keys.id = ? and state = ?
+			where linked_accounts.org_id = ? and api_keys.id = ? and linked_accounts.state = ?
 			order by provider_id`, orgID, keyID, string(LinkedAccountActive))
 		return err
 	})
@@ -475,7 +475,7 @@ const usableByKey = `
 		and api_keys.id = linked_account_keys.api_key_id
 		and api_keys.created_by = linked_accounts.user_id`
 
-const linkedAccountColumns = `linked_accounts.id, linked_accounts.org_id, user_id, provider_id, state,
+const linkedAccountColumns = `linked_accounts.id, linked_accounts.org_id, user_id, provider_id, linked_accounts.state,
 	credential_revision, access_expires_at, kid, ciphertext, key_version`
 
 type linkedAccountRow struct {

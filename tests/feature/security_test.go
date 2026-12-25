@@ -21,7 +21,7 @@ func TestKeysUsedFromTheWrongAddressAreOnTheSecurityPage(t *testing.T) {
 
 	as := client.NewBrowser().ActingAs(&owner)
 	as.Get("/security").AssertInertia("Security").AssertPropCount("refused", 2).
-		AssertProp("refused.0.key_name", "ci").AssertProp("refused.0.revoked", false).AssertSee("198.51.100.9").AssertSee("192.0.2.1")
+		AssertProp("refused.0.key_name", "ci").AssertProp("refused.0.status", "active").AssertSee("198.51.100.9").AssertSee("192.0.2.1")
 
 	member := join(t, client, orgID, accounts.RoleMember)
 	client.NewBrowser().ActingAs(&member).Get("/security").AssertOK().
@@ -29,9 +29,9 @@ func TestKeysUsedFromTheWrongAddressAreOnTheSecurityPage(t *testing.T) {
 	outsider, _ := tests.VerifiedUser(t, client)
 	client.NewBrowser().ActingAs(&outsider).Get("/security").AssertPropCount("refused", 0)
 
-	// Revoking from there returns there.
+	// Deleting from there returns there.
 	as.WithoutRedirects().From("/security").Delete(fmt.Sprintf("/keys/%d", id)).AssertRedirect("/security")
-	as.Get("/security").AssertProp("refused.0.revoked", true)
+	as.Get("/security").AssertProp("refused.0.status", "deleted")
 }
 
 func TestTheAuditLogSaysWhatAKeyWasLimitedTo(t *testing.T) {

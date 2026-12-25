@@ -209,7 +209,7 @@ function BudgetsTable({ budgets, keys, can_manage }: Props) {
                         <TableCell>
                             <span className="flex items-center gap-2">
                                 {ownerName(budget)}
-                                {budget.key_revoked && <StatusBadge status="revoked" />}
+                                {budget.key_revoked && <StatusBadge status="deleted" label="Removed" />}
                             </span>
                         </TableCell>
                         <TableCell>{budget.currency}</TableCell>

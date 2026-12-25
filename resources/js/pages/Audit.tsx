@@ -90,7 +90,11 @@ function describe(event: AuditEvent): ReactNode {
         case 'key.created':
             return <>created API key {named(event.target_label, 'a deleted key')}</>;
         case 'key.revoked':
-            return <>revoked API key {named(event.target_label, 'a deleted key')}</>;
+            return <>deleted API key {named(event.target_label, 'a deleted key')}</>;
+        case 'key.disabled':
+            return <>disabled API key {named(event.target_label, 'a deleted key')}</>;
+        case 'key.enabled':
+            return <>enabled API key {named(event.target_label, 'a deleted key')}</>;
         case 'key.tools_changed':
             if (event.list) return describeList(event.list, event.target_label, 'use every tool');
             return <>changed which tools {named(event.target_label, 'a deleted key')} may use</>;

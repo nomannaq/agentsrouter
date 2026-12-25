@@ -97,8 +97,8 @@ func (s *Service) RemoveMember(ctx context.Context, orgID int64, actor Actor, us
 			return err
 		}
 		if _, err := db.Exec(ctx, `
-			update api_keys set revoked_at = ?
-			where org_id = ? and created_by = ? and revoked_at is null`, date.Now(ctx), orgID, userID); err != nil {
+			update api_keys set state = 'revoked', revoked_at = ?
+			where org_id = ? and created_by = ? and state = any(?)`, date.Now(ctx), orgID, userID, keyFrom(KeyRevoked)); err != nil {
 			return err
 		}
 		n, err := execCount(ctx, `delete from memberships where org_id = ? and user_id = ?`, orgID, userID)

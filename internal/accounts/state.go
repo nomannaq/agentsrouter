@@ -59,6 +59,47 @@ func invitationFrom(to InvitationState) []string {
 	return from
 }
 
+// KeyState is where an API key or connected app is in its lifecycle. The
+// api_keys check allows these values. Expiring isn't a state: nothing happens
+// at that moment, so expires_at alone decides it (see Key.Status).
+type KeyState string
+
+const (
+	KeyActive KeyState = "active"
+	// KeyDisabled means someone turned the key off, and can turn it on again. An app can't be.
+	KeyDisabled KeyState = "disabled"
+	// KeyRevoked is what people see as a deleted key or a disconnected app. The
+	// row stays, because calls and the audit log refer to it.
+	KeyRevoked KeyState = "revoked"
+)
+
+var keyTransitions = map[KeyState][]KeyState{
+	KeyActive:   {KeyDisabled, KeyRevoked},
+	KeyDisabled: {KeyActive, KeyRevoked},
+	KeyRevoked:  {},
+}
+
+// ParseKeyState checks a state read from outside the program.
+func ParseKeyState(s string) (KeyState, error) {
+	switch state := KeyState(s); state {
+	case KeyActive, KeyDisabled, KeyRevoked:
+		return state, nil
+	default:
+		return "", fmt.Errorf("accounts: parse key state: %q", s)
+	}
+}
+
+// keyFrom lists the states that may move to the target state.
+func keyFrom(to KeyState) []string {
+	var from []string
+	for state, next := range keyTransitions {
+		if slices.Contains(next, to) {
+			from = append(from, string(state))
+		}
+	}
+	return from
+}
+
 // ProviderKeyState is where a stored provider key is in its lifecycle.
 // The provider_keys check allows these values.
 type ProviderKeyState string

@@ -48,8 +48,10 @@ type Key struct {
 	CreatedByName *string    `db:"created_by_name"`
 	CreatedAt     time.Time  `db:"created_at"`
 	LastUsedAt    *time.Time `db:"last_used_at"`
+	State         KeyState   `db:"state"`
 	ExpiresAt     *time.Time `db:"expires_at"`
-	RevokedAt     *time.Time `db:"revoked_at"`
+	// RevokedAt is set exactly when State is KeyRevoked.
+	RevokedAt *time.Time `db:"revoked_at"`
 	// Only holds the categories of tools it may use. Nil means all of them.
 	Only []catalog.Category `db:"tool_categories"`
 	// Addresses holds where a key may be used from. Nil means anywhere, and for
@@ -65,6 +67,31 @@ func (k Key) Label() string {
 	}
 
 	return k.Name
+}
+
+// KeyStatus is what people see of a key: its state, and whether its time is up.
+type KeyStatus string
+
+const (
+	KeyStatusActive   KeyStatus = "active"
+	KeyStatusDisabled KeyStatus = "disabled"
+	KeyStatusExpired  KeyStatus = "expired"
+	KeyStatusDeleted  KeyStatus = "deleted"
+)
+
+// Status says whether the key works, and if not, why. A disabled key whose time
+// is up is expired, because enabling it wouldn't help.
+func (k Key) Status(now time.Time) KeyStatus {
+	switch {
+	case k.State == KeyRevoked:
+		return KeyStatusDeleted
+	case k.ExpiresAt != nil && !k.ExpiresAt.After(now):
+		return KeyStatusExpired
+	case k.State == KeyActive:
+		return KeyStatusActive
+	default:
+		return KeyStatusDisabled
+	}
 }
 
 type keyLookup struct {
@@ -146,7 +173,7 @@ func (s *Service) Keys(ctx context.Context, orgID int64) ([]Key, error) {
 		var err error
 		keys, err = db.Select[Key](ctx, `
 			select api_keys.id, kind, api_keys.name, display_prefix, oauth_client_id, created_by, users.name as created_by_name,
-				api_keys.created_at, last_used_at, expires_at, revoked_at, tool_categories, allowed_addresses
+				api_keys.created_at, last_used_at, state, expires_at, revoked_at, tool_categories, allowed_addresses
 			from api_keys
 			left join users on users.id = api_keys.created_by
 			where org_id = ?
@@ -161,20 +188,78 @@ func (s *Service) Keys(ctx context.Context, orgID int64) ([]Key, error) {
 		if _, err := ParseKeyKind(string(key.Kind)); err != nil {
 			return nil, fmt.Errorf("accounts: keys: %w", err)
 		}
+		if _, err := ParseKeyState(string(key.State)); err != nil {
+			return nil, fmt.Errorf("accounts: keys: %w", err)
+		}
 	}
 
 	return keys, nil
 }
 
-// RevokeKey sets revoked_at, on a key or a connected app. An app's tokens stop
+// EnableKey turns a disabled API key on again. An expired key stays off:
+// ErrInvalidTransition.
+func (s *Service) EnableKey(ctx context.Context, orgID, actorID, keyID int64) error {
+	if err := switchKey(ctx, orgID, actorID, keyID, KeyActive, AuditKeyEnabled); err != nil {
+		return fmt.Errorf("accounts: enable key: %w", err)
+	}
+
+	return nil
+}
+
+// DisableKey turns an API key off, until EnableKey.
+func (s *Service) DisableKey(ctx context.Context, orgID, actorID, keyID int64) error {
+	if err := switchKey(ctx, orgID, actorID, keyID, KeyDisabled, AuditKeyDisabled); err != nil {
+		return fmt.Errorf("accounts: disable key: %w", err)
+	}
+
+	return nil
+}
+
+// switchKey turns an API key on or off. A key that is already there is success.
+// A connected app, a revoked key and another org's key are ErrKeyNotFound. The
+// caller checks that the actor may manage keys.
+func switchKey(ctx context.Context, orgID, actorID, keyID int64, to KeyState, action AuditAction) error {
+	return inOrg(ctx, orgID, func(ctx context.Context) error {
+		now := date.Now(ctx)
+		n, err := execCount(ctx, `
+			update api_keys set state = ?
+			where id = ? and org_id = ? and kind = 'key' and state = any(?)
+				and (expires_at is null or expires_at > ?)`, string(to), keyID, orgID, keyFrom(to), now)
+		if err != nil {
+			return err
+		}
+		if n == 1 {
+			return record(ctx, orgID, &actorID, action, keyID, "")
+		}
+
+		var key Key
+		err = db.SelectOneInto(ctx, &key, "select state, expires_at from api_keys where id = ? and org_id = ? and kind = 'key'", keyID, orgID)
+		if db.IsNotFound(err) {
+			return ErrKeyNotFound
+		}
+		if err != nil {
+			return err
+		}
+		switch status := key.Status(now); {
+		case status == KeyStatusDeleted:
+			return ErrKeyNotFound
+		case status != KeyStatusExpired && key.State == to:
+			return nil
+		default:
+			return ErrInvalidTransition
+		}
+	})
+}
+
+// RevokeKey ends an API key or a connected app for good. An app's tokens stop
 // working with it. Revoking a key that is already revoked is success.
 // A key that is not in the org is ErrKeyNotFound.
 func (s *Service) RevokeKey(ctx context.Context, orgID, actorID, keyID int64) error {
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		kind, err := db.SelectOne[string](ctx, `
-			update api_keys set revoked_at = now()
-			where id = ? and org_id = ? and revoked_at is null
-			returning kind`, keyID, orgID)
+			update api_keys set state = 'revoked', revoked_at = now()
+			where id = ? and org_id = ? and state = any(?)
+			returning kind`, keyID, orgID, keyFrom(KeyRevoked))
 		if err == nil {
 			return recordRevoked(ctx, orgID, actorID, keyID, kind)
 		}
@@ -182,17 +267,14 @@ func (s *Service) RevokeKey(ctx context.Context, orgID, actorID, keyID int64) er
 			return err
 		}
 
-		var row struct {
-			RevokedAt *time.Time `db:"revoked_at"`
-		}
-		err = db.SelectOneInto(ctx, &row, "select revoked_at from api_keys where id = ? and org_id = ?", keyID, orgID)
+		state, err := db.SelectOne[string](ctx, "select state from api_keys where id = ? and org_id = ?", keyID, orgID)
 		if db.IsNotFound(err) {
 			return ErrKeyNotFound
 		}
 		if err != nil {
 			return err
 		}
-		if row.RevokedAt != nil {
+		if state == string(KeyRevoked) {
 			return nil
 		}
 

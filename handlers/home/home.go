@@ -89,6 +89,7 @@ func Index(r *web.Request) *web.Response {
 			return listPrompts(listed), err
 		},
 		"setup": func(ctx context.Context) ([]setupStep, error) {
+			now := date.Now(ctx)
 			steps := []setupStep{}
 			if canProviders {
 				listed, err := providers()
@@ -102,7 +103,7 @@ func Index(r *web.Request) *web.Response {
 				if err != nil {
 					return nil, err
 				}
-				active := slices.ContainsFunc(rows, func(key accounts.Key) bool { return key.RevokedAt == nil })
+				active := slices.ContainsFunc(rows, func(key accounts.Key) bool { return key.Status(now) == accounts.KeyStatusActive })
 				made, err := calls()
 				if err != nil {
 					return nil, err

@@ -22,8 +22,7 @@ const recordRefusedTimeout = 2 * time.Second
 type RefusedKeyUse struct {
 	KeyID   int64
 	KeyName string
-	// Revoked says that the key doesn't work anymore, from anywhere.
-	Revoked bool
+	Status  KeyStatus
 	// Network is an IPv4 address, or an IPv6 /64: one connection has that many.
 	Network     string
 	FirstSeenAt time.Time
@@ -31,27 +30,30 @@ type RefusedKeyUse struct {
 }
 
 // RefusedKeyUses returns the latest 10 refused networks of each key in the org,
-// so that one key can't push out the warning about another. Revoked keys come last.
+// so that one key can't push out the warning about another. Keys that don't
+// work anymore come last.
 func (s *Service) RefusedKeyUses(ctx context.Context, orgID int64) ([]RefusedKeyUse, error) {
 	var rows []struct {
 		KeyID       int64      `db:"api_key_id"`
 		KeyName     string     `db:"name"`
-		RevokedAt   *time.Time `db:"revoked_at"`
+		State       KeyState   `db:"state"`
+		ExpiresAt   *time.Time `db:"expires_at"`
 		Network     string     `db:"network"`
 		FirstSeenAt time.Time  `db:"first_seen_at"`
 		LastSeenAt  time.Time  `db:"last_seen_at"`
 	}
+	now := date.Now(ctx)
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		return db.SelectInto(ctx, &rows, `
-			select api_key_id, name, revoked_at, network, first_seen_at, last_seen_at
+			select api_key_id, name, state, expires_at, network, first_seen_at, last_seen_at
 			from (
 				select *, row_number() over (partition by api_key_id order by last_seen_at desc, network) as place
 				from refused_key_uses where org_id = ?
 			) as uses
 			join api_keys on api_keys.org_id = uses.org_id and api_keys.id = api_key_id
 			where place <= 10
-			order by revoked_at is not null, last_seen_at desc, api_key_id, network
-			limit 100`, orgID)
+			order by state = 'active' and (expires_at is null or expires_at > ?) desc, last_seen_at desc, api_key_id, network
+			limit 100`, orgID, now)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("accounts: refused key uses: %w", err)
@@ -60,7 +62,7 @@ func (s *Service) RefusedKeyUses(ctx context.Context, orgID int64) ([]RefusedKey
 	uses := make([]RefusedKeyUse, 0, len(rows))
 	for _, row := range rows {
 		uses = append(uses, RefusedKeyUse{
-			KeyID: row.KeyID, KeyName: row.KeyName, Revoked: row.RevokedAt != nil,
+			KeyID: row.KeyID, KeyName: row.KeyName, Status: Key{State: row.State, ExpiresAt: row.ExpiresAt}.Status(now),
 			Network: row.Network, FirstSeenAt: row.FirstSeenAt, LastSeenAt: row.LastSeenAt,
 		})
 	}

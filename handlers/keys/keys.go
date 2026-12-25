@@ -1,4 +1,4 @@
-// Package keys lists, creates, limits and revokes the current org's API keys.
+// Package keys lists, creates, limits, disables and deletes the current org's API keys.
 package keys
 
 import (
@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -33,9 +34,11 @@ type listedKey struct {
 	DisplayPrefix string    `json:"display_prefix"`
 	CreatedAt     time.Time `json:"created_at"`
 	// CreatedByName is nil when that person's account was deleted.
-	CreatedByName *string    `json:"created_by_name"`
-	LastUsedAt    *time.Time `json:"last_used_at"`
-	RevokedAt     *time.Time `json:"revoked_at"`
+	CreatedByName *string            `json:"created_by_name"`
+	LastUsedAt    *time.Time         `json:"last_used_at"`
+	Status        accounts.KeyStatus `json:"status"`
+	// ExpiresAt is nil for a key that works until someone stops it.
+	ExpiresAt *time.Time `json:"expires_at"`
 	// Only holds the kinds of tools it may use. Empty means every tool: Inertia
 	// sends nil as [], and a choice is never empty.
 	Only []catalog.Category `json:"only"`
@@ -49,6 +52,13 @@ type listedKey struct {
 const (
 	anywhere = "anywhere"
 	listed   = "listed"
+)
+
+// Never and on are what a form sends about the end of a key. Saying which one it
+// is keeps a missing date from meaning never.
+const (
+	never = "never"
+	on    = "on"
 )
 
 // issuedKey is a key just created. Key is the secret, and this response is the only place it is sent.
@@ -66,6 +76,9 @@ type createKey struct {
 	// Without a choice it can be used from anywhere.
 	From      string `json:"from"`
 	Addresses string `json:"addresses"`
+	// Without a choice it never expires.
+	Expires   string     `json:"expires"`
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
 func (f *createKey) Rules() validation.Rules {
@@ -75,7 +88,16 @@ func (f *createKey) Rules() validation.Rules {
 		rule.Field(&f.Categories, rule.Max(100)),
 		rule.Field(&f.From, rule.In(anywhere, listed)),
 		rule.Field(&f.Addresses, rule.Max(2000)),
+		rule.Field(&f.Expires, rule.In(never, on)),
 	)
+}
+
+type switchKey struct {
+	Enabled *bool `json:"enabled"`
+}
+
+func (f *switchKey) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Enabled, rule.Required))
 }
 
 type updateKey struct {
@@ -172,9 +194,12 @@ func create(r *web.Request) (*issuedKey, *web.Response) {
 	if form.From == "" && form.Addresses != "" {
 		return nil, web.Invalid("from", "Say whether the key may be used from anywhere or only from these addresses.")
 	}
+	if (form.Expires == on) != (form.ExpiresAt != nil) || (form.ExpiresAt != nil && !form.ExpiresAt.After(date.Now(r))) {
+		return nil, web.Invalid("expires_at", "Choose a date in the future.")
+	}
 
 	orgID, _ := orgs.Current(r)
-	secret, id, err := services.From(r).Accounts.CreateKey(r, orgID, models.CurrentUser(r).ID, form.Name, nil,
+	secret, id, err := services.From(r).Accounts.CreateKey(r, orgID, models.CurrentUser(r).ID, form.Name, form.ExpiresAt,
 		accounts.OnlyTools(keyrules.Only(form.Tools, form.Categories)),
 		accounts.OnlyFrom(addresses(form.From, form.Addresses)))
 	if errors.Is(err, accounts.ErrNotMember) {
@@ -224,6 +249,41 @@ func Update(r *web.Request) *web.Response {
 	return web.RedirectRoute("keys")
 }
 
+// Switch turns a key off, or on again.
+func Switch(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, policies.ManageKeys()); err != nil {
+		return web.Fail(err)
+	}
+	id, err := r.PathInt("id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[switchKey]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	orgID, _ := orgs.Current(r)
+	turn, status := services.From(r).Accounts.DisableKey, "Key disabled."
+	if *form.Enabled {
+		turn, status = services.From(r).Accounts.EnableKey, "Key enabled."
+	}
+	err = turn(r, orgID, models.CurrentUser(r).ID, id)
+	switch {
+	case errors.Is(err, accounts.ErrKeyNotFound):
+		return web.Abort(http.StatusNotFound)
+	case errors.Is(err, accounts.ErrInvalidTransition):
+		inertia.Flash(r, "error", "This key has expired. Create a new one.")
+	case err != nil:
+		return web.Fail(err)
+	default:
+		inertia.Flash(r, "status", status)
+	}
+
+	return web.Back()
+}
+
+// Destroy deletes a key for people. Its row stays, for Activity and the audit log.
 func Destroy(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, policies.ManageKeys()); err != nil {
 		return web.Fail(err)
@@ -243,7 +303,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Key revoked.")
+	inertia.Flash(r, "status", "Key deleted.")
 
 	return web.Back() // To API keys or Security.
 }
@@ -261,7 +321,7 @@ func render(r *web.Request, issued *issuedKey) *web.Response {
 	}
 
 	props := inertia.Props{
-		"keys":       listKeys(rows),
+		"keys":       listKeys(rows, date.Now(r)),
 		"can_manage": can,
 		"categories": keyrules.Categories(),
 	}
@@ -272,10 +332,10 @@ func render(r *web.Request, issued *issuedKey) *web.Response {
 	return inertia.Render("Keys", props)
 }
 
-func listKeys(rows []accounts.Key) []listedKey {
+func listKeys(rows []accounts.Key, now time.Time) []listedKey {
 	shown := make([]listedKey, 0, len(rows))
 	for _, row := range rows {
-		if row.Kind != accounts.KindKey {
+		if row.Kind != accounts.KindKey || row.RevokedAt != nil {
 			continue
 		}
 		shown = append(shown, listedKey{
@@ -285,7 +345,8 @@ func listKeys(rows []accounts.Key) []listedKey {
 			CreatedAt:     row.CreatedAt,
 			CreatedByName: row.CreatedByName,
 			LastUsedAt:    row.LastUsedAt,
-			RevokedAt:     row.RevokedAt,
+			Status:        row.Status(now),
+			ExpiresAt:     row.ExpiresAt,
 			Only:          row.Only,
 			Addresses:     row.Addresses,
 		})

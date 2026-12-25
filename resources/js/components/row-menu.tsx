@@ -16,9 +16,13 @@ export type Controlled = {
     finalFocus?: RefObject<HTMLButtonElement | null>;
 };
 
-type Item = { label: string; destructive?: boolean; dialog: (controlled: Controlled) => ReactNode };
+/** It opens a dialog, or acts at once. */
+type Item = { label: string; destructive?: boolean } & (
+    | { dialog: (controlled: Controlled) => ReactNode; onSelect?: never }
+    | { onSelect: () => void; dialog?: never }
+);
 
-/** The actions of a table row behind one button. Each opens a dialog. */
+/** The actions of a table row behind one button. */
 export function RowMenu({ name, items }: { name: string; items: Item[] }) {
     const [opened, setOpened] = useState<string | null>(null);
     const trigger = useRef<HTMLButtonElement>(null);
@@ -34,11 +38,11 @@ export function RowMenu({ name, items }: { name: string; items: Item[] }) {
                     <MoreIcon aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    {items.map(({ label, destructive }) => (
+                    {items.map(({ label, destructive, onSelect }) => (
                         <DropdownMenuItem
                             key={label}
                             variant={destructive ? 'destructive' : 'default'}
-                            onClick={() => setOpened(label)}
+                            onClick={onSelect ?? (() => setOpened(label))}
                         >
                             {label}
                         </DropdownMenuItem>
@@ -47,7 +51,7 @@ export function RowMenu({ name, items }: { name: string; items: Item[] }) {
             </DropdownMenu>
             {items.map(({ label, dialog }) => (
                 <Fragment key={label}>
-                    {dialog({
+                    {dialog?.({
                         open: opened === label,
                         onOpenChange: (open) => setOpened(open ? label : null),
                         finalFocus: trigger,

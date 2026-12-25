@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/empty-state';
-import { RevokeKey } from '@/components/keys/revoke-key';
+import { DeleteKey } from '@/components/keys/delete-key';
 import { StatusBadge } from '@/components/status-badge';
 import { TextLink } from '@/components/text-link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -8,7 +8,7 @@ import { formatWhen } from '@/lib/dates';
 type RefusedUse = {
     key_id: number;
     key_name: string;
-    revoked: boolean;
+    status: 'active' | 'disabled' | 'expired' | 'deleted';
     /** An IPv4 address, or an IPv6 range. */
     network: string;
     first_seen_at: string;
@@ -43,7 +43,7 @@ function RefusedUses({ refused }: { refused: RefusedUse[] }) {
                 </h2>
                 <p className="max-w-prose text-sm text-muted-foreground">
                     We refused these because the key’s list doesn’t have the address. If you don’t know it, someone else
-                    may have the key: revoke it. If it’s yours, add it under <TextLink href="/keys">API keys</TextLink>.
+                    may have the key: delete it. If it’s yours, add it under <TextLink href="/keys">API keys</TextLink>.
                     You see the latest 10 of each key, for 90 days.
                 </p>
             </div>
@@ -73,10 +73,10 @@ function RefusedUses({ refused }: { refused: RefusedUse[] }) {
                                 <TableCell>{formatWhen(use.first_seen_at)}</TableCell>
                                 <TableCell>{formatWhen(use.last_seen_at)}</TableCell>
                                 <TableCell className="text-right">
-                                    {use.revoked ? (
-                                        <StatusBadge status="revoked" />
+                                    {use.status === 'active' ? (
+                                        <DeleteKey id={use.key_id} name={use.key_name} />
                                     ) : (
-                                        <RevokeKey id={use.key_id} name={use.key_name} />
+                                        <StatusBadge status={use.status} />
                                     )}
                                 </TableCell>
                             </TableRow>

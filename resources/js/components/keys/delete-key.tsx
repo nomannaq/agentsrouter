@@ -15,28 +15,39 @@ import {
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 
-/** The button and question that revoke one API key. */
-export function RevokeKey({ id, name }: { id: number; name: string }) {
+/** The button and question that delete one API key. */
+export function DeleteKey({ id, name }: { id: number; name: string }) {
     const [open, setOpen] = useState(false);
 
     return (
         <>
-            <Button variant="ghost" size="sm" aria-label={`Revoke ${name}`} onClick={() => setOpen(true)}>
-                Revoke
+            <Button variant="ghost" size="sm" aria-label={`Delete ${name}`} onClick={() => setOpen(true)}>
+                Delete
             </Button>
-            <ConfirmRevoke id={id} name={name} open={open} onOpenChange={setOpen} />
+            <ConfirmDelete id={id} name={name} open={open} onOpenChange={setOpen} />
         </>
     );
 }
 
 /** The question alone, for a menu. */
-export function ConfirmRevoke({ id, name, open, onOpenChange, finalFocus }: { id: number; name: string } & Controlled) {
+export function ConfirmDelete({
+    id,
+    name,
+    status = 'active',
+    open,
+    onOpenChange,
+    finalFocus,
+}: { id: number; name: string; status?: 'active' | 'disabled' | 'expired' } & Controlled) {
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
             <AlertDialogContent finalFocus={finalFocus}>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Revoke {name}?</AlertDialogTitle>
-                    <AlertDialogDescription>Agents using the key will stop working immediately.</AlertDialogDescription>
+                    <AlertDialogTitle className="wrap-anywhere">Delete {name}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {status === 'active'
+                            ? 'Agents using the key will stop working immediately, and you can’t undo this. To stop it only for now, disable it instead.'
+                            : 'The key doesn’t work now, and after this nobody can turn it on again.'}
+                    </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -44,7 +55,7 @@ export function ConfirmRevoke({ id, name, open, onOpenChange, finalFocus }: { id
                         {({ processing }) => (
                             <AlertDialogAction type="submit" variant="destructive" disabled={processing}>
                                 {processing && <Spinner data-icon="inline-start" />}
-                                Revoke
+                                Delete
                             </AlertDialogAction>
                         )}
                     </Form>

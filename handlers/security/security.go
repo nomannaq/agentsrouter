@@ -16,15 +16,15 @@ import (
 
 // refusedUse is a network from which a key was refused.
 type refusedUse struct {
-	KeyID       int64     `json:"key_id"`
-	KeyName     string    `json:"key_name"`
-	Revoked     bool      `json:"revoked"`
-	Network     string    `json:"network"`
-	FirstSeenAt time.Time `json:"first_seen_at"`
-	LastSeenAt  time.Time `json:"last_seen_at"`
+	KeyID       int64              `json:"key_id"`
+	KeyName     string             `json:"key_name"`
+	Status      accounts.KeyStatus `json:"status"`
+	Network     string             `json:"network"`
+	FirstSeenAt time.Time          `json:"first_seen_at"`
+	LastSeenAt  time.Time          `json:"last_seen_at"`
 }
 
-// Index shows the refused uses only to people who can revoke a key.
+// Index shows the refused uses only to people who can delete a key.
 func Index(r *web.Request) *web.Response {
 	can, err := auth.Can(r, policies.ManageKeys())
 	if err != nil {

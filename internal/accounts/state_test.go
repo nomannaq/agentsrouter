@@ -65,6 +65,32 @@ func TestParseInvitationState(t *testing.T) {
 	}
 }
 
+func TestKeyTransitions(t *testing.T) {
+	states := []KeyState{KeyActive, KeyDisabled, KeyRevoked}
+	// Rows and columns follow the order in states.
+	allowed := [3][3]bool{
+		{false, true, true},
+		{true, false, true},
+		{false, false, false},
+	}
+	if len(keyTransitions) != len(states) {
+		t.Fatalf("transition table has %d states, want %d", len(keyTransitions), len(states))
+	}
+	for i, from := range states {
+		if parsed, err := ParseKeyState(string(from)); err != nil || parsed != from {
+			t.Errorf("parse %q = %q, %v", from, parsed, err)
+		}
+		for j, to := range states {
+			if got := slices.Contains(keyFrom(to), string(from)); got != allowed[i][j] {
+				t.Errorf("%s to %s = %t, want %t", from, to, got, allowed[i][j])
+			}
+		}
+	}
+	if _, err := ParseKeyState("expired"); err == nil {
+		t.Error("expected an unknown state to fail")
+	}
+}
+
 func TestProviderKeyTransitions(t *testing.T) {
 	states := []ProviderKeyState{
 		ProviderKeyUnverified, ProviderKeyActive, ProviderKeyInvalid, ProviderKeyDisabled,

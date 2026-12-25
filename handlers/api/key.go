@@ -77,7 +77,7 @@ func (k Key) Handle(r *web.Request, next web.Next) *web.Response {
 			}
 		}
 
-		return k.unauthorized(r, "invalid_api_key", "Invalid API key.")
+		return k.unauthorized(r, "invalid_api_key", "Invalid API key. It may have been disabled or deleted, or have expired.")
 	}
 	if errors.Is(err, accounts.ErrAddressNotAllowed) {
 		// Not counted. For the key, someone who stole it could use up its owner's

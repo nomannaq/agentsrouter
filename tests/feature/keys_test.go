@@ -7,9 +7,10 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/webtest"
 
 	"app/database/factories"
 	"app/internal/accounts"
@@ -106,7 +107,7 @@ func TestABlankKeyNameIsRejected(t *testing.T) {
 	}
 }
 
-func TestRevokingAKeyStopsItWorking(t *testing.T) {
+func TestDeletingAKeyStopsItWorking(t *testing.T) {
 	client := tests.New(t)
 	owner, orgID := tests.VerifiedUser(t, client)
 	secret, id, err := tests.Accounts(t).CreateKey(client.Context(), orgID, owner.ID, "ci", nil)
@@ -117,17 +118,73 @@ func TestRevokingAKeyStopsItWorking(t *testing.T) {
 	client.ActingAs(&owner).From("/keys").Delete(fmt.Sprintf("/keys/%d", id)).
 		AssertRedirect("/keys").
 		AssertInertia("Keys").
-		AssertFlash("status", "Key revoked.").
-		AssertInertiaMatches(func(props *webtest.JSON) {
-			props.Where("keys.0.revoked_at", func(at *string) bool { return at != nil && *at != "" })
-		})
+		AssertFlash("status", "Key deleted.").
+		AssertPropCount("keys", 0)
 
 	if _, _, err := tests.Accounts(t).Authenticate(client.Context(), secret, ""); !errors.Is(err, accounts.ErrInvalidKey) {
 		t.Fatalf("authenticate: %v", err)
 	}
 }
 
-func TestRevokingAnotherOrgsKeyIsNotFound(t *testing.T) {
+func TestAKeyCanBeDisabledAndEnabled(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	member := client.Create(factories.User)
+	joinOrg(t, client.Context(), orgID, member.ID, accounts.RoleMember)
+	secret, id, err := tests.Accounts(t).CreateKey(client.Context(), orgID, owner.ID, "ci", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := fmt.Sprintf("/keys/%d/enabled", id)
+	off, on := url.Values{"enabled": {"false"}}, url.Values{"enabled": {"true"}}
+
+	client.NewBrowser().ActingAs(&member).Patch(page, off).AssertForbidden()
+	stranger, _ := tests.VerifiedUser(t, client)
+	client.NewBrowser().ActingAs(&stranger).Patch(page, off).AssertNotFound()
+	client.NewBrowser().WithToken(secret).GetJSON("/v1/key").AssertOK()
+
+	as := client.NewBrowser().ActingAs(&owner)
+	as.From("/keys").Patch(page, url.Values{}).AssertRedirectBackWithErrors("enabled")
+	as.From("/keys").Patch(page, off).AssertRedirect("/keys").AssertFlash("status", "Key disabled.").
+		AssertProp("keys.0.status", "disabled")
+	client.NewBrowser().WithToken(secret).GetJSON("/v1/key").AssertUnauthorized()
+	as.From("/keys").Patch(page, on).AssertRedirect("/keys").AssertFlash("status", "Key enabled.").
+		AssertProp("keys.0.status", "active")
+	client.NewBrowser().WithToken(secret).GetJSON("/v1/key").AssertOK()
+}
+
+func TestAKeyCanExpire(t *testing.T) {
+	client := tests.New(t)
+	client.Freeze()
+	owner, _ := tests.VerifiedUser(t, client)
+	as := client.ActingAs(&owner)
+	at := func(d time.Duration) string { return date.Now(client.Context()).Add(d).UTC().Format(time.RFC3339) }
+
+	// Only "never" means never, or a form without a date would make a key that lasts.
+	for _, invalid := range []url.Values{
+		{"expires": {"on"}},
+		{"expires": {"on"}, "expires_at": {at(-time.Minute)}},
+		{"expires": {"on"}, "expires_at": {"tomorrow"}},
+		{"expires": {"never"}, "expires_at": {at(time.Hour)}},
+		{"expires_at": {at(time.Hour)}},
+	} {
+		invalid.Set("name", "ci")
+		as.From("/keys").Post("/keys", invalid).AssertRedirectBackWithErrors("expires_at")
+	}
+	as.Get("/keys").AssertPropCount("keys", 0)
+
+	as.Post("/keys", url.Values{"name": {"lasting"}, "expires": {"never"}}).AssertOK().AssertProp("keys.0.expires_at", nil)
+	id := as.Post("/keys", url.Values{"name": {"short"}, "expires": {"on"}, "expires_at": {at(time.Hour)}}).AssertOK().
+		AssertProp("keys.0.status", "active").AssertProp("keys.0.expires_at", at(time.Hour)).
+		Prop[int64]("new_key.id")
+
+	client.Travel(time.Hour)
+	as.Get("/keys").AssertProp("keys.0.status", "expired").AssertProp("keys.1.status", "active")
+	as.From("/keys").Patch(fmt.Sprintf("/keys/%d/enabled", id), url.Values{"enabled": {"true"}}).
+		AssertRedirect("/keys").AssertFlash("error", "This key has expired. Create a new one.")
+}
+
+func TestDeletingAnotherOrgsKeyIsNotFound(t *testing.T) {
 	client := tests.New(t)
 	owner, _ := tests.VerifiedUser(t, client)
 	other, otherOrg := tests.VerifiedUser(t, client)

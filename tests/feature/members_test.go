@@ -195,7 +195,7 @@ func TestRemovingAMemberRevokesTheirKey(t *testing.T) {
 	client.ActingAs(&owner).Delete(fmt.Sprintf("/members/%d", member.ID)).
 		AssertRedirect("/members").
 		AssertInertia("Members").
-		AssertFlash("status", "Member removed. Their API keys were revoked.").
+		AssertFlash("status", "Member removed. Their API keys were deleted.").
 		AssertPropCount("members", 1)
 	client.ActingAs(&owner).Delete(fmt.Sprintf("/members/%d", member.ID)).AssertNotFound()
 

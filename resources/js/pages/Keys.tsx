@@ -7,8 +7,9 @@ import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
 import { PlusIcon } from '@/components/icons';
 import { AddressChoice, addressesData, EditAddresses, fromAnywhere, UsedFrom } from '@/components/keys/key-addresses';
+import { ConfirmDelete } from '@/components/keys/delete-key';
+import { ExpiryChoice, expiryData, neverExpires } from '@/components/keys/key-expiry';
 import { KeyName } from '@/components/keys/key-name';
-import { ConfirmRevoke } from '@/components/keys/revoke-key';
 import {
     CanUse,
     EditTools,
@@ -20,7 +21,7 @@ import {
 import { accessTabs, PageTabs } from '@/components/page-tabs';
 import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
 import { Person } from '@/components/person';
-import { RowMenu } from '@/components/row-menu';
+import { type Controlled, RowMenu } from '@/components/row-menu';
 import { StatusBadge } from '@/components/status-badge';
 import { TextLink } from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -45,7 +46,9 @@ type KeyRow = {
     /** Null when that person's account was deleted. */
     created_by_name: string | null;
     last_used_at: string | null;
-    revoked_at: string | null;
+    status: 'active' | 'disabled' | 'expired';
+    /** Null when it never expires. */
+    expires_at: string | null;
     /** The kinds of tools it may use. Empty for every tool. */
     only: string[];
     /** Where it may be used from. Empty for anywhere. */
@@ -65,17 +68,49 @@ type Props = {
     new_key?: IssuedKey | null;
 };
 
+/** What can be done to a key. One that expired can only be deleted. */
+function KeyMenu({ row, categories }: { row: KeyRow; categories: ToolCategory[] }) {
+    const remove = {
+        label: 'Delete',
+        destructive: true,
+        dialog: (controlled: Controlled) => <ConfirmDelete {...row} {...controlled} />,
+    };
+    if (row.status === 'expired') return <RowMenu name={row.name} items={[remove]} />;
+
+    const enabled = row.status === 'active';
+    return (
+        <RowMenu
+            name={row.name}
+            items={[
+                {
+                    label: 'Edit tools',
+                    dialog: (controlled) => <EditTools {...row} {...controlled} categories={categories} />,
+                },
+                { label: 'Edit addresses', dialog: (controlled) => <EditAddresses {...row} {...controlled} /> },
+                {
+                    label: enabled ? 'Disable' : 'Enable',
+                    onSelect: () =>
+                        router.patch(`/keys/${row.id}/enabled`, { enabled: !enabled }, { preserveScroll: true }),
+                },
+                remove,
+            ]}
+        />
+    );
+}
+
 export default function Keys({ keys, categories, can_manage, new_key }: Props) {
     const [createOpen, setCreateOpen] = useState(false);
     const [revealOpen, setRevealOpen] = useState(new_key != null);
     const [rules, setRules] = useState(everyTool);
     const [addresses, setAddresses] = useState(fromAnywhere);
+    const [expiry, setExpiry] = useState(neverExpires);
     const droppedKey = useRef(false);
 
     useEffect(() => {
         setCreateOpen(false);
         setRules(everyTool);
         setAddresses(fromAnywhere);
+        setExpiry(neverExpires);
         droppedKey.current = false;
         setRevealOpen(new_key != null);
     }, [new_key]);
@@ -106,7 +141,8 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                             <DialogHeader>
                                 <MorphTitle>Create key</MorphTitle>
                                 <MorphDescription>
-                                    Name it so you can tell it apart later, and choose what it may use and from where.
+                                    Name it so you can tell it apart later, and choose what it may use, from where and
+                                    until when.
                                 </MorphDescription>
                             </DialogHeader>
                             <Form
@@ -116,6 +152,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                     ...data,
                                     ...toolRulesData(rules),
                                     ...addressesData(addresses),
+                                    ...expiryData(expiry),
                                 })}
                                 className="grid gap-4"
                             >
@@ -140,6 +177,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                             onChange={setAddresses}
                                             error={errors.addresses}
                                         />
+                                        <ExpiryChoice value={expiry} onChange={setExpiry} error={errors.expires_at} />
                                         <DialogFooter>
                                             <Button type="submit" disabled={processing}>
                                                 {processing && <Spinner data-icon="inline-start" />}
@@ -163,6 +201,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                             <TableHead>Status</TableHead>
                             <TableHead>Can use</TableHead>
                             <TableHead>Last used</TableHead>
+                            <TableHead>Expires</TableHead>
                             <TableHead>Created</TableHead>
                             <TableHead>Created by</TableHead>
                             {can_manage && (
@@ -179,7 +218,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                     <KeyName name={key.name} code={`${key.display_prefix}…`} />
                                 </TableCell>
                                 <TableCell>
-                                    <StatusBadge status={key.revoked_at ? 'revoked' : 'active'} />
+                                    <StatusBadge status={key.status} />
                                 </TableCell>
                                 <TableCell>
                                     <CanUse only={key.only} categories={categories} />
@@ -188,42 +227,16 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                 <TableCell className="text-muted-foreground">
                                     <LastUsed id={key.id} name={key.name} at={key.last_used_at} />
                                 </TableCell>
+                                <TableCell className="text-muted-foreground">
+                                    {key.expires_at ? formatDay(key.expires_at) : 'Never'}
+                                </TableCell>
                                 <TableCell className="text-muted-foreground">{formatDay(key.created_at)}</TableCell>
                                 <TableCell>
                                     <Person name={key.created_by_name} />
                                 </TableCell>
                                 {can_manage && (
                                     <TableCell className="text-right">
-                                        {!key.revoked_at && (
-                                            <RowMenu
-                                                name={key.name}
-                                                items={[
-                                                    {
-                                                        label: 'Edit tools',
-                                                        dialog: (controlled) => (
-                                                            <EditTools
-                                                                {...key}
-                                                                {...controlled}
-                                                                categories={categories}
-                                                            />
-                                                        ),
-                                                    },
-                                                    {
-                                                        label: 'Edit addresses',
-                                                        dialog: (controlled) => (
-                                                            <EditAddresses {...key} {...controlled} />
-                                                        ),
-                                                    },
-                                                    {
-                                                        label: 'Revoke',
-                                                        destructive: true,
-                                                        dialog: (controlled) => (
-                                                            <ConfirmRevoke {...key} {...controlled} />
-                                                        ),
-                                                    },
-                                                ]}
-                                            />
-                                        )}
+                                        <KeyMenu row={key} categories={categories} />
                                     </TableCell>
                                 )}
                             </TableRow>
