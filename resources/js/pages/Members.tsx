@@ -1,9 +1,9 @@
-import { Popover } from '@base-ui/react/popover';
 import { Form, router, usePage } from '@inertiajs/react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { FieldControl, FormField } from '@/components/form-field';
 import { MoreIcon, SendIcon, SignOutIcon, UserMinusIcon, UserPlusIcon, XCircleIcon } from '@/components/icons';
+import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
 import { FillIcon } from '@/components/motion';
 import { RoleBadge, RoleIcon, RoleLabel } from '@/components/role-label';
 import { StatusBadge } from '@/components/status-badge';
@@ -19,15 +19,7 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import { DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -38,7 +30,6 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { atLeast, roleLabel } from '@/lib/roles';
 import { formatWhen } from '@/lib/dates';
 
@@ -106,54 +97,9 @@ function PeopleTable({ children, actions = true }: { children: ReactNode; action
     );
 }
 
-function InvitePopoverContent({ children }: { children: ReactNode }) {
-    return (
-        <Popover.Portal>
-            <Popover.Positioner align="end" sideOffset={({ anchor }) => -anchor.height} className="z-40">
-                <Popover.Popup
-                    data-slot="invite-popover-content"
-                    className="grid max-h-(--available-height) w-80 max-w-(--available-width) gap-4 overflow-auto bg-popover p-4 text-sm text-popover-foreground outline-none"
-                >
-                    {children}
-                </Popover.Popup>
-            </Popover.Positioner>
-        </Popover.Portal>
-    );
-}
-
-const inviteDialog = {
-    Root: Dialog,
-    Trigger: DialogTrigger,
-    Content: DialogContent,
-    Title: DialogTitle,
-    Description: DialogDescription,
-};
-
-const invitePopover = {
-    Root: Popover.Root,
-    Trigger: Popover.Trigger,
-    Content: InvitePopoverContent,
-    Title: Popover.Title,
-    Description: Popover.Description,
-};
-
 export default function Members({ members, invitations, can_manage, my_role, my_user_id }: Props) {
     const { errors } = usePage().props;
-    const isMobile = useIsMobile();
-    const [inviteMode, setInviteMode] = useState<'dialog' | 'popover' | null>(null);
-    const inviteOpen = inviteMode !== null;
-    const preferredInviteMode = isMobile ? 'dialog' : 'popover';
-    const Invite = (inviteMode ?? preferredInviteMode) === 'dialog' ? inviteDialog : invitePopover;
-    const inviteTrigger = useRef<HTMLButtonElement>(null);
-
-    function setInviteOpen(open: boolean) {
-        // Keep the form mounted if the viewport crosses the breakpoint while editing.
-        if (!open && inviteMode !== null && inviteMode !== preferredInviteMode) {
-            requestAnimationFrame(() => inviteTrigger.current?.focus());
-        }
-        setInviteMode(open ? preferredInviteMode : null);
-    }
-
+    const [inviteOpen, setInviteOpen] = useState(false);
     const [pending, setPending] = useState<MemberRow | null>(null);
     const owners = members.filter((member) => member.role === 'owner').length;
     const roleOptions = roles.filter((option) => atLeast(my_role, option));
@@ -167,19 +113,17 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                     People in this workspace, and the invitations sent in the last 30 days.
                 </p>
                 {can_manage && (
-                    <Invite.Root open={inviteOpen} onOpenChange={setInviteOpen}>
-                        <Invite.Trigger render={<Button ref={inviteTrigger} />}>
+                    <Morph open={inviteOpen} onOpenChange={setInviteOpen}>
+                        <MorphTrigger render={<Button />}>
                             <FillIcon icon={UserPlusIcon} data-icon="inline-start" />
                             Invite
-                        </Invite.Trigger>
-                        <Invite.Content>
+                        </MorphTrigger>
+                        <MorphContent primary>
                             <DialogHeader>
-                                <Invite.Title className="font-heading text-base leading-none font-medium">
-                                    Invite someone
-                                </Invite.Title>
-                                <Invite.Description className="text-sm text-muted-foreground">
+                                <MorphTitle>Invite someone</MorphTitle>
+                                <MorphDescription>
                                     They get an email with a link to join this workspace.
-                                </Invite.Description>
+                                </MorphDescription>
                             </DialogHeader>
                             <Form
                                 action="/members/invitations"
@@ -228,8 +172,8 @@ export default function Members({ members, invitations, can_manage, my_role, my_
                                     </>
                                 )}
                             </Form>
-                        </Invite.Content>
-                    </Invite.Root>
+                        </MorphContent>
+                    </Morph>
                 )}
             </div>
             {!inviteOpen && errors.email && <p className="text-sm text-destructive">{errors.email}</p>}

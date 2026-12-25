@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react';
 
 import { FormField } from '@/components/form-field';
 import { MoreIcon } from '@/components/icons';
+import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -14,15 +15,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import { Dialog, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -39,8 +32,8 @@ export function Connect({ provider, replace = false }: { provider: KeyProvider; 
     const [open, setOpen] = useState(false);
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger
+        <Morph open={open} onOpenChange={setOpen}>
+            <MorphTrigger
                 render={
                     <Button
                         variant="outline"
@@ -50,9 +43,9 @@ export function Connect({ provider, replace = false }: { provider: KeyProvider; 
                 }
             >
                 {replace ? 'Replace key' : 'Connect'}
-            </DialogTrigger>
+            </MorphTrigger>
             <ProviderKeyForm provider={provider} replace={replace} onSuccess={() => setOpen(false)} />
-        </Dialog>
+        </Morph>
     );
 }
 
@@ -71,10 +64,10 @@ function ProviderKeyForm({
     const helpId = useId();
 
     return (
-        <DialogContent initialFocus={keyField} finalFocus={finalFocus}>
-            <DialogHeader className="flex-row items-center pe-8">
+        <MorphContent initialFocus={keyField} finalFocus={finalFocus}>
+            <DialogHeader className="flex-row items-center">
                 <ProviderLogo id={provider.id} name={provider.name} />
-                <DialogTitle>{replace ? `Replace ${provider.name} key` : `Connect ${provider.name}`}</DialogTitle>
+                <MorphTitle>{replace ? `Replace ${provider.name} key` : `Connect ${provider.name}`}</MorphTitle>
             </DialogHeader>
             <Form
                 action="/tools/providers"
@@ -125,7 +118,7 @@ function ProviderKeyForm({
                     </>
                 )}
             </Form>
-        </DialogContent>
+        </MorphContent>
     );
 }
 
@@ -133,12 +126,12 @@ export function RequestProvider({ variant = 'outline' }: { variant?: 'default' |
     const [open, setOpen] = useState(false);
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger render={<Button variant={variant} />}>Request a provider</DialogTrigger>
-            <DialogContent>
+        <Morph open={open} onOpenChange={setOpen}>
+            <MorphTrigger render={<Button variant={variant} />}>Request a provider</MorphTrigger>
+            <MorphContent primary={variant === 'default'}>
                 <DialogHeader>
-                    <DialogTitle>Request a provider</DialogTitle>
-                    <DialogDescription>Tell us which provider you’d like to connect.</DialogDescription>
+                    <MorphTitle>Request a provider</MorphTitle>
+                    <MorphDescription>Tell us which provider you’d like to connect.</MorphDescription>
                 </DialogHeader>
                 <Form action="/provider-requests" method="post" className="grid gap-4" onSuccess={() => setOpen(false)}>
                     {({ errors, processing }) => (
@@ -166,8 +159,8 @@ export function RequestProvider({ variant = 'outline' }: { variant?: 'default' |
                         </>
                     )}
                 </Form>
-            </DialogContent>
-        </Dialog>
+            </MorphContent>
+        </Morph>
     );
 }
 

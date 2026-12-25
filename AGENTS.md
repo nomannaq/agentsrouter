@@ -260,7 +260,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 
 - Inertia 3, React, TypeScript, Tailwind, shadcn/ui (Base UI), Hairline icons (MIT), copied into `components/icons/` and imported from its `index.ts`. To add one, run `npx shadcn@latest add https://hairlineui.com/r/icon-<name>.json`, move the new file there from `/components/icons/`, and add it to the index; keep our `icon-base.tsx`, which draws at 16 px by default. The `ui/` components keep Lucide, the default of our shadcn style. Use only icon sets whose licence asks for no visible credit. Handlers pass props with `inertia.Render`; there is no separate API for the dashboard.
 - `app.tsx` picks the layout: none for pages in `standalone`, `auth-layout` for `pages/auth/`, the dashboard's for the rest.
-- Forms use Inertia's `<Form>` with `components/form-field.tsx`. One-time messages use `inertia.Flash(r, "status", ...)`.
+- Forms use Inertia's `<Form>` with `components/form-field.tsx`. One that a button opens uses `components/morph.tsx`, not a dialog. A row that opens into details in the middle uses `MorphPanel` there. One-time messages use `inertia.Flash(r, "status", ...)`.
 - `components/ui/` is shadcn-generated: don't hand-edit. Add one with `npx shadcn@latest add <name>`. Regenerating `sidebar` overwrites our `hooks/use-mobile.ts`; restore it.
 - Use Inertia's `Link`, not `<a>`, between pages.
 - The menu is `lib/nav.ts`, with the pages about the workspace itself (`workspacePages`) in the menu at the bottom. The layout takes the page's `h1` from it, visible only on a phone, because elsewhere the sidebar already shows the page. So pages don't add their own. The browser title is set in `routes/web.go` with `WithHead`.

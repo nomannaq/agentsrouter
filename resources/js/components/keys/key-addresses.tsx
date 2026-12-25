@@ -2,19 +2,12 @@ import { Form } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
 import { FieldControl } from '@/components/form-field';
+import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
 import { Reveal } from '@/components/motion';
 import { ShortList } from '@/components/short-list';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import { DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -108,16 +101,16 @@ export function EditAddresses({ id, name, addresses }: { id: number; name: strin
     }
 
     return (
-        <Dialog open={open} onOpenChange={change}>
-            <DialogTrigger render={<Button variant="ghost" size="sm" aria-label={`Edit addresses of ${name}`} />}>
+        <Morph open={open} onOpenChange={change}>
+            <MorphTrigger render={<Button variant="ghost" size="sm" aria-label={`Edit addresses of ${name}`} />}>
                 Edit addresses
-            </DialogTrigger>
-            <DialogContent>
+            </MorphTrigger>
+            <MorphContent>
                 <DialogHeader>
-                    <DialogTitle className="wrap-anywhere">Addresses for {name}</DialogTitle>
-                    <DialogDescription>
+                    <MorphTitle className="wrap-anywhere">Addresses for {name}</MorphTitle>
+                    <MorphDescription>
                         Changes apply from its next call. With a list, a stolen key doesn’t work from any other address.
-                    </DialogDescription>
+                    </MorphDescription>
                 </DialogHeader>
                 <Form
                     action={`/keys/${id}`}
@@ -139,7 +132,7 @@ export function EditAddresses({ id, name, addresses }: { id: number; name: strin
                         </>
                     )}
                 </Form>
-            </DialogContent>
-        </Dialog>
+            </MorphContent>
+        </Morph>
     );
 }

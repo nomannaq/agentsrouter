@@ -39,7 +39,7 @@ export function ProviderGroups({ groups, link, more }: { groups: Group[] } & Lin
 
     return (
         <section aria-labelledby={id} className="surface-frame bg-card">
-            <h2 id={id} className="rounded-t-xl border-b bg-muted/50 px-3 py-2 text-sm font-medium">
+            <h2 id={id} className="border-b bg-muted/50 px-3 py-2 text-sm font-medium">
                 Providers <span className="font-normal text-muted-foreground tabular-nums">{groups.length}</span>
             </h2>
             <ul className="divide-y divide-border">
@@ -60,8 +60,8 @@ function ProviderGroup({ group, link, more }: { group: Group } & Links) {
     const failed = totals.reduce((sum, total) => sum + total.failed, 0);
 
     return (
-        <li className="group">
-            <div className={cn(columns, 'py-3 hover:bg-muted/50', !open && 'group-last:rounded-b-xl')}>
+        <li>
+            <div className={cn(columns, 'py-3 hover:bg-muted/50')}>
                 <div className="flex min-w-0 items-center gap-3">
                     <ChevronRightIcon
                         className={cn(

@@ -1,14 +1,10 @@
+import { useState } from 'react';
+
 import { CopyCode } from '@/components/copy-code';
 import { PlugIcon } from '@/components/icons';
+import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import { DialogHeader } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
 import { type Guide, guides, type Logo } from './guides';
@@ -72,15 +68,17 @@ function AgentLogo({ logo }: { logo?: Logo }) {
 }
 
 function Steps({ guide, url }: { guide: Guide; url: string }) {
+    const [open, setOpen] = useState(false);
+
     return (
-        <Dialog>
-            <DialogTrigger render={<Button variant="outline" size="sm" aria-label={`Connect ${guide.name}`} />}>
+        <Morph open={open} onOpenChange={setOpen}>
+            <MorphTrigger render={<Button variant="outline" size="sm" aria-label={`Connect ${guide.name}`} />}>
                 Connect
-            </DialogTrigger>
-            <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
+            </MorphTrigger>
+            <MorphContent className="sm:w-lg sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>Connect {guide.name}</DialogTitle>
-                    {guide.note && <DialogDescription>{guide.note}</DialogDescription>}
+                    <MorphTitle>Connect {guide.name}</MorphTitle>
+                    {guide.note && <MorphDescription>{guide.note}</MorphDescription>}
                 </DialogHeader>
                 <ol className="grid min-w-0 list-decimal gap-4 ps-5 text-sm marker:text-muted-foreground">
                     {guide.steps(url).map((step, index) => (
@@ -96,7 +94,7 @@ function Steps({ guide, url }: { guide: Guide; url: string }) {
                     <p className="text-muted-foreground">Then try asking:</p>
                     <CopyCode code={firstPrompt} label="question" />
                 </div>
-            </DialogContent>
-        </Dialog>
+            </MorphContent>
+        </Morph>
     );
 }

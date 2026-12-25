@@ -70,6 +70,9 @@ type filters struct {
 	Connected bool   `json:"connected"`
 	// EU keeps only tools of providers that process data in the EU.
 	EU bool `json:"eu"`
+	// Provider and Tool are what the panel shows. They don't narrow the list.
+	Provider string `json:"provider"`
+	Tool     string `json:"tool"`
 }
 
 type shownTool struct {
@@ -151,7 +154,19 @@ func Index(r *web.Request) *web.Response {
 		tools = append(tools, tool)
 	}
 
+	if _, ok := listed[form.Provider]; !ok {
+		form.Provider = ""
+	}
+	var opened *shownTool
+	if match, ok := services.From(r).Catalog.Callable(form.Provider, form.Tool); !ok {
+		form.Tool = ""
+	} else if opened, err = describe(r, match); err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Tools", inertia.Props{
+		// Null when no tool is open.
+		"tool":       opened,
 		"tools":      tools,
 		"total":      len(found),
 		"categories": countCategories(found),
@@ -181,11 +196,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	tool, err := list(match)
-	if err != nil {
-		return web.Fail(err)
-	}
-	callURL, err := api.URL(r, "api.tools.call", "provider", match.Provider.ID, "tool", match.Tool.ID)
+	tool, err := describe(r, match)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -197,14 +208,7 @@ func Show(r *web.Request) *web.Response {
 	head.Merge(r, head.Head{Title: tool.Name + " by " + match.Provider.Name})
 
 	return inertia.Render("Tool", inertia.Props{
-		"tool": shownTool{
-			listedTool:     tool,
-			TimeoutSeconds: int(match.Tool.Timeout.Seconds()),
-			PriceLines:     match.Tool.Pricing.Price,
-			Params:         showParams("", match.Tool.Params),
-			Example:        match.Tool.Example,
-			CallURL:        callURL,
-		},
+		"tool":             tool,
 		"provider":         listed[match.Provider.ID],
 		"can_manage":       can,
 		"linked_workspace": linked,
@@ -247,6 +251,27 @@ func list(match catalog.Match) (listedTool, error) {
 		Currency:      match.Tool.Pricing.Currency,
 		FixedPrice:    match.Tool.Pricing.Fixed(),
 		ExampleCharge: charge,
+	}, nil
+}
+
+// describe adds what someone needs to call the tool.
+func describe(r *web.Request, match catalog.Match) (*shownTool, error) {
+	tool, err := list(match)
+	if err != nil {
+		return nil, err
+	}
+	callURL, err := api.URL(r, "api.tools.call", "provider", match.Provider.ID, "tool", match.Tool.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &shownTool{
+		listedTool:     tool,
+		TimeoutSeconds: int(match.Tool.Timeout.Seconds()),
+		PriceLines:     match.Tool.Pricing.Price,
+		Params:         showParams("", match.Tool.Params),
+		Example:        match.Tool.Example,
+		CallURL:        callURL,
 	}, nil
 }
 

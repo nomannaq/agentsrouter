@@ -22,6 +22,7 @@ export default function Register() {
                             name="name"
                             autoComplete="name"
                             required
+                            maxLength={255}
                             autoFocus
                             error={errors.name}
                         />
@@ -31,12 +32,14 @@ export default function Register() {
                             type="email"
                             autoComplete="username"
                             required
+                            maxLength={255}
                             error={errors.email}
                         />
                         <FormField
                             label="Password"
                             name="password"
                             type="password"
+                            minLength={8}
                             autoComplete="new-password"
                             required
                             error={errors.password}

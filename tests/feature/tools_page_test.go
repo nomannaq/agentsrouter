@@ -79,6 +79,23 @@ func TestToolsPageShowsATool(t *testing.T) {
 	}
 }
 
+func TestToolsPageOpensAProviderAndItsTool(t *testing.T) {
+	client := tests.New(t)
+	owner, _ := tests.VerifiedUser(t, client)
+	client = client.ActingAs(&owner)
+
+	client.Get("/tools").AssertProp("tool", nil).AssertProp("filters.provider", "")
+	client.Get("/tools?provider=exa").AssertProp("filters.provider", "exa").AssertProp("tool", nil)
+	// It works together with a filter that leaves the tool out, and shows what the tool's own page shows.
+	client.Get("/tools?category=people&provider=exa&tool=search").AssertProp("filters.tool", "search").
+		AssertProp("tool.id", "search").AssertProp("tool.params.0.name", "query").
+		AssertProp("tool.call_url", "http://localhost/v1/tools/exa/search").
+		AssertPropMissing("tool.cost").AssertDontSee("api.exa.ai")
+	// An old link to something that left the catalog still shows the list.
+	client.Get("/tools?provider=exa&tool=nothing").AssertProp("filters.provider", "exa").AssertProp("filters.tool", "").AssertProp("tool", nil)
+	client.Get("/tools?provider=nobody&tool=search").AssertProp("filters.provider", "").AssertProp("filters.tool", "").AssertProp("tool", nil)
+}
+
 func TestToolParametersIncludeNestedOnes(t *testing.T) {
 	client := tests.New(t)
 	owner, _ := tests.VerifiedUser(t, client)

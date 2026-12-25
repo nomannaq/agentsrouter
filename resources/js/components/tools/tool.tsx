@@ -1,3 +1,5 @@
+import { Link } from '@inertiajs/react';
+
 import { CategoryIcon } from '@/components/category-filter';
 import { type Currency, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -18,6 +20,32 @@ export type ListedTool = {
 /** A tool its provider doesn't charge for. */
 export function isFree({ fixed_price, example_charge_micro }: ListedTool) {
     return fixed_price && example_charge_micro === 0;
+}
+
+export function countTools(tools: ListedTool[]) {
+    return `${tools.length} ${tools.length === 1 ? 'tool' : 'tools'}`;
+}
+
+/** The categories of these tools, each once. */
+export function categoryNames(tools: ListedTool[]) {
+    return [...new Set(tools.map(({ category }) => category.label))].sort().join(', ');
+}
+
+/** Opens a tool in the panel, from anywhere in its row. A click for a new tab or window goes to the tool's own page. */
+export function ToolLink({ tool, onOpen }: { tool: ListedTool; onOpen: (tool: ListedTool) => void }) {
+    return (
+        <Link
+            href={`/tools/${tool.provider_id}/${tool.id}`}
+            onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                onOpen(tool);
+            }}
+            className="text-sm font-medium after:absolute after:inset-0"
+        >
+            {tool.name}
+        </Link>
+    );
 }
 
 const logoFiles = import.meta.glob('../../../images/platforms/*.{svg,png,webp,ico}', {

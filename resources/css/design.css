@@ -141,58 +141,30 @@
     @apply ring-border;
 }
 
+/* One thin line around everything. What opens above the page has a shadow too. */
 [data-slot='dialog-content'],
-[data-slot='invite-popover-content'] {
-    --form-frame-width: 6px;
-    --form-frame-radius: calc(var(--radius-xl) + var(--form-frame-width));
-    --form-frame-color: color-mix(in oklab, var(--popover) 35%, var(--border));
-    border: var(--form-frame-width) solid var(--form-frame-color);
-    border-radius: var(--form-frame-radius);
-    box-shadow: inset 0 0 0 1px var(--border);
+[data-slot='morph-content'],
+[data-slot='morph-panel'] {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 1rem 2.5rem -0.75rem rgb(0 0 0 / 35%);
 }
 
-:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer'] {
-    position: relative;
-    border-top: 1px dashed var(--border);
+:is([data-slot='dialog-content'], [data-slot='morph-content']) [data-slot='dialog-footer'] {
     background: transparent;
     padding-block: 0.75rem;
 }
 
-/* Match the frame colour where the perforation meets the sides of the form. */
-:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer']::before,
-:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer']::after {
-    content: '';
-    position: absolute;
-    inset-block-start: -0.5px;
-    inline-size: 5px;
-    block-size: 10px;
-    transform: translateY(-50%);
-    border: 1px solid var(--border);
-    background-color: var(--form-frame-color);
-    pointer-events: none;
-}
-
-:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer']::before {
-    inset-inline-start: 0;
-    border-inline-start: 0;
-    border-start-end-radius: 5px;
-    border-end-end-radius: 5px;
-}
-
-:is([data-slot='dialog-content'], [data-slot='invite-popover-content']) [data-slot='dialog-footer']::after {
-    inset-inline-end: 0;
-    border-inline-end: 0;
-    border-start-start-radius: 5px;
-    border-end-start-radius: 5px;
-}
-
+/* Clipped, so that the fill of a first or last row follows the corners. */
 .surface-frame,
 [data-slot='card'],
 [data-slot='table-container'] {
-    --surface-frame-width: 3px;
-    border: var(--surface-frame-width) solid color-mix(in oklab, var(--card) 40%, var(--border));
-    border-radius: calc(var(--radius-xl) + var(--surface-frame-width));
-    box-shadow: inset 0 0 0 1px var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
+
+.surface-frame:not(pre) {
+    overflow: clip;
 }
 
 :root {
@@ -387,56 +359,112 @@
         border-color var(--duration-instant) var(--ease-out);
 }
 
-/* The invite panel is laid out at its full size so the fields never move. */
+[data-slot='morph-panel'] {
+    --panel-top: clamp(1rem, 10svh, 6rem);
+}
+
+/* What scrolls in the panel takes the focus when it changes, only so that the keyboard starts there. */
+[data-slot='morph-panel'] > [tabindex='-1']:focus-visible {
+    outline: none;
+}
+
+/* A row that grows into a panel in the middle (components/morph.tsx). The panel starts with its corner on the row's,
+   cut down to the row's size, so the logo and the name travel from the row to the header. */
 @media (prefers-reduced-motion: no-preference) {
-    [data-slot='invite-popover-content'] {
-        --invite-inline-inset: max(0px, calc(100% - var(--anchor-width)));
-        --invite-block-inset: max(0px, calc(100% - var(--anchor-height)));
-        --invite-top: 0px;
-        --invite-bottom: var(--invite-block-inset);
-        --invite-left: var(--invite-inline-inset);
-        --invite-right: 0px;
-        clip-path: inset(0 round var(--form-frame-radius));
+    [data-slot='morph-panel'] {
+        clip-path: inset(-3rem round var(--radius-lg));
         transition:
-            clip-path 205ms ease-out,
-            background-color 145ms ease-out,
-            border-color 145ms ease-out,
-            box-shadow 145ms ease-out;
+            translate 260ms var(--ease-out),
+            clip-path 260ms var(--ease-out),
+            opacity 145ms ease-out;
     }
 
-    [data-slot='invite-popover-content'][data-side='top'] {
-        --invite-top: var(--invite-block-inset);
-        --invite-bottom: 0px;
+    [data-slot='morph-panel'] > :not(:first-child) {
+        transition: opacity 145ms ease-out 40ms;
     }
 
-    [data-slot='invite-popover-content']:dir(rtl) {
-        --invite-left: 0px;
-        --invite-right: var(--invite-inline-inset);
-    }
-
-    [data-slot='invite-popover-content'] > * {
-        transition: opacity 145ms ease-out 10ms;
-    }
-
-    [data-slot='invite-popover-content']:is([data-starting-style], [data-ending-style]) {
-        clip-path: inset(
-            var(--invite-top) var(--invite-right) var(--invite-bottom) var(--invite-left) round var(--radius-lg)
-        );
-        background-color: var(--primary);
-        border-color: var(--primary);
-        box-shadow: inset 0 0 0 1px transparent;
-    }
-
-    [data-slot='invite-popover-content']:is([data-starting-style], [data-ending-style]) > * {
+    [data-slot='morph-panel']:is([data-starting-style], [data-ending-style]) > :not(:first-child) {
         opacity: 0;
     }
 
-    [data-slot='invite-popover-content'][data-ending-style] {
+    [data-slot='morph-panel'][data-from-row]:is([data-starting-style], [data-ending-style]) {
+        translate: calc(var(--row-x) - 50vw + 50%) calc(var(--row-y) - var(--panel-top));
+        clip-path: inset(
+            0 max(0px, calc(100% - var(--row-width))) max(0px, calc(100% - var(--row-height))) 0 round var(--radius-lg)
+        );
+    }
+
+    /* Without its row, such as after a reload, it only fades. So does the end of the way back. */
+    [data-slot='morph-panel']:not([data-from-row])[data-starting-style],
+    [data-slot='morph-panel'][data-ending-style] {
+        opacity: 0;
+    }
+
+    [data-slot='morph-panel'][data-ending-style] {
         transition-duration: 145ms;
         pointer-events: none;
     }
 
-    [data-slot='invite-popover-content'][data-ending-style] > * {
+    [data-slot='morph-panel'][data-ending-style] > :not(:first-child) {
+        transition-duration: var(--duration-fast);
+        transition-delay: 0s;
+    }
+}
+
+/* A button that grows into its form (components/morph.tsx). The panel lies over the button at its full size, so the
+   fields never move, and is cut down to the button at first. It ends larger than itself, to show its shadow. */
+@media (prefers-reduced-motion: no-preference) {
+    [data-slot='morph-content'] {
+        --morph-inline: max(0px, calc(100% - var(--anchor-width)));
+        --morph-block: max(0px, calc(100% - var(--anchor-height)));
+        --morph-top: 0px;
+        --morph-bottom: var(--morph-block);
+        --morph-left: var(--morph-inline);
+        --morph-right: 0px;
+        --morph-from: var(--muted);
+        clip-path: inset(-3rem round var(--radius-lg));
+        transition:
+            clip-path 260ms var(--ease-out),
+            background-color 145ms ease-out,
+            border-color 145ms ease-out;
+    }
+
+    [data-slot='morph-content'][data-primary] {
+        --morph-from: var(--primary);
+    }
+
+    [data-slot='morph-content'][data-side='top'] {
+        --morph-top: var(--morph-block);
+        --morph-bottom: 0px;
+    }
+
+    [data-slot='morph-content']:is([data-align='start']:dir(ltr), [data-align='end']:dir(rtl)) {
+        --morph-left: 0px;
+        --morph-right: var(--morph-inline);
+    }
+
+    [data-slot='morph-content'] > * {
+        transition: opacity 145ms ease-out 40ms;
+    }
+
+    [data-slot='morph-content']:is([data-starting-style], [data-ending-style]) {
+        clip-path: inset(
+            var(--morph-top) var(--morph-right) var(--morph-bottom) var(--morph-left) round var(--radius-lg)
+        );
+        background-color: var(--morph-from);
+        border-color: var(--morph-from);
+    }
+
+    [data-slot='morph-content']:is([data-starting-style], [data-ending-style]) > * {
+        opacity: 0;
+    }
+
+    [data-slot='morph-content'][data-ending-style] {
+        transition-duration: 145ms;
+        pointer-events: none;
+    }
+
+    [data-slot='morph-content'][data-ending-style] > * {
         transition-duration: var(--duration-fast);
         transition-delay: 0s;
     }
@@ -471,10 +499,8 @@
 }
 
 [data-slot='sidebar-indicator'] {
-    border: 1px solid color-mix(in oklab, var(--sidebar-border), var(--sidebar-accent-foreground) 16%);
     border-radius: var(--radius-lg);
     background-color: var(--sidebar-accent);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sidebar-border) 50%, transparent);
 }
 
 /* The sliding indicator behind it is the fill. */
