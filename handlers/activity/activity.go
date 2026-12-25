@@ -2,10 +2,10 @@
 package activity
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -21,7 +21,11 @@ import (
 	"app/services"
 )
 
-const perPage = 50
+const (
+	perPage = 50
+	// perGroup is how many calls a provider shows before "View more".
+	perGroup = 5
+)
 
 // ranges are the time ranges to choose from.
 var ranges = map[string]time.Duration{
@@ -36,15 +40,16 @@ type filters struct {
 	Range  string `json:"range"`
 	Failed bool   `json:"failed"`
 	// Key is an API key or a connected agent.
-	Key      int64  `json:"key"`
+	Key int64 `json:"key"`
+	// Provider lists the calls to one provider. Without it they are grouped by provider.
 	Provider string `json:"provider"`
 	// Call opens one call. It doesn't narrow the list.
 	Call int64 `json:"call"`
 }
 
-// option is something to filter by.
-type option[T any] struct {
-	ID   T      `json:"id"`
+// option is a key to filter by.
+type option struct {
+	ID   int64  `json:"id"`
 	Name string `json:"name"`
 }
 
@@ -85,7 +90,17 @@ type Totals struct {
 	CountedMicro money.Micro    `json:"counted_micro"`
 }
 
-// Index lists the calls, newest first. All members may see it.
+// group is one provider with its latest calls. The totals count all of them.
+type group struct {
+	ProviderID   string    `json:"provider_id"`
+	ProviderName string    `json:"provider_name"`
+	LastCallAt   time.Time `json:"last_call_at"`
+	Totals       []Totals  `json:"totals"`
+	Calls        []Call    `json:"calls"`
+}
+
+// Index groups the calls by provider, or lists those to one provider, newest
+// first. All members may see it.
 func Index(r *web.Request) *web.Response {
 	orgID, _ := orgs.Current(r)
 	svc := services.From(r)
@@ -104,7 +119,7 @@ func Index(r *web.Request) *web.Response {
 	if names.keys[form.Key] == "" {
 		form.Key = 0
 	}
-	if !names.providers[form.Provider].OwnKeyAllowed() { // not one of the choices
+	if !catalog.ValidID(form.Provider) {
 		form.Provider = ""
 	}
 	filter := relay.CallFilter{
@@ -113,7 +128,11 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Activity", inertia.Props{
+		// Null while the calls are grouped.
 		"calls": func(ctx context.Context) (*pagination.CursorPaginator[Call], error) {
+			if form.Provider == "" {
+				return nil, nil
+			}
 			calls, err := svc.Relay.Calls(ctx, orgID, filter, r.Page(perPage))
 			if err != nil {
 				return nil, err
@@ -126,12 +145,25 @@ func Index(r *web.Request) *web.Response {
 
 			return listTotals(totals), err
 		},
+		// Empty while one provider's calls are listed.
+		"groups": func(ctx context.Context) ([]group, error) {
+			if form.Provider != "" {
+				return nil, nil
+			}
+			totals, err := svc.Relay.ProviderTotals(ctx, orgID, filter)
+			if err != nil {
+				return nil, err
+			}
+			latest, err := svc.Relay.LatestCalls(ctx, orgID, filter, perGroup)
+
+			return names.groups(totals, latest), err
+		},
 		"call": func(ctx context.Context) (*shownCall, error) {
 			return show(ctx, svc, orgID, form.Call, names)
 		},
-		"filters":   form,
-		"keys":      keyOptions(keys),
-		"providers": providerOptions(names.providers),
+		"filters":  form,
+		"provider": names.provider(form.Provider),
+		"keys":     keyOptions(keys),
 	})
 }
 
@@ -221,24 +253,54 @@ func (l lookup) call(call relay.RecordedCall) Call {
 	return listed
 }
 
+// provider falls back to the ID for one that has left the catalog.
+func (l lookup) provider(id string) string {
+	return cmp.Or(l.providers[id].Name, id)
+}
+
+// groups keeps the order of totals, which has an entry for each currency.
+func (l lookup) groups(totals []relay.ProviderTotals, latest []relay.RecordedCall) []group {
+	calls := map[string][]Call{}
+	for _, call := range latest {
+		calls[call.ProviderID] = append(calls[call.ProviderID], l.call(call))
+	}
+	groups := []group{}
+	for _, t := range totals {
+		i := slices.IndexFunc(groups, func(g group) bool { return g.ProviderID == t.ProviderID })
+		if i < 0 {
+			i = len(groups)
+			groups = append(groups, group{
+				ProviderID: t.ProviderID, ProviderName: l.provider(t.ProviderID), LastCallAt: t.LastCallAt, Calls: calls[t.ProviderID],
+			})
+		}
+		groups[i].Totals = append(groups[i].Totals, total(t.CallTotals))
+	}
+
+	return groups
+}
+
 func listTotals(totals []relay.CallTotals) []Totals {
 	listed := make([]Totals, 0, len(totals))
 	for _, t := range totals {
-		listed = append(listed, Totals{Currency: t.Currency, Calls: t.Calls, Failed: t.Failed, CountedMicro: t.Counted})
+		listed = append(listed, total(t))
 	}
 
 	return listed
 }
 
+func total(t relay.CallTotals) Totals {
+	return Totals{Currency: t.Currency, Calls: t.Calls, Failed: t.Failed, CountedMicro: t.Counted}
+}
+
 // keyOptions keeps revoked keys, because their calls are still listed.
-func keyOptions(keys []accounts.Key) []option[int64] {
-	options := make([]option[int64], 0, len(keys))
+func keyOptions(keys []accounts.Key) []option {
+	options := make([]option, 0, len(keys))
 	for _, key := range keys {
 		name := key.Label()
 		if key.RevokedAt != nil {
 			name += revokedSuffix(key.Kind)
 		}
-		options = append(options, option[int64]{ID: key.ID, Name: name})
+		options = append(options, option{ID: key.ID, Name: name})
 	}
 
 	return options
@@ -250,19 +312,4 @@ func revokedSuffix(kind accounts.KeyKind) string {
 	}
 
 	return ", revoked"
-}
-
-// providerOptions lists the providers whose tools can be called.
-func providerOptions(providers map[string]catalog.Provider) []option[string] {
-	options := []option[string]{}
-	for _, provider := range providers {
-		if provider.OwnKeyAllowed() {
-			options = append(options, option[string]{ID: provider.ID, Name: provider.Name})
-		}
-	}
-	slices.SortFunc(options, func(a, b option[string]) int {
-		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
-	})
-
-	return options
 }

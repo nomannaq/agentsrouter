@@ -133,6 +133,34 @@ func TestCallsFilterAndAddUp(t *testing.T) {
 		})
 	}
 
+	// The provider called last comes first, and currencies are never added together.
+	providers, err := svc.ProviderTotals(ctx, org, relay.CallFilter{Since: ago(24 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []relay.ProviderTotals{
+		{ProviderID: providerID, CallTotals: relay.CallTotals{Currency: money.USD, Calls: 3, Failed: 1, Counted: 200}, LastCallAt: ago(1 * time.Minute)},
+		{ProviderID: "exa", CallTotals: relay.CallTotals{Currency: money.USD, Calls: 1, Failed: 1, Counted: 100}, LastCallAt: ago(2 * time.Minute)},
+		{ProviderID: providerID, CallTotals: relay.CallTotals{Currency: money.EUR, Calls: 2, Failed: 2, Counted: 100}, LastCallAt: ago(4 * time.Minute)},
+	}
+	if !slices.EqualFunc(providers, want, func(a, b relay.ProviderTotals) bool {
+		return a.ProviderID == b.ProviderID && a.CallTotals == b.CallTotals && a.LastCallAt.Sub(b.LastCallAt).Abs() < time.Second
+	}) {
+		t.Errorf("provider totals %+v, want %+v", providers, want)
+	}
+
+	newest, err := svc.LatestCalls(ctx, org, relay.CallFilter{}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byProvider := map[string][]int64{}
+	for _, call := range newest {
+		byProvider[call.ProviderID] = append(byProvider[call.ProviderID], call.ID)
+	}
+	if !slices.Equal(byProvider[providerID], []int64{fine, redirect}) || !slices.Equal(byProvider["exa"], []int64{notFound}) {
+		t.Errorf("latest calls %v, want two of each provider at most, newest first", byProvider)
+	}
+
 	call, lines, err := svc.Call(ctx, org, oldPriced)
 	if err != nil {
 		t.Fatal(err)

@@ -60,6 +60,13 @@ type CallTotals struct {
 	Counted  money.Micro    `db:"counted"`
 }
 
+// ProviderTotals adds up the calls to one provider priced in one currency.
+type ProviderTotals struct {
+	CallTotals
+	ProviderID string    `db:"provider_id"`
+	LastCallAt time.Time `db:"last_call_at"`
+}
+
 // Calls lists the org's calls, newest first.
 func (s *Service) Calls(ctx context.Context, orgID int64, filter CallFilter, page pagination.Page) (*pagination.CursorPaginator[RecordedCall], error) {
 	var calls *pagination.CursorPaginator[RecordedCall]
@@ -72,13 +79,35 @@ func (s *Service) Calls(ctx context.Context, orgID int64, filter CallFilter, pag
 	if err != nil {
 		return nil, fmt.Errorf("relay: calls: %w", err)
 	}
-	for _, call := range calls.Items() {
+
+	return calls, checkOutcomes(calls.Items())
+}
+
+// LatestCalls lists up to count of the org's calls to each provider, newest first.
+func (s *Service) LatestCalls(ctx context.Context, orgID int64, filter CallFilter, count int) ([]RecordedCall, error) {
+	var calls []RecordedCall
+	err := orgdb.Transaction(ctx, orgID, func(ctx context.Context) error {
+		var err error
+		calls, err = selectCalls(filter.query(orgID)).Latest("created_at").Latest("id").
+			Limit(count).LimitPer("provider_id").Get[RecordedCall](ctx)
+
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("relay: latest calls: %w", err)
+	}
+
+	return calls, checkOutcomes(calls)
+}
+
+func checkOutcomes(calls []RecordedCall) error {
+	for _, call := range calls {
 		if _, err := parseOutcome(string(call.Outcome)); err != nil {
-			return nil, err
+			return err
 		}
 	}
 
-	return calls, nil
+	return nil
 }
 
 // CallTotals adds up the org's calls, one entry for each currency.
@@ -86,16 +115,31 @@ func (s *Service) CallTotals(ctx context.Context, orgID int64, filter CallFilter
 	var totals []CallTotals
 	err := orgdb.Transaction(ctx, orgID, func(ctx context.Context) error {
 		var err error
-		totals, err = filter.query(orgID).Select("currency").
-			SelectRaw("count(*) as calls").
-			SelectRaw("count(*) filter (where " + failedSQL + ") as failed").
-			SelectRaw("coalesce(sum(coalesce(counted_micro, actual_charge_micro)), 0)::bigint as counted").
-			GroupBy("currency").OrderBy("currency").Get[CallTotals](ctx)
+		totals, err = selectTotals(filter.query(orgID)).GroupBy("currency").OrderBy("currency").Get[CallTotals](ctx)
 
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("relay: call totals: %w", err)
+	}
+
+	return totals, nil
+}
+
+// ProviderTotals adds up the org's calls by provider, the last called first. A
+// provider with calls in two currencies has an entry for each.
+func (s *Service) ProviderTotals(ctx context.Context, orgID int64, filter CallFilter) ([]ProviderTotals, error) {
+	var totals []ProviderTotals
+	err := orgdb.Transaction(ctx, orgID, func(ctx context.Context) error {
+		var err error
+		totals, err = selectTotals(filter.query(orgID)).Select("provider_id").SelectRaw("max(created_at) as last_call_at").
+			GroupBy("provider_id", "currency").
+			OrderByRaw("max(created_at) desc, provider_id, currency").Get[ProviderTotals](ctx)
+
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("relay: provider totals: %w", err)
 	}
 
 	return totals, nil
@@ -134,6 +178,14 @@ func (f CallFilter) query(orgID int64) *db.Query {
 		WhereEqIf(f.APIKeyID != 0, "api_key_id", f.APIKeyID).
 		WhereEqIf(f.ProviderID != "", "provider_id", f.ProviderID).
 		When(f.FailedOnly, func(q *db.Query) *db.Query { return q.WhereRaw(failedSQL) })
+}
+
+// selectTotals adds up calls. Group them by currency at least.
+func selectTotals(q *db.Query) *db.Query {
+	return q.SelectRaw("currency").
+		SelectRaw("count(*) as calls").
+		SelectRaw("count(*) filter (where " + failedSQL + ") as failed").
+		SelectRaw("coalesce(sum(coalesce(counted_micro, actual_charge_micro)), 0)::bigint as counted")
 }
 
 func selectCalls(q *db.Query) *db.Query {
