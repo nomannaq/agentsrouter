@@ -6,6 +6,7 @@ import { CallTable } from '@/components/activity/call-table';
 import { ConnectAgent } from '@/components/agents/connect-agent';
 import { CopyCode } from '@/components/copy-code';
 import { CheckCircleIcon, CircleIcon, PlusIcon, WarningIcon } from '@/components/icons';
+import { Banner } from '@/components/home/banner';
 import { Pop } from '@/components/motion';
 import { ProviderLogo } from '@/components/providers/provider';
 import { type CatalogProvider, ProviderAccess } from '@/components/providers/provider-access';
@@ -46,9 +47,9 @@ export default function Home(props: Props) {
     if (!started) {
         return (
             <>
+                <Banner />
                 <p className="max-w-prose text-sm text-muted-foreground">
-                    One key and one budget for every tool your agents need. This page changes when your first call
-                    arrives.
+                    This page changes when your first call arrives.
                 </p>
                 <Attention warnings={attention} />
                 {steps}
@@ -67,6 +68,7 @@ export default function Home(props: Props) {
 
     return (
         <>
+            <Banner />
             <div className="dashboard-toolbar">
                 <p className="max-w-prose text-sm text-muted-foreground">
                     What your agents did lately, and what needs your attention.

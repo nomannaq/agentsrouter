@@ -30,6 +30,7 @@ func TestDashboardPages(t *testing.T) {
 
 	for path, component := range map[string]string{
 		"/home":             "Home",
+		"/playground":       "Playground",
 		"/tools":            "Tools",
 		"/tools/exa/search": "Tool",
 		"/tools/apps":       "Apps",

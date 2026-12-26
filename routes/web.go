@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/head"
+	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -107,6 +108,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		// Pages without data stay inline. A page moves to handlers/ when it has data.
 		route.Get("/home", home.Index).Name("dashboard").WithHead(head.Head{Title: "Home"})
 		route.Redirect("/overview", "/home") // Its address until 2026-12-24.
+		// A placeholder that Home links to. It gets a place in the menu once it can do something.
+		route.Get("/playground", func(*web.Request) *web.Response { return inertia.Render("Playground", nil) }).
+			Name("playground").WithHead(head.Head{Title: "Playground"})
 		// Optional onboarding steps after creating an org. Skipping them is fine:
 		// the checklist on Home shows what is left.
 		route.Get("/onboarding/invite", invitations.Onboarding).Name("onboarding.invite").
