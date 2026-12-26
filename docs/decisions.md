@@ -8,6 +8,7 @@ the linked plans.
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-26 | **Wolf warns from a score of 0.999, and a call waits at most 3 seconds for it.** What it hasn't read by then is `unscanned`. In 3 seconds it caught 85% of the attacks and flagged 0.5% of the harmless texts. We accepted that it missed one limit once: it flagged 2 of 80 search results (2.5%, limit 2%). [Numbers](research/agent-security.md) | `detector/`, `internal/security` |
 | 2026-12-26 | **Secrets in tool results are removed with Betterleaks inside our program,** not with a model or another service. Only rules that are sure change the result. Kept on purpose: an AWS key ID alone, because it is in every signed link, and a JWT that is a page cursor: [Financial Datasets](https://docs.financialdatasets.ai) shows one in `next_page_url`, and CompanyEnrich doesn't say what its cursor looks like. The price: a page can keep a JWT by writing "cursor=" before it. Not caught: a secret split over two JSON strings or by an HTML tag, letters that only look alike, base64 text, letters escaped twice, and plain passwords. | `internal/security` |
 | 2026-12-26 | **A result over a limit is returned, marked `unchecked`, not refused.** What was found until then is still removed. | `internal/security`, relay |
 | 2026-12-24 | **Overview is now Home, and what it shows depends on whether the workspace has made a call.** Before it, people need the steps; after it, what needs attention. Warnings come only from what exists now, so nothing has to be dismissed. A budget warns from 80%. | `handlers/home`, `/home` (`/overview` redirects) |
@@ -76,7 +77,7 @@ the linked plans.
 
 ### Screening
 12. **May we use Wolf Defender commercially without worry?** The model is Apache-2.0, but several datasets its maker lists state no licence. Ask Patronus Studio or a lawyer before customers use it.
-13. **How well does it do on web pages, search results and other languages?** We tested GitHub text, mostly English. Test before launch.
+13. **How well does it catch polite attacks and attacks in other languages?** We tested only 4 and 5 of them. Harmless text in German, French and Spanish was tested. How fast is it on the server we choose?
 
 ### Legal and product
 8. **Customer terms, privacy policy and DPA** before launch: we hold customers' provider keys and relay their data. Who drafts them, and do they list providers as sub-processors?

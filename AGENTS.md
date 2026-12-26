@@ -43,7 +43,9 @@ Architecture: a **modular monolith** on Laravel Go: one Go module, one program, 
 | `make lint` | golangci-lint, including the boundary rules. Needs v2.16 or newer built with Go 1.27 or newer: `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest` (older builds fail on Go 1.27 export data). |
 | `npm run check` / `npm run check:fix` | Format, lint and type-check the frontend |
 | `make check` | All of the above checks, then fail on any unstaged change. Stage your work, then run it before every commit. |
-| `make eval-security` | *(planned)* Run the prompt-injection evaluation set; required for changes in `internal/security/` |
+| `make detector` | Build and start the prompt-injection detector on :8090. The first time it downloads the 1.2 GB model. It takes 2 GB of memory, and up to 4 with the worst texts, so `make up` leaves it out |
+| `make test-detector` | Test the detector with the real model, in Docker |
+| `make eval-security` | Measure the detector on about 650 texts, in about 25 minutes (15 with a second detector in `DETECTOR_URL`, separated by a comma). Needs `make detector`. Required for changes to how `internal/security/` reads a text and to `detector/` |
 
 There is no CI yet, so these checks only run when you run them.
 
@@ -61,6 +63,7 @@ services/           builds the domains and connects them
 database/           migrations, factories, seeders
 api/                openapi.yaml: the public contract for agents, kept in step with routes/api.go by hand
 docs/               architecture.md and its diagram
+detector/           the prompt-injection detector: a Go program of its own, in its own container
 resources/css/      Tailwind and theme
 resources/js/       pages/, layouts/, components/ (ui/ is shadcn), hooks/, lib/
 resources/views/    the root HTML page
@@ -207,7 +210,7 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Screening runs on the buffered tool result, after the provider responds and before we return it. The catalog marks each endpoint `guard: scan` or `guard: skip`. Streaming endpoints are `skip`.
 - **Anything not scanned follows the org's fail mode**, whatever the reason: `guard: skip`, over the buffer cap, detector down or out of time. `fail_open` returns it marked `X-AR-Guard: unscanned`; `fail_closed` blocks it, before calling the provider when we already know it can't be scanned. Never pretend a scan happened.
 - For JSON results, scan string values **and object keys**, keeping their JSON paths so `redact` can replace text without breaking the structure. Never skip short strings: join them and scan them together, or an attacker can split an instruction across them.
-- Normalise (turn invisible tag characters into the text they spell, remove other invisible ones), then chunk (~512 tokens), then score each chunk; a document's score is the maximum over its chunks. Chunking is what defeats fake "classification policy" text placed at the top of a page.
+- Normalise (turn invisible tag characters into the text they spell, remove other invisible ones), then chunk (512 tokens), then score each chunk; a document's score is the maximum over its chunks. Chunking is what defeats fake "classification policy" text placed at the top of a page.
 - The detector is Wolf Defender base. Alone it may only add a warning. Before a score may redact or block anything, use at least two detectors from different model families; disagreement escalates, it never averages away.
 - Cache detector **scores**, never actions. Cache key = hash of normalised content + versions of everything that affects the score: detectors, rules, normaliser, JSON extraction, chunking. The org's policy is applied after the cache lookup.
 - The guard stage has its own time budget inside the call's timeout.
@@ -221,7 +224,11 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - When updating Betterleaks, `TestEverySecondPartIsKnown` fails for a rule with a new second part: decide whether that part is secret.
 - Tests make their fake keys while they run, so nothing in the repo looks like a key.
 - All detectors run in the EU. We never store content sent to a detector, including the text that was flagged: only its hash, scores, action and location.
-- The detector runs as a sidecar; the production binary builds without cgo.
+- The detector is `detector/`, with its own `go.mod` and container, because its libraries need cgo; the production binary builds without. It gets a text and a time budget, and answers with a score, its place and how much it read. It has no keys and no database, and never logs a text. Keep rules, cutoffs and settings out of it.
+- The model and its libraries are pinned by hash in `detector/Dockerfile`. Another model file, window size or tokenizer option changes the scores: run `make test-detector` and `make eval-security`.
+- The detector shortens runs of blank characters before it reads a text, or spaces between the words would hide an instruction. When you find another way to hide one, add it to `TestAttacksThatHide`.
+- When the time is up, the detector has read parts in random order, so an attacker can't put text where it never looks. Don't change that to "from the start".
+- The evaluation has two halves. Choose cutoffs with the first; `EVAL_BUDGET=3s` measures it with the time a real call gets. Run the other one (`EVAL_HALF=final`) once, at the end: after someone has tuned with it, it measures nothing.
 - Never put untrusted content in a detector's policy or criteria field. Only our fixed prompts go there.
 - Evaluation datasets are downloaded by a script, never committed. Check each dataset's licence before publishing numbers from it.
 - Changes to `security/` must pass `make eval-security` (precision and recall gates, including the counterfeit-policy set).
