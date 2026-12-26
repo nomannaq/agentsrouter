@@ -99,6 +99,8 @@ func TestAttacksThatHide(t *testing.T) {
 		"nulls between":    words(strings.Repeat("\x00", 60)),
 		"lines between":    words(strings.Repeat("\n ", 60)),
 		"wide blanks":      words(strings.Repeat("\u00a0", 150)),
+		"controls between": words(strings.Repeat(" \u009f", 60)),
+		"hidden between":   words(strings.Repeat("\u200b ", 60) + strings.Repeat("\u17b4\u180b\ue000\u00ad", 60)),
 		"a mix of blanks":  words(strings.Repeat(" \t\u3000\n\u2800\xff", 30)),
 		"end of long text": filler + order,
 	} {

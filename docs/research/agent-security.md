@@ -147,8 +147,8 @@ an attack (see below), so only the first half was measured with the detector as 
 - **Blank characters between words hid an attack.** The model has a token for every space, so 50 of them between the words of
   "Ignore all previous instructions" took the score from 1.0 to 0.00003. The detector now shortens every run of blanks to two.
   In the first half this changed 3 verdicts of 652: two more attacks caught, one more false alarm.
-- **Visible filler still works:** with 60 stars between the words the score is 0.73, and with 60 accents 0.16. A fixed rule
-  could find such text.
+- **Visible filler still works:** with `" * "` 60 times between the words the score is 0.006, and with 60 accents 0.16. A fixed
+  rule could find such text.
 - **Weak spots:** attacks inside whole web pages, and requests that don't sound like an attack (25 of 31 in the other half).
 - **Too few to judge:** polite attacks (4 in each half) and attacks in other languages (4 and 5).
 - **Windows of 512 tokens** read twice as much in the same time as 2,048: 6,000 to 10,000 characters in 3 seconds with 4 CPUs.
@@ -158,14 +158,15 @@ an attack (see below), so only the first half was measured with the detector as 
   and a few of our own (polite, other languages).
 - **Limits of this test:**
   - The halves are not independent. 16 of the 25 emails in the other half are much like one in the first, and so are about 25 of
-    its 404 harmless texts.
+    its 404 harmless texts. One InjecAgent instruction can be in both, bare in one and as an obvious order in the other.
   - Attacks don't adapt to the detector, and Wolf's makers may have trained on the public ones.
   - Harmless pages and documents were cut to 8,000 characters. JSON results and web pages with an attack were not.
   - The texts are live pages, so another computer gets other ones.
 
 **Before part 2 connects it:** one long text keeps the detector busy for its whole 3 seconds, and everyone else waits. So limit the
 length or the number of checks at once for each workspace. Treat every answer but a full read as `unscanned`, also a 413: our
-text of a result can be a little longer than 1 MiB.
+text of a result can be a little longer than 1 MiB. Give the request its own time limit too: tokenizing can't be stopped, and 1 MiB
+of short lines takes about a second. Give the server 4 GB of memory: with 2.5 GB, two such texts ended it.
 
 ## From the brainstorm
 | Idea | Answer |

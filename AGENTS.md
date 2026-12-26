@@ -43,7 +43,7 @@ Architecture: a **modular monolith** on Laravel Go: one Go module, one program, 
 | `make lint` | golangci-lint, including the boundary rules. Needs v2.16 or newer built with Go 1.27 or newer: `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest` (older builds fail on Go 1.27 export data). |
 | `npm run check` / `npm run check:fix` | Format, lint and type-check the frontend |
 | `make check` | All of the above checks, then fail on any unstaged change. Stage your work, then run it before every commit. |
-| `make detector` | Build and start the prompt-injection detector on :8090. The first time it downloads the 1.2 GB model. It takes 2 GB of memory, so `make up` leaves it out |
+| `make detector` | Build and start the prompt-injection detector on :8090. The first time it downloads the 1.2 GB model. It takes 2 GB of memory, and up to 4 with the worst texts, so `make up` leaves it out |
 | `make test-detector` | Test the detector with the real model, in Docker |
 | `make eval-security` | Measure the detector on about 650 texts, in about 25 minutes (15 with a second detector in `DETECTOR_URL`, separated by a comma). Needs `make detector`. Required for changes to how `internal/security/` reads a text and to `detector/` |
 

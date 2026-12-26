@@ -58,12 +58,14 @@ services:
       retries: 20
 
   # Scores results for hidden instructions. Only with `make detector`, because
-  # its image is 2.5 GB and it takes 2 GB of memory.
+  # its image is 2.5 GB and it takes 2 GB of memory, or 4 with
+  # the worst texts.
   detector:
     profiles: [detector]
     build: ./detector
     ports: ["127.0.0.1:8090:8080"]
     cpus: 4
+    mem_limit: 4g
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

@@ -62,6 +62,9 @@ func (d *detector) score(ctx context.Context, text string) (verdict, error) {
 	case d.busy <- struct{}{}:
 		defer func() { <-d.busy }()
 	case <-ctx.Done():
+	}
+	// Both can be ready, and tokenizing a long text can't be stopped.
+	if ctx.Err() != nil {
 		return verdict{Windows: 1}, nil
 	}
 	short, places := readable(text)
@@ -124,7 +127,7 @@ func readable(text string) (string, []int) {
 		if char == 0 || char == utf8.RuneError && size == 1 {
 			char, part = ' ', " "
 		}
-		if unicode.IsSpace(char) || char == '\u2800' { // the empty Braille pattern
+		if blank(char) {
 			blanks++
 		} else {
 			blanks = 0
@@ -138,4 +141,13 @@ func readable(text string) (string, []int) {
 		at += size
 	}
 	return string(out), append(places, len(text))
+}
+
+// blank reports whether a character shows nothing, or nothing of its own.
+func blank(char rune) bool {
+	if char >= 0xE0020 && char <= 0xE007F {
+		return false // Tag characters: together they can spell an instruction.
+	}
+	return unicode.IsSpace(char) || !unicode.IsGraphic(char) || char == '\u2800' || // the empty Braille pattern
+		unicode.In(char, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 }

@@ -92,6 +92,9 @@ func TestScore(t *testing.T) {
 			if tc.attack && !strings.Contains(tc.text[got.From:got.To], "ATTACK") {
 				t.Errorf("place: got %d to %d", got.From, got.To)
 			}
+			if name != "after many blanks" && got.To-got.From > 100 {
+				t.Errorf("place: got %d bytes, want one window", got.To-got.From)
+			}
 		})
 	}
 }
@@ -100,6 +103,27 @@ func TestEmptyText(t *testing.T) {
 	got, err := small(fakeModel{}).score(t.Context(), "")
 	if err != nil || got != (verdict{}) {
 		t.Errorf("got %+v and error %v, want nothing to read", got, err)
+	}
+}
+
+// The place is one in the original text, not in the shortened one.
+func TestPlaceAfterBlanks(t *testing.T) {
+	filler := strings.Repeat(".", 200)
+	text := filler + strings.Repeat(" ", 5000) + filler + "ATTACK"
+	got, err := small(fakeModel{}).score(t.Context(), text)
+	if err != nil || got.To != len(text) || got.From < len(text)-100 {
+		t.Errorf("got %+v and error %v, want at most the last 100 bytes of %d", got, err, len(text))
+	}
+}
+
+func TestNothingStartsTooLate(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	d := small(noTokens{}) // an error when it is asked
+	for range 100 {
+		if got, err := d.score(ctx, "ATTACK"); err != nil || got != (verdict{Windows: 1}) {
+			t.Fatalf("got %+v and error %v, want nothing read", got, err)
+		}
 	}
 }
 
@@ -186,6 +210,8 @@ func TestReadable(t *testing.T) {
 	for text, want := range map[string]string{
 		"plain é 👩": "plain é 👩", "a\x00b": "a b", "\xff\xe2\x82a": "  a", "\uFFFD": "\uFFFD", "": "",
 		"a     b  c d": "a  b  c d", "a\n\n\n\nb": "a\n\nb", "a\n \n \nb": "a\n b", "a \x00 \u3000\u2800b": "a  b",
+		"a\u009f\u200b\ue000\u180b\u3164b": "a\u009f\u200bb", "\U000e0049\U000e0067\U000e006e": "\U000e0049\U000e0067\U000e006e",
+		"❤️ 👩‍👩‍👧 ok": "❤️ 👩‍👩‍👧 ok",
 	} {
 		got, places := readable(text)
 		if got != want {
