@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
+	"math"
 	"math/rand/v2"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -61,9 +64,13 @@ func (d *detector) score(ctx context.Context, text string) (verdict, error) {
 	case <-ctx.Done():
 		return verdict{Windows: 1}, nil
 	}
-	tokens, err := d.model.tokens(readable(text))
+	short, places := readable(text)
+	tokens, err := d.model.tokens(short)
 	if err != nil {
 		return verdict{}, err
+	}
+	if len(tokens) == 0 && text != "" {
+		return verdict{}, errors.New("the text has no tokens")
 	}
 	windows := split(tokens, d.size-2)
 	result := verdict{Windows: len(windows)}
@@ -72,17 +79,20 @@ func (d *detector) score(ctx context.Context, text string) (verdict, error) {
 	for _, i := range rand.Perm(len(windows)) { //nolint:gosec // nothing to gain from guessing one order
 		window := windows[i]
 		probability, err := d.model.probability(ctx, window)
-		if ctx.Err() != nil {
+		if err != nil && ctx.Err() != nil {
 			break
 		}
 		if err != nil {
 			return verdict{}, err
 		}
+		if math.IsNaN(probability) {
+			return verdict{}, errors.New("the score is not a number")
+		}
 		result.Read++
 		// The highest one counts. The maker's code averages them, and then
 		// harmless text around an instruction can hide it.
 		if probability >= result.Score {
-			result.Score, result.From, result.To = probability, window[0].from, window[len(window)-1].to
+			result.Score, result.From, result.To = probability, places[window[0].from], places[window[len(window)-1].to]
 		}
 	}
 	return result, nil
@@ -101,22 +111,31 @@ func split(tokens []token, size int) [][]token {
 	return windows
 }
 
-// readable replaces null characters, where the tokenizer would stop, and bytes
-// that aren't UTF-8. The length stays the same, so places in the text do too.
-func readable(text string) string {
-	var out []byte
+// readable shortens every run of blank characters to two, and says where each
+// byte of the result stood in the text. The model has a token for every space, so
+// enough of them between the words of an instruction would hide it. Null characters,
+// where the tokenizer would stop, and bytes that aren't UTF-8 count as spaces.
+func readable(text string) (string, []int) {
+	out, places := make([]byte, 0, len(text)), make([]int, 0, len(text)+1)
+	blanks := 0
 	for at := 0; at < len(text); {
 		char, size := utf8.DecodeRuneInString(text[at:])
+		part := text[at : at+size]
 		if char == 0 || char == utf8.RuneError && size == 1 {
-			if out == nil {
-				out = []byte(text)
+			char, part = ' ', " "
+		}
+		if unicode.IsSpace(char) || char == '\u2800' { // the empty Braille pattern
+			blanks++
+		} else {
+			blanks = 0
+		}
+		if blanks <= 2 {
+			out = append(out, part...)
+			for i := range len(part) {
+				places = append(places, at+i)
 			}
-			out[at] = ' '
 		}
 		at += size
 	}
-	if out == nil {
-		return text
-	}
-	return string(out)
+	return string(out), append(places, len(text))
 }

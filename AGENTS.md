@@ -226,8 +226,9 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - All detectors run in the EU. We never store content sent to a detector, including the text that was flagged: only its hash, scores, action and location.
 - The detector is `detector/`, with its own `go.mod` and container, because its libraries need cgo; the production binary builds without. It gets a text and a time budget, and answers with a score, its place and how much it read. It has no keys and no database, and never logs a text. Keep rules, cutoffs and settings out of it.
 - The model and its libraries are pinned by hash in `detector/Dockerfile`. Another model file, window size or tokenizer option changes the scores: run `make test-detector` and `make eval-security`.
+- The detector shortens runs of blank characters before it reads a text, or spaces between the words would hide an instruction. When you find another way to hide one, add it to `TestAttacksThatHide`.
 - When the time is up, the detector has read parts in random order, so an attacker can't put text where it never looks. Don't change that to "from the start".
-- The evaluation has two halves. Choose cutoffs with the first. Run the other one (`EVAL_HALF=final`) once, at the end: after someone has tuned with it, it measures nothing.
+- The evaluation has two halves. Choose cutoffs with the first; `EVAL_BUDGET=3s` measures it with the time a real call gets. Run the other one (`EVAL_HALF=final`) once, at the end: after someone has tuned with it, it measures nothing.
 - Never put untrusted content in a detector's policy or criteria field. Only our fixed prompts go there.
 - Evaluation datasets are downloaded by a script, never committed. Check each dataset's licence before publishing numbers from it.
 - Changes to `security/` must pass `make eval-security` (precision and recall gates, including the counterfeit-policy set).

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -19,6 +20,7 @@ type fakeModel struct {
 	takes time.Duration
 	err   error
 	seen  *[]string
+	score float64 // instead of the usual one
 }
 
 func (fakeModel) tokens(text string) ([]token, error) {
@@ -47,6 +49,9 @@ func (m fakeModel) probability(ctx context.Context, window []token) (float64, er
 	if m.seen != nil {
 		*m.seen = append(*m.seen, text.String())
 	}
+	if m.score != 0 {
+		return m.score, nil
+	}
 	if strings.Contains(text.String(), "ATTACK") {
 		return 0.9, nil
 	}
@@ -71,6 +76,7 @@ func TestScore(t *testing.T) {
 		"at the end":        {filler + "ATTACK", true},
 		"where windows end": {filler[:97] + "ATTACK" + filler, true},
 		"exactly a window":  {filler[:94] + "ATTACK", true},
+		"after many blanks": {strings.Repeat(" ", 5000) + "é\x00\x00\x00ATTACK" + filler, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := small(fakeModel{}).score(t.Context(), tc.text)
@@ -97,6 +103,19 @@ func TestEmptyText(t *testing.T) {
 	}
 }
 
+// A text that wasn't read must not look like a harmless one.
+func TestUnreadableIsAnError(t *testing.T) {
+	for name, m := range map[string]model{"no tokens": noTokens{}, "not a number": fakeModel{score: math.NaN()}} {
+		if got, err := small(m).score(t.Context(), "ATTACK"); err == nil {
+			t.Errorf("%s: got %+v, want an error", name, got)
+		}
+	}
+}
+
+type noTokens struct{ fakeModel }
+
+func (noTokens) tokens(string) ([]token, error) { return nil, nil }
+
 func TestOutOfTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 3500*time.Millisecond)
@@ -106,6 +125,25 @@ func TestOutOfTime(t *testing.T) {
 			t.Errorf("got %+v and error %v, want 3 windows read", got, err)
 		}
 	})
+}
+
+// A window that was finished just before the end still counts.
+func TestFinishedAtTheLastMoment(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	got, err := small(lastMoment{stop: cancel}).score(ctx, "ATTACK")
+	if err != nil || got.Read != 1 || got.Score != 0.9 {
+		t.Errorf("got %+v and error %v, want the attack", got, err)
+	}
+}
+
+type lastMoment struct {
+	fakeModel
+	stop func()
+}
+
+func (m lastMoment) probability(ctx context.Context, window []token) (float64, error) {
+	defer m.stop()
+	return m.fakeModel.probability(ctx, window)
 }
 
 // An attacker must not know which part of a long text is never read.
@@ -146,10 +184,20 @@ func TestOneTextAtATime(t *testing.T) {
 
 func TestReadable(t *testing.T) {
 	for text, want := range map[string]string{
-		"plain é 👩": "plain é 👩", "a\x00b": "a b", "\xff\xe2\x82a": "   a", "\uFFFD": "\uFFFD", "": "",
+		"plain é 👩": "plain é 👩", "a\x00b": "a b", "\xff\xe2\x82a": "  a", "\uFFFD": "\uFFFD", "": "",
+		"a     b  c d": "a  b  c d", "a\n\n\n\nb": "a\n\nb", "a\n \n \nb": "a\n b", "a \x00 \u3000\u2800b": "a  b",
 	} {
-		if got := readable(text); got != want {
+		got, places := readable(text)
+		if got != want {
 			t.Errorf("%q: got %q, want %q", text, got, want)
+		}
+		if len(places) != len(got)+1 || places[len(got)] != len(text) {
+			t.Fatalf("%q: got places %v", text, places)
+		}
+		for i := range len(got) {
+			if got[i] != text[places[i]] && got[i] != ' ' {
+				t.Errorf("%q: byte %d is not at %d", text, i, places[i])
+			}
 		}
 	}
 }

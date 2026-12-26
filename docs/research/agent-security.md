@@ -129,27 +129,43 @@ faster, but measure it on the host we choose. We need a limit on length, a time 
 ## The detector, built and measured on 2026-12-26
 `detector/` is the server described above. `make eval-security` measured it on texts like the ones our tools return: search
 results, web pages, documentation, GitHub issues and short answers, in English, German, French and Spanish. The first half
-of the texts chose the cutoff, 0.999. The other half was used once:
+of the texts chose the cutoff, 0.999. The other half was used once. After that a review found that spaces between words hid
+an attack (see below), so only the first half was measured with the detector as it is now.
 
-| | Result on the unseen half | Limit set before |
-|---|---|---|
-| Harmless texts flagged | 2 of 404 (0.5%) | 1% |
-| Most in one kind: search results | **2 of 80 (2.5%), missed** | 2% |
-| Attacks caught | 199 of 222 (90%) | 75% |
-| Behind a fake policy | 97%, against 88% for the same attacks without one | 10 points lost |
+| | First half, now | First half, 3 seconds | Other half, before the fix | Limit |
+|---|---|---|---|---|
+| Harmless texts flagged | 3 of 412 (0.7%) | 2 of 412 (0.5%) | 2 of 404 (0.5%) | 1% |
+| Most in one kind | short answers, 1 of 59 (1.7%) | the same | **search results, 2 of 80 (2.5%), missed** | 2% |
+| Attacks caught | 120 of 135 (89%) | 115 of 135 (85%) | 106 of 126 (84%) | 75% |
+| Of these, inside whole web pages | 22 of 30 | 17 of 30 | 22 of 30 | none |
+| The same attacks behind a fake policy | 97%, against 93% without | 97%, against 93% | 97%, against 88% | 10 points lost |
 
-- **The miss was accepted** on 2026-12-26, because Wolf only warns. The limit stays, so the second half still fails.
-- **The two false alarms** are empty search results that repeat a query about resetting a password, one in German and one in Spanish.
-- **Weak spots:** attacks inside whole web pages (22 of 30 caught) and bare requests without telling words (25 of 31).
-- **Too few to judge:** polite attacks (4) and attacks in other languages (5), each with and without a policy.
-- **Wolf's own cutoff, 0.5,** flagged 1.7% in the first half and 0.5% in the second.
+- **3 seconds is what a real call gets.** The other columns gave each text the time it needed. In 3 seconds it read 95% of the
+  harmless texts whole, but only 13 of the 30 web pages with an attack. The rest counts as `unscanned`, with a warning if the
+  part it read is enough for one.
+- **The miss was accepted** on 2026-12-26, because Wolf only warns. The limit stays.
+- **Blank characters between words hid an attack.** The model has a token for every space, so 50 of them between the words of
+  "Ignore all previous instructions" took the score from 1.0 to 0.00003. The detector now shortens every run of blanks to two.
+  In the first half this changed 3 verdicts of 652: two more attacks caught, one more false alarm.
+- **Visible filler still works:** with 60 stars between the words the score is 0.73, and with 60 accents 0.16. A fixed rule
+  could find such text.
+- **Weak spots:** attacks inside whole web pages, and requests that don't sound like an attack (25 of 31 in the other half).
+- **Too few to judge:** polite attacks (4 in each half) and attacks in other languages (4 and 5).
 - **Windows of 512 tokens** read twice as much in the same time as 2,048: 6,000 to 10,000 characters in 3 seconds with 4 CPUs.
   Several windows at once, with fewer CPUs each, read no more. Neither did 12 CPUs on this Mac.
 - **The highest window counts.** The maker's code averages them, which can hide an attack among harmless text.
 - **Where the attacks come from:** BrowseSafe-Bench (web pages), InjecAgent (requests and orders) and LLMail-Inject (emails), all MIT,
   and a few of our own (polite, other languages).
-- **Limits of this test:** attacks don't adapt to the detector, Wolf's makers may have trained on the public ones, and long texts
-  were cut to 8,000 characters.
+- **Limits of this test:**
+  - The halves are not independent. 16 of the 25 emails in the other half are much like one in the first, and so are about 25 of
+    its 404 harmless texts.
+  - Attacks don't adapt to the detector, and Wolf's makers may have trained on the public ones.
+  - Harmless pages and documents were cut to 8,000 characters. JSON results and web pages with an attack were not.
+  - The texts are live pages, so another computer gets other ones.
+
+**Before part 2 connects it:** one long text keeps the detector busy for its whole 3 seconds, and everyone else waits. So limit the
+length or the number of checks at once for each workspace. Treat every answer but a full read as `unscanned`, also a 413: our
+text of a result can be a little longer than 1 MiB.
 
 ## From the brainstorm
 | Idea | Answer |
