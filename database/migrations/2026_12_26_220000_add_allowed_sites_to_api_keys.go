@@ -12,6 +12,18 @@ import (
 func addAllowedSitesToApiKeys(ctx context.Context) error {
 	statements := []string{
 		"set local lock_timeout = '2s'",
+		// "not valid" skips the check of every old row, while calls would have to
+		// wait. They passed the old rules, which differ only for the new outcome.
+		`alter table calls
+			drop constraint calls_outcome_check,
+			drop constraint calls_refused_check,
+			add constraint calls_outcome_check check (outcome in
+				('completed', 'timeout', 'canceled', 'unreachable', 'too_large', 'undecodable',
+				'no_provider_key', 'over_budget', 'not_allowed', 'site_not_allowed', 'secret_in_input')) not valid,
+			add constraint calls_refused_check check (outcome not in
+				('no_provider_key', 'over_budget', 'not_allowed', 'site_not_allowed', 'secret_in_input')
+				or (provider_status is null and actual_charge_micro is null and counted_micro is not null and counted_micro = 0)) not valid`,
+		// After calls, as recording a call does it. The other order can deadlock.
 		`alter table api_keys
 			add column allowed_sites text[],
 			add constraint api_keys_allowed_sites_check check (cardinality(allowed_sites) between 1 and 50)`,
@@ -34,17 +46,6 @@ func addAllowedSitesToApiKeys(ctx context.Context) error {
 			)),
 			add constraint audit_events_list_check check (action in ('key.tools_changed', 'key.addresses_changed', 'key.sites_changed')
 				or (old_list is null and new_list is null))`,
-		// "not valid" skips the check of every old row, while calls would have to
-		// wait. They passed the old rules, which differ only for the new outcome.
-		`alter table calls
-			drop constraint calls_outcome_check,
-			drop constraint calls_refused_check,
-			add constraint calls_outcome_check check (outcome in
-				('completed', 'timeout', 'canceled', 'unreachable', 'too_large', 'undecodable',
-				'no_provider_key', 'over_budget', 'not_allowed', 'site_not_allowed', 'secret_in_input')) not valid,
-			add constraint calls_refused_check check (outcome not in
-				('no_provider_key', 'over_budget', 'not_allowed', 'site_not_allowed', 'secret_in_input')
-				or (provider_status is null and actual_charge_micro is null and counted_micro is not null and counted_micro = 0)) not valid`,
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(ctx, statement); err != nil {

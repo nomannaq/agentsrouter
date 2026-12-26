@@ -32,9 +32,8 @@ func TestSiteOfAnAddress(t *testing.T) {
 		{AddressPage, "HTTP://Docs.Example.COM:8443/a?b=c@d.com#e", "docs.example.com"},
 		{AddressPage, "https://example.com./", "example.com"},
 		{AddressPage, "https://example.com.evil.com/", "example.com.evil.com"},
-		{AddressPage, "https://b\u00fccher.example/", "xn--bcher-kva.example"},
 		{AddressPage, "https://xn--bcher-kva.example/", "xn--bcher-kva.example"},
-		{AddressPage, "https://ex\u0430mple.com/", "xn--exmple-4nf.com"}, // a Cyrillic letter
+		{AddressPage, "https://example.com?q=a%20b", "example.com"},
 		{AddressPage, "https://example.com/\\evil.com", "example.com"},
 		{AddressPage, "https://example.com/redirect?to=https://evil.com", "example.com"},
 
@@ -44,7 +43,15 @@ func TestSiteOfAnAddress(t *testing.T) {
 		{AddressPage, "https://example.com#@evil.com/", ""},
 		{AddressPage, "https://example.com?@evil.com/", ""},
 		{AddressPage, "https://example.com%2eevil.com/", ""},
+		{AddressPage, "https://example.com%c3%9f.evil.com/", ""},
 		{AddressPage, "https://example.com\uff0fevil.com/", ""},
+		// Programs disagree about these letters.
+		{AddressPage, "https://b\u00fccher.example/", ""},
+		{AddressPage, "https://stra\u00dfe.de/", ""},
+		{AddressPage, "https://exa\u115fmple.com/", ""},
+		{AddressPage, "https://\uff45xample.com/", ""},
+		{AddressEmail, "ann@stra\u00dfe.de", ""},
+		{AddressDomain, "stra\u00dfe.de", ""},
 		{AddressPage, "https://exam\nple.com/", ""},
 		{AddressPage, "https://exam ple.com/", ""},
 		{AddressPage, " https://example.com/", ""},
@@ -122,10 +129,13 @@ func TestSitesOfACall(t *testing.T) {
 		"a sentence":       {args: map[string]any{"url": "https://a.com", "company": "the links to b.com"}, want: []string{"a.com"}},
 		"a fixed choice":   {args: map[string]any{"url": "https://a.com", "format": "google.com"}, want: []string{"a.com"}},
 		"a domain":         {args: map[string]any{"url": "https://a.com", "company": " B.com "}, want: []string{"a.com", "b.com"}},
-		"an address":       {args: map[string]any{"url": "https://a.com", "company": "https://x:y@b.com:80/c"}, want: []string{"a.com", "b.com"}},
-		"a broken address": {args: map[string]any{"url": "https://a.com", "company": `https:/\b.com\c`}, want: []string{"a.com", "b.com"}},
+		"an address":       {args: map[string]any{"url": "https://a.com", "company": " https://b.com:80/c d"}, want: []string{"a.com", "b.com"}},
+		"an unclear one":   {args: map[string]any{"url": "https://a.com", "company": `https://a.com\@b.com/c`}, input: "company", fails: true},
+		"an IP address":    {args: map[string]any{"url": "https://a.com", "company": "http://203.0.113.7/"}, input: "company", fails: true},
+		"no slashes":       {args: map[string]any{"url": "https://a.com", "company": "https:b.com"}, input: "company", fails: true},
+		"a broken address": {args: map[string]any{"url": "https://a.com", "company": `https:/\b.com\c`}, input: "company", fails: true},
 		"no scheme":        {args: map[string]any{"url": "https://a.com", "company": "//b.com"}, want: []string{"a.com", "b.com"}},
-		"another scheme":   {args: map[string]any{"url": "https://a.com", "company": "ftp://b.com"}, want: []string{"a.com", "b.com"}},
+		"another scheme":   {args: map[string]any{"url": "https://a.com", "company": "ftp://b.com"}, input: "company", fails: true},
 		"an email":         {args: map[string]any{"url": "https://a.com", "company": "x@b.github.io"}, want: []string{"a.com", "b.github.io"}},
 	} {
 		sites, err := sitesOf(t, tool, tc.args)
@@ -170,6 +180,32 @@ func TestAddressValidation(t *testing.T) {
 	data := strings.Replace(valid, "guard: skip", "guard: skip\n    exit: true", 1)
 	if _, err := load(fixture(strings.Replace(data, "{name: n, type: integer,", "{name: n, type: integer, address: page,", 1))); err == nil {
 		t.Error("accepted a number as an address")
+	}
+}
+
+func TestCovers(t *testing.T) {
+	for _, tc := range []struct {
+		listed, site string
+		want         bool
+	}{
+		{"example.com", "example.com", true},
+		{"example.com", "a.docs.example.com", true},
+		{"example.com", "notexample.com", false},
+		{"docs.example.com", "example.com", false},
+		{"example.co.uk", "docs.example.co.uk", true},
+		{"ann.github.io", "docs.ann.github.io", true},
+		// Anyone can get these names, though not the listed one.
+		{"amazonaws.com", "evil.s3.amazonaws.com", false},
+		{"amazonaws.com", "s3.amazonaws.com", false},
+		{"run.app", "evil.a.run.app", false},
+		{"amazonaws.com", "docs.amazonaws.com", true},
+		{"ann.s3.amazonaws.com", "ann.s3.amazonaws.com", true},
+		// As when a later version of the list of shared names has a new one.
+		{"github.io", "evil.github.io", false},
+	} {
+		if Covers(tc.listed, tc.site) != tc.want {
+			t.Errorf("%s covers %s: want %v", tc.listed, tc.site, tc.want)
+		}
 	}
 }
 

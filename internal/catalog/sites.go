@@ -25,8 +25,8 @@ var (
 	sitePattern = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$`)
 	// localPattern is what may stand before the @. Servers of old read "!" and "%" as directions to another one.
 	localPattern = regexp.MustCompile(`^[A-Za-z0-9._+'&=~-]+$`)
-	// schemePattern is what comes before a site in any spelling that a program may accept.
-	schemePattern = regexp.MustCompile(`^(?i)([a-z]+:[/\\]|https?:)?[/\\]*`)
+	// schemePattern finds a text that starts like a full address, in any spelling that a program may accept.
+	schemePattern = regexp.MustCompile(`^(?i)([a-z][a-z0-9+.-]*:[/\\]|https?:)`)
 )
 
 // Sites lists the sites that a call goes to. It returns a *SiteError when it
@@ -73,17 +73,29 @@ func (l *siteList) value(p Param, input string, value any) error {
 			return nil
 		}
 		if p.Address == "" {
-			// Such as a company name, which a provider may also take as a domain.
-			if site, ok := guessSite(v); ok {
-				l.sites = append(l.sites, site)
-			}
-			return nil
+			return l.unmarked(input, strings.TrimSpace(v))
 		}
 		site, ok := p.Address.site(v)
 		if !ok {
 			return &SiteError{Input: input}
 		}
 		l.sites, l.named = append(l.sites, site), true
+	}
+	return nil
+}
+
+// unmarked reads an input that needn't hold a site, such as a company name, which
+// a provider may also take as a domain. A full address has to be as clear as in
+// an input marked for one.
+func (l *siteList) unmarked(input, s string) error {
+	site, ok := guessSite(s)
+	if schemePattern.MatchString(s) {
+		if site, ok = pageSite(s); !ok {
+			return &SiteError{Input: input}
+		}
+	}
+	if ok {
+		l.sites = append(l.sites, site)
 	}
 	return nil
 }
@@ -97,9 +109,9 @@ func (k AddressKind) site(s string) (string, bool) {
 		if !localPattern.MatchString(local) {
 			return "", false
 		}
-		return ReadSite(domain)
+		return plainSite(domain)
 	case AddressDomain:
-		return ReadSite(s)
+		return plainSite(s)
 	default:
 		return "", false
 	}
@@ -113,14 +125,24 @@ func pageSite(s string) (string, bool) {
 		return "", false
 	}
 	host, _, _ := strings.Cut(rest, "/")
-	if strings.ContainsAny(host, `@\%`) {
+	if strings.Contains(host, "@") {
 		return "", false
 	}
 	u, err := url.Parse(s)
 	if err != nil {
 		return "", false
 	}
-	return ReadSite(u.Hostname())
+	return plainSite(u.Hostname())
+}
+
+// plainSite reads a site in a call. It must be written in ASCII, because
+// programs turn some other letters into different names: "straße.de" is
+// "xn--strae-oqa.de" for some and "strasse.de" for others.
+func plainSite(s string) (string, bool) {
+	if strings.ContainsFunc(s, func(r rune) bool { return r > unicode.MaxASCII }) {
+		return "", false
+	}
+	return ReadSite(s)
 }
 
 // ReadSite returns a domain name in its one spelling: lowercase, and with other
@@ -139,14 +161,21 @@ func SharedSite(site string) bool {
 	return suffix == site
 }
 
-// guessSite finds a site in an input that needn't hold one. It is false for a
-// name such as "J.Smith", because nobody can register that.
+// Covers says that a listed site includes this one: they are the same, or this
+// one is under it. "amazonaws.com" doesn't include "ann.s3.amazonaws.com",
+// because anyone can get a name under "s3.amazonaws.com".
+func Covers(listed, site string) bool {
+	suffix, _ := publicsuffix.PublicSuffix(site)
+	return site == listed || strings.HasSuffix(site, "."+listed) && len(listed) > len(suffix)
+}
+
+// guessSite finds a site in a text that needn't hold one. It is false for a name
+// such as "J.Smith", because nobody can register that.
 func guessSite(s string) (string, bool) {
-	s = strings.TrimSpace(s)
 	if strings.ContainsFunc(s, unicode.IsSpace) {
 		return "", false
 	}
-	s = s[len(schemePattern.FindString(s)):]
+	s = strings.TrimLeft(s, `/\`)
 	if end := strings.IndexAny(s, `/\?#`); end >= 0 {
 		s = s[:end]
 	}

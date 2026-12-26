@@ -179,7 +179,8 @@ func siteMessage(ctx context.Context, err error) string {
 		why = "and " + refused.Site + " isn't one of them"
 	case refused.Input != "":
 		why = "and we can't tell which one the input " + refused.Input + " names. Give a plain address, " +
-			"such as https://example.com/page, name@example.com or example.com, as the input asks for"
+			"such as https://example.com/page, name@example.com or example.com, as the input asks for, " +
+			"with other alphabets as xn--"
 	}
 
 	return fmt.Sprintf("This %s may use this tool only with certain sites, %s. "+

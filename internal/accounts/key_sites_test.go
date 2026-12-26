@@ -20,7 +20,7 @@ func TestCheckSites(t *testing.T) {
 		{Name: "email", Type: catalog.ParamString, Address: catalog.AddressEmail, MaxLength: new(100)},
 	}
 	exit, search := catalog.Tool{Exit: true, Params: params}, catalog.Tool{Params: params}
-	list := []string{"example.com", "xn--bcher-kva.example"}
+	list := []string{"example.com", "xn--bcher-kva.example", "amazonaws.com"}
 	for _, tc := range []struct {
 		name  string
 		sites []string
@@ -31,10 +31,11 @@ func TestCheckSites(t *testing.T) {
 		{"no list", nil, exit, `{"url":"nonsense"}`, nil},
 		{"on the list", list, exit, `{"url":"https://example.com/a"}`, nil},
 		{"under it", list, exit, `{"url":"https://docs.example.com/a"}`, nil},
-		{"another alphabet", list, exit, `{"url":"https://Bücher.example"}`, nil},
+		{"another alphabet", list, exit, `{"url":"https://XN--bcher-kva.example"}`, nil},
 		{"above it", list, exit, `{"url":"https://com.example"}`, &catalog.SiteError{Site: "com.example"}},
 		{"ends the same", list, exit, `{"url":"https://notexample.com"}`, &catalog.SiteError{Site: "notexample.com"}},
 		{"starts the same", list, exit, `{"url":"https://example.com.evil.com"}`, &catalog.SiteError{Site: "example.com.evil.com"}},
+		{"a shared name", list, exit, `{"url":"https://evil.s3.amazonaws.com"}`, &catalog.SiteError{Site: "evil.s3.amazonaws.com"}},
 		{"one of two", list, exit, `{"url":"https://example.com","email":"a@evil.com"}`, &catalog.SiteError{Site: "evil.com"}},
 		{"unclear", list, exit, `{"url":"https://example.com@evil.com"}`, &catalog.SiteError{Input: "url"}},
 		{"none", list, exit, `{}`, &catalog.SiteError{}},

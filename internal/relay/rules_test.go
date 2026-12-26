@@ -54,6 +54,10 @@ func TestForwardAsksTheKeysRulesFirst(t *testing.T) {
 			svc, _ := serverWithLimit(t, provider(), credentials, 1, func(http.ResponseWriter, *http.Request) {
 				t.Error("the provider was called")
 			})
+			relay.SetScreener(svc, inputScreener{screen: func(int64, []byte) relay.InputScreening {
+				t.Error("searched for secrets before the rules")
+				return relay.InputScreening{Finished: true}
+			}})
 			if name == "too slow" {
 				svc.SetTestTimeouts(time.Second, 20*time.Millisecond)
 			}

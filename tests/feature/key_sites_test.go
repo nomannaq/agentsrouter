@@ -54,7 +54,7 @@ func TestAKeySendsOnlyToItsSites(t *testing.T) {
 
 	const change = "The tool's details list them, and an owner or admin of the workspace can change them: http://localhost/keys"
 	unclear := "and we can't tell which one the input urls names. Give a plain address, " +
-		"such as https://example.com/page, name@example.com or example.com, as the input asks for. "
+		"such as https://example.com/page, name@example.com or example.com, as the input asks for, with other alphabets as xn--. "
 	for _, tc := range []struct{ urls, why string }{
 		{`["https://evil.com/?data=private"]`, "and evil.com isn't one of them. "},
 		{`["https://example.com/","https://example.com.evil.com/"]`, "and example.com.evil.com isn't one of them. "},

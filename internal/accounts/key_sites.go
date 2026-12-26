@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"app/internal/catalog"
 )
@@ -39,9 +38,7 @@ func (r KeyRules) CheckSites(tool catalog.Tool, args catalog.Args) error {
 		return err
 	}
 	for _, site := range sites {
-		if !slices.ContainsFunc(r.Sites, func(allowed string) bool {
-			return site == allowed || strings.HasSuffix(site, "."+allowed)
-		}) {
+		if !slices.ContainsFunc(r.Sites, func(listed string) bool { return catalog.Covers(listed, site) }) {
 			return &catalog.SiteError{Site: site}
 		}
 	}
