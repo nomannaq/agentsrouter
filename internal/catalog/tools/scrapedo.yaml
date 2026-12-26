@@ -23,7 +23,7 @@ tools:
     guard: scan
     exit: true
     params:
-      - { name: url, type: string, required: true, max_length: 2000, description: Page URL }
+      - { name: url, type: string, address: page, required: true, max_length: 2000, description: Page URL }
       - { name: geoCode, type: string, max_length: 2, description: Country to fetch from }
       - { name: device, type: string, enum: [desktop, mobile, tablet], default: desktop, description: Device }
       - { name: output, type: string, enum: [raw, markdown], default: raw, description: Output format }

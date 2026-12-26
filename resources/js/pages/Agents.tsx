@@ -4,6 +4,7 @@ import { LastUsed } from '@/components/activity/last-used';
 import { ConnectAgent, type ConnectedAgent } from '@/components/agents/connect-agent';
 import { EmptyState } from '@/components/empty-state';
 import { KeyName } from '@/components/keys/key-name';
+import { EditSites, SendsTo } from '@/components/keys/key-sites';
 import { CanUse, EditTools, type ToolCategory } from '@/components/keys/tool-rules';
 import { accessTabs, PageTabs } from '@/components/page-tabs';
 import { Person } from '@/components/person';
@@ -96,6 +97,7 @@ function Connected({
                             </TableCell>
                             <TableCell>
                                 <CanUse only={agent.only} categories={categories} />
+                                <SendsTo sites={agent.sites} />
                             </TableCell>
                             <TableCell className="text-muted-foreground">
                                 <LastUsed id={agent.id} name={agent.name} at={agent.last_used_at} />
@@ -114,6 +116,10 @@ function Connected({
                                                 dialog: (controlled) => (
                                                     <EditTools {...agent} {...controlled} categories={categories} />
                                                 ),
+                                            },
+                                            {
+                                                label: 'Edit sites',
+                                                dialog: (controlled) => <EditSites {...agent} {...controlled} />,
                                             },
                                             {
                                                 label: 'Disconnect',

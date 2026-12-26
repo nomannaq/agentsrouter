@@ -22,7 +22,7 @@ tools:
     guard: scan
     exit: true
     params:
-      - { name: company_domain, type: string, required: true, max_length: 255, description: Company name or domain }
+      - { name: company_domain, type: string, address: domain, required: true, max_length: 255, description: Company name or domain }
       - { name: first_name, type: string, required: true, max_length: 100, description: First name }
       - { name: last_name, type: string, max_length: 100, description: Last name }
       - { name: location, type: string, max_length: 200, description: Location }

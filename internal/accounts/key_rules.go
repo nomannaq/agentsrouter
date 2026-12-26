@@ -10,8 +10,8 @@ import (
 	"app/internal/catalog"
 )
 
-// KeyRules says which tools an API key or connected app may use. Read them
-// again for every request, because people change them.
+// KeyRules says which tools an API key or connected app may use, and where they
+// may send data. Read them again for every request, because people change them.
 type KeyRules struct {
 	Kind KeyKind
 	// Only holds the categories it may use. Nil means all of them.
@@ -19,6 +19,8 @@ type KeyRules struct {
 	// KeepsDataIn says that it may read someone's linked account, and that this
 	// person didn't allow it to send data out as well.
 	KeepsDataIn bool
+	// Sites holds the only sites that a tool with Exit may go to. Nil means every site.
+	Sites []string
 }
 
 // Check returns ErrCategoryNotAllowed or ErrSendingOutNotAllowed when the key
@@ -40,10 +42,11 @@ func (s *Service) KeyRules(ctx context.Context, orgID, keyID int64) (KeyRules, e
 		Kind        string   `db:"kind"`
 		Only        []string `db:"tool_categories"`
 		KeepsDataIn bool     `db:"keeps_data_in"`
+		Sites       []string `db:"allowed_sites"`
 	}
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		err := db.SelectOneInto(ctx, &row, `
-			select kind, tool_categories, exists (
+			select kind, tool_categories, allowed_sites, exists (
 				select from linked_account_keys
 				where linked_account_keys.org_id = api_keys.org_id and api_key_id = api_keys.id and not may_send_out
 			) as keeps_data_in
@@ -60,7 +63,7 @@ func (s *Service) KeyRules(ctx context.Context, orgID, keyID int64) (KeyRules, e
 	if err != nil {
 		return KeyRules{}, err
 	}
-	return KeyRules{Kind: kind, Only: categories(row.Only), KeepsDataIn: row.KeepsDataIn}, nil
+	return KeyRules{Kind: kind, Only: categories(row.Only), KeepsDataIn: row.KeepsDataIn, Sites: row.Sites}, nil
 }
 
 // LimitKey lets a key or connected app use only these categories, or every tool

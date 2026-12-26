@@ -57,6 +57,8 @@ type Key struct {
 	// Addresses holds where a key may be used from. Nil means anywhere, and for
 	// an app it always is.
 	Addresses []string `db:"allowed_addresses"`
+	// Sites holds the only sites it may send data to. Nil means every site.
+	Sites []string `db:"allowed_sites"`
 }
 
 // Label tells keys and apps apart in a list. Two people can connect the same
@@ -118,6 +120,14 @@ func OnlyFrom(addresses []string) KeyOption {
 	}
 }
 
+// OnlySites is LimitKeySites for a new key.
+func OnlySites(sites []string) KeyOption {
+	return func(values db.Values) (err error) {
+		values["allowed_sites"], err = storedSites(sites)
+		return err
+	}
+}
+
 // CreateKey makes a key for orgID and returns it once. The stored row keeps
 // the display prefix and an HMAC, with hash_version 1. Someone outside the org
 // gets ErrNotMember.
@@ -173,7 +183,7 @@ func (s *Service) Keys(ctx context.Context, orgID int64) ([]Key, error) {
 		var err error
 		keys, err = db.Select[Key](ctx, `
 			select api_keys.id, kind, api_keys.name, display_prefix, oauth_client_id, created_by, users.name as created_by_name,
-				api_keys.created_at, last_used_at, state, expires_at, revoked_at, tool_categories, allowed_addresses
+				api_keys.created_at, last_used_at, state, expires_at, revoked_at, tool_categories, allowed_addresses, allowed_sites
 			from api_keys
 			left join users on users.id = api_keys.created_by
 			where org_id = ?

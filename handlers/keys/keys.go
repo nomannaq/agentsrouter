@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
-	"unicode"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -44,15 +42,9 @@ type listedKey struct {
 	Only []catalog.Category `json:"only"`
 	// Addresses holds where it may be used from. Empty means anywhere, as above.
 	Addresses []string `json:"addresses"`
+	// Sites holds the only sites it may send data to. Empty means every site, as above.
+	Sites []string `json:"sites"`
 }
-
-// Anywhere and listed are what a form sends: a key may be used from anywhere, or
-// only from the addresses it lists. Saying which one it is keeps an empty list
-// from meaning anywhere.
-const (
-	anywhere = "anywhere"
-	listed   = "listed"
-)
 
 // Never and on are what a form sends about the end of a key. Saying which one it
 // is keeps a missing date from meaning never.
@@ -76,6 +68,9 @@ type createKey struct {
 	// Without a choice it can be used from anywhere.
 	From      string `json:"from"`
 	Addresses string `json:"addresses"`
+	// Without a choice it can send data to every site.
+	Reach string `json:"reach"`
+	Sites string `json:"sites"`
 	// Without a choice it never expires.
 	Expires   string     `json:"expires"`
 	ExpiresAt *time.Time `json:"expires_at"`
@@ -86,8 +81,10 @@ func (f *createKey) Rules() validation.Rules {
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
 		rule.Field(&f.Tools, rule.In(keyrules.Every, keyrules.Chosen)),
 		rule.Field(&f.Categories, rule.Max(100)),
-		rule.Field(&f.From, rule.In(anywhere, listed)),
+		rule.Field(&f.From, rule.In(keyrules.Anywhere, keyrules.Listed)),
 		rule.Field(&f.Addresses, rule.Max(2000)),
+		rule.Field(&f.Reach, rule.In(keyrules.Anywhere, keyrules.Listed)),
+		rule.Field(&f.Sites, rule.Max(keyrules.MaxTypedSites)),
 		rule.Field(&f.Expires, rule.In(never, on)),
 	)
 }
@@ -107,19 +104,9 @@ type updateKey struct {
 
 func (f *updateKey) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.From, rule.Required, rule.In(anywhere, listed)),
+		rule.Field(&f.From, rule.Required, rule.In(keyrules.Anywhere, keyrules.Listed)),
 		rule.Field(&f.Addresses, rule.Max(2000)),
 	)
-}
-
-// addresses turns a form's choice into what accounts takes: nil for anywhere.
-func addresses(from, typed string) []string {
-	if from != listed {
-		return nil
-	}
-
-	// Never nil, or an empty list would mean anywhere.
-	return append([]string{}, strings.FieldsFunc(typed, func(c rune) bool { return c == ',' || unicode.IsSpace(c) })...)
 }
 
 // invalidAddresses tells someone why their list wasn't saved.
@@ -194,6 +181,9 @@ func create(r *web.Request) (*issuedKey, *web.Response) {
 	if form.From == "" && form.Addresses != "" {
 		return nil, web.Invalid("from", "Say whether the key may be used from anywhere or only from these addresses.")
 	}
+	if form.Reach == "" && form.Sites != "" {
+		return nil, web.Invalid("reach", "Say whether the key may send data to every site or only to these.")
+	}
 	if (form.Expires == on) != (form.ExpiresAt != nil) || (form.ExpiresAt != nil && !form.ExpiresAt.After(date.Now(r))) {
 		return nil, web.Invalid("expires_at", "Choose a date in the future.")
 	}
@@ -201,7 +191,8 @@ func create(r *web.Request) (*issuedKey, *web.Response) {
 	orgID, _ := orgs.Current(r)
 	secret, id, err := services.From(r).Accounts.CreateKey(r, orgID, models.CurrentUser(r).ID, form.Name, form.ExpiresAt,
 		accounts.OnlyTools(keyrules.Only(form.Tools, form.Categories)),
-		accounts.OnlyFrom(addresses(form.From, form.Addresses)))
+		accounts.OnlyFrom(keyrules.Typed(form.From, form.Addresses)),
+		accounts.OnlySites(keyrules.Typed(form.Reach, form.Sites)))
 	if errors.Is(err, accounts.ErrNotMember) {
 		return nil, web.Abort(http.StatusNotFound) // Removed since the request began.
 	}
@@ -211,6 +202,9 @@ func create(r *web.Request) (*issuedKey, *web.Response) {
 	if invalid, ok := errors.AsType[*accounts.AddressError](err); ok {
 		return nil, invalidAddresses(invalid)
 	}
+	if invalid, ok := errors.AsType[*accounts.SiteEntryError](err); ok {
+		return nil, keyrules.InvalidSites(invalid)
+	}
 	if err != nil {
 		return nil, web.Fail(err)
 	}
@@ -219,7 +213,7 @@ func create(r *web.Request) (*issuedKey, *web.Response) {
 }
 
 // Update changes where a key may be used from. Which tools it may use is
-// keyrules.Update, because agents have that too.
+// keyrules.Update, and with which sites keyrules.UpdateSites, because agents have those too.
 func Update(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, policies.ManageKeys()); err != nil {
 		return web.Fail(err)
@@ -234,7 +228,7 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	orgID, _ := orgs.Current(r)
-	err = services.From(r).Accounts.LimitKeyAddresses(r, orgID, models.CurrentUser(r).ID, id, addresses(form.From, form.Addresses))
+	err = services.From(r).Accounts.LimitKeyAddresses(r, orgID, models.CurrentUser(r).ID, id, keyrules.Typed(form.From, form.Addresses))
 	if errors.Is(err, accounts.ErrKeyNotFound) {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -349,6 +343,7 @@ func listKeys(rows []accounts.Key, now time.Time) []listedKey {
 			ExpiresAt:     row.ExpiresAt,
 			Only:          row.Only,
 			Addresses:     row.Addresses,
+			Sites:         row.Sites,
 		})
 	}
 

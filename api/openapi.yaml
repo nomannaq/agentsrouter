@@ -216,7 +216,9 @@ paths:
             The workspace needs a usable provider key, or the key's owner has to sign in to the provider and let
             the key use their account (credential_required). Or this API key may not use the tool (tool_not_allowed):
             the workspace limited it to other kinds of tools, or the tool could carry data out and the key can read
-            someone's private account. The message has the link where a person can change it.
+            someone's private account. Or the workspace limited the key to certain sites, and the call goes to
+            another one or doesn't say clearly to which (site_not_allowed): allowed_sites in the tool's details
+            lists them. The message has the link where a person can change it.
             Or the key can't be used from your IP address (address_not_allowed).
           headers:
             X-AR-Call-ID:
@@ -372,6 +374,13 @@ components:
             timeout_seconds: { type: integer, description: How long a call can take at the provider. }
             input_schema: { type: object, description: The JSON Schema of the arguments. }
             example: { type: object, description: Arguments that work. }
+            allowed_sites:
+              type: array
+              items: { type: string }
+              description: |
+                Only when this API key may use the tool with certain sites: a call may go to these, and to the
+                ones under them, such as docs.example.com for example.com. This is about pages, and the domains
+                of email addresses and companies. A call without any of these is refused.
     Price:
       type: object
       description: |
@@ -457,6 +466,7 @@ components:
                 - too_many_calls
                 - credential_required
                 - tool_not_allowed
+                - site_not_allowed
                 - secret_in_input
                 - budget_exceeded
                 - provider_timeout

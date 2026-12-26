@@ -27,7 +27,7 @@ func (s inputScreener) ScreenInput(_ context.Context, orgID int64, args []byte) 
 
 func TestForwardRefusesASecretInTheInput(t *testing.T) {
 	client, req, cred := fixture(t)
-	credentials := ruledCredentials{cred, t, func(context.Context, int64, int64, catalog.Tool) error { return nil }}
+	credentials := ruledCredentials{cred, t, func(context.Context, int64, int64, catalog.Tool, catalog.Args) error { return nil }}
 	svc, _ := serverWithLimit(t, provider(), credentials, 1, func(http.ResponseWriter, *http.Request) {
 		t.Error("the provider was called")
 	})

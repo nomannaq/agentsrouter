@@ -32,7 +32,7 @@ tools:
     guard: scan
     exit: true
     params:
-      - { name: domain, type: string, max_length: 255, description: Company domain }
+      - { name: domain, type: string, address: domain, max_length: 255, description: Company domain }
       - { name: company, type: string, max_length: 200, description: Company name }
       - { name: limit, type: integer, min: 1, max: 100, default: 10, description: Maximum emails }
       - { name: offset, type: integer, min: 0, max: 10000, default: 0, description: Emails to skip }
@@ -56,7 +56,7 @@ tools:
     guard: scan
     exit: true
     params:
-      - { name: domain, type: string, max_length: 255, description: Company domain }
+      - { name: domain, type: string, address: domain, max_length: 255, description: Company domain }
       - { name: company, type: string, max_length: 200, description: Company name }
       - { name: linkedin_handle, type: string, max_length: 200, description: LinkedIn profile handle }
       - { name: first_name, type: string, max_length: 100, description: First name }
@@ -81,7 +81,7 @@ tools:
     guard: scan
     exit: true
     params:
-      - { name: email, type: string, required: true, max_length: 320, description: Email address to check }
+      - { name: email, type: string, address: email, required: true, max_length: 320, description: Email address to check }
     example: { email: "jane.doe@example.com" }
     pricing:
       source: https://hunter.io/pricing

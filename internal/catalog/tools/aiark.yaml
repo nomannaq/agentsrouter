@@ -31,7 +31,7 @@ tools:
     exit: true
     params:
       - { name: id, type: string, max_length: 100, description: AI Ark person ID (or url) }
-      - { name: url, type: string, max_length: 500, description: LinkedIn profile URL }
+      - { name: url, type: string, address: page, max_length: 500, description: LinkedIn profile URL }
     example: { url: "https://www.linkedin.com/in/janedoe" }
     pricing:
       source: https://docs.ai-ark.com/reference/people-export-single.md
@@ -50,8 +50,8 @@ tools:
     guard: scan
     exit: true
     params:
-      - { name: linkedin, type: string, max_length: 500, description: LinkedIn profile URL }
-      - { name: domain, type: string, max_length: 255, description: Company domain (with name) }
+      - { name: linkedin, type: string, address: page, max_length: 500, description: LinkedIn profile URL }
+      - { name: domain, type: string, address: domain, max_length: 255, description: Company domain (with name) }
       - { name: name, type: string, max_length: 200, description: Full name (with domain) }
     example: { linkedin: "https://www.linkedin.com/in/janedoe" }
     pricing:

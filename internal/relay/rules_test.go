@@ -16,11 +16,11 @@ import (
 type ruledCredentials struct {
 	fakeCredentials
 	t     *testing.T
-	allow func(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool) error
+	allow func(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool, args catalog.Args) error
 }
 
-func (c ruledCredentials) Allow(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool) error {
-	return c.allow(ctx, orgID, apiKeyID, tool)
+func (c ruledCredentials) Allow(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool, args catalog.Args) error {
+	return c.allow(ctx, orgID, apiKeyID, tool, args)
 }
 
 func (c ruledCredentials) Credential(context.Context, int64, int64, catalog.Provider) (relay.Credential, error) {
@@ -33,20 +33,21 @@ func TestForwardAsksTheKeysRulesFirst(t *testing.T) {
 	for name, tc := range map[string]struct {
 		allow    func(context.Context) error
 		want     error
-		recorded bool
+		recorded string
 	}{
-		"not allowed": {func(context.Context) error { return &relay.ToolNotAllowedError{SendsOut: true} }, relay.ErrToolNotAllowed, true},
-		"unreadable":  {func(context.Context) error { return broken }, broken, false},
+		"not allowed":  {func(context.Context) error { return &relay.ToolNotAllowedError{SendsOut: true} }, relay.ErrToolNotAllowed, "not_allowed"},
+		"another site": {func(context.Context) error { return &relay.SiteNotAllowedError{Site: "evil.com"} }, relay.ErrSiteNotAllowed, "site_not_allowed"},
+		"unreadable":   {func(context.Context) error { return broken }, broken, ""},
 		"too slow": {func(ctx context.Context) error {
 			<-ctx.Done()
 			return ctx.Err()
-		}, relay.ErrBusy, false},
+		}, relay.ErrBusy, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			client, req, cred := fixture(t)
-			credentials := ruledCredentials{cred, t, func(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool) error {
-				if orgID != req.OrgID || apiKeyID != req.APIKeyID || tool.ID != req.ToolID {
-					t.Errorf("asked about org %d, key %d, tool %s", orgID, apiKeyID, tool.ID)
+			credentials := ruledCredentials{cred, t, func(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool, args catalog.Args) error {
+				if raw, err := args.MarshalJSON(); err != nil || orgID != req.OrgID || apiKeyID != req.APIKeyID || tool.ID != req.ToolID {
+					t.Errorf("asked about org %d, key %d, tool %s, arguments %s, error %v", orgID, apiKeyID, tool.ID, raw, err)
 				}
 				return tc.allow(ctx)
 			}}
@@ -60,8 +61,8 @@ func TestForwardAsksTheKeysRulesFirst(t *testing.T) {
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("error = %v, want %v", err, tc.want)
 			}
-			if tc.recorded {
-				assertRefused(t, client.Context(), svc, req, err, "not_allowed")
+			if tc.recorded != "" {
+				assertRefused(t, client.Context(), svc, req, err, tc.recorded)
 			}
 			wantUsed(t, client, req.OrgID, 0, 0)
 		})
@@ -95,4 +96,6 @@ type allowFunc struct {
 	allow func() error
 }
 
-func (c allowFunc) Allow(context.Context, int64, int64, catalog.Tool) error { return c.allow() }
+func (c allowFunc) Allow(context.Context, int64, int64, catalog.Tool, catalog.Args) error {
+	return c.allow()
+}

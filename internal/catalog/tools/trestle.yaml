@@ -46,7 +46,7 @@ tools:
     params:
       - { name: name, type: string, required: true, max_length: 200, description: Full name }
       - *trestle_phone
-      - { name: email, type: string, max_length: 320, description: Email address }
+      - { name: email, type: string, address: email, max_length: 320, description: Email address }
     example: { name: "Jane Doe", phone: "+12069735100" }
     pricing:
       source: https://trestleiq.com/pricing/

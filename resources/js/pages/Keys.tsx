@@ -6,10 +6,11 @@ import { LastUsed } from '@/components/activity/last-used';
 import { EmptyState } from '@/components/empty-state';
 import { FieldControl, FormField } from '@/components/form-field';
 import { PlusIcon } from '@/components/icons';
-import { AddressChoice, addressesData, EditAddresses, fromAnywhere, UsedFrom } from '@/components/keys/key-addresses';
+import { AddressChoice, addressesData, EditAddresses, UsedFrom } from '@/components/keys/key-addresses';
 import { ConfirmDelete } from '@/components/keys/delete-key';
 import { ExpiryChoice, expiryData, neverExpires } from '@/components/keys/key-expiry';
 import { KeyName } from '@/components/keys/key-name';
+import { EditSites, SendsTo, SiteChoice, sitesData } from '@/components/keys/key-sites';
 import {
     CanUse,
     EditTools,
@@ -18,6 +19,7 @@ import {
     ToolChoice,
     toolRulesData,
 } from '@/components/keys/tool-rules';
+import { noLimit } from '@/components/keys/typed-list';
 import { accessTabs, PageTabs } from '@/components/page-tabs';
 import { Morph, MorphContent, MorphDescription, MorphTitle, MorphTrigger } from '@/components/morph';
 import { Person } from '@/components/person';
@@ -53,6 +55,8 @@ type KeyRow = {
     only: string[];
     /** Where it may be used from. Empty for anywhere. */
     addresses: string[];
+    /** The only sites it may send data to. Empty for every site. */
+    sites: string[];
 };
 
 type IssuedKey = {
@@ -86,6 +90,7 @@ function KeyMenu({ row, categories }: { row: KeyRow; categories: ToolCategory[] 
                     label: 'Edit tools',
                     dialog: (controlled) => <EditTools {...row} {...controlled} categories={categories} />,
                 },
+                { label: 'Edit sites', dialog: (controlled) => <EditSites {...row} {...controlled} /> },
                 { label: 'Edit addresses', dialog: (controlled) => <EditAddresses {...row} {...controlled} /> },
                 {
                     label: enabled ? 'Disable' : 'Enable',
@@ -102,14 +107,16 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
     const [createOpen, setCreateOpen] = useState(false);
     const [revealOpen, setRevealOpen] = useState(new_key != null);
     const [rules, setRules] = useState(everyTool);
-    const [addresses, setAddresses] = useState(fromAnywhere);
+    const [addresses, setAddresses] = useState(noLimit);
+    const [sites, setSites] = useState(noLimit);
     const [expiry, setExpiry] = useState(neverExpires);
     const droppedKey = useRef(false);
 
     useEffect(() => {
         setCreateOpen(false);
         setRules(everyTool);
-        setAddresses(fromAnywhere);
+        setAddresses(noLimit);
+        setSites(noLimit);
         setExpiry(neverExpires);
         droppedKey.current = false;
         setRevealOpen(new_key != null);
@@ -141,8 +148,8 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                             <DialogHeader>
                                 <MorphTitle>Create key</MorphTitle>
                                 <MorphDescription>
-                                    Name it so you can tell it apart later, and choose what it may use, from where and
-                                    until when.
+                                    Name it so you can tell it apart later, and choose what it may use, with which
+                                    sites, from where and until when.
                                 </MorphDescription>
                             </DialogHeader>
                             <Form
@@ -152,6 +159,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                     ...data,
                                     ...toolRulesData(rules),
                                     ...addressesData(addresses),
+                                    ...sitesData(sites),
                                     ...expiryData(expiry),
                                 })}
                                 className="grid gap-4"
@@ -172,6 +180,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                             onChange={setRules}
                                             error={errors.categories}
                                         />
+                                        <SiteChoice value={sites} onChange={setSites} error={errors.sites} />
                                         <AddressChoice
                                             value={addresses}
                                             onChange={setAddresses}
@@ -226,6 +235,7 @@ export default function Keys({ keys, categories, can_manage, new_key }: Props) {
                                 </TableCell>
                                 <TableCell>
                                     <CanUse only={key.only} categories={categories} />
+                                    <SendsTo sites={key.sites} />
                                     <UsedFrom addresses={key.addresses} />
                                 </TableCell>
                                 <TableCell className="text-muted-foreground">

@@ -60,7 +60,7 @@ tools:
     params:
       - { name: channelId, type: string, max_length: 50, description: Channel ID }
       - { name: handle, type: string, max_length: 100, description: Channel handle }
-      - { name: url, type: string, max_length: 500, description: Channel URL }
+      - { name: url, type: string, address: page, max_length: 500, description: Channel URL }
     example: { handle: "MrBeast" }
     pricing:
       source: https://docs.sociavault.com/api-reference/youtube/channel.md

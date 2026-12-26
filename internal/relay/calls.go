@@ -31,13 +31,14 @@ const (
 	outcomeNoProviderKey outcome = "no_provider_key"
 	outcomeOverBudget    outcome = "over_budget"
 	outcomeNotAllowed    outcome = "not_allowed"
+	outcomeSite          outcome = "site_not_allowed"
 	outcomeSecretInInput outcome = "secret_in_input"
 )
 
 func parseOutcome(value string) (outcome, error) {
 	switch result := outcome(value); result {
 	case outcomeCompleted, outcomeTimeout, outcomeCanceled, outcomeUnreachable, outcomeTooLarge, outcomeUndecodable,
-		outcomeNoProviderKey, outcomeOverBudget, outcomeNotAllowed, outcomeSecretInInput:
+		outcomeNoProviderKey, outcomeOverBudget, outcomeNotAllowed, outcomeSite, outcomeSecretInInput:
 		return result, nil
 	default:
 		return "", fmt.Errorf("relay: invalid call outcome %q", value)

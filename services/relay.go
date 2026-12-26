@@ -23,12 +23,19 @@ type relayCredentials struct {
 	refresh  accounts.RefreshAccess
 }
 
-func (c relayCredentials) Allow(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool) error {
+func (c relayCredentials) Allow(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool, args catalog.Args) error {
 	rules, err := c.accounts.KeyRules(ctx, orgID, apiKeyID)
 	if err != nil {
 		return err
 	}
-	return CheckTool(rules, tool)
+	if err := CheckTool(rules, tool); err != nil {
+		return err
+	}
+	err = rules.CheckSites(tool, args)
+	if refused, ok := errors.AsType[*catalog.SiteError](err); ok {
+		return &relay.SiteNotAllowedError{App: rules.Kind == accounts.KindApp, Site: refused.Site, Input: refused.Input}
+	}
+	return err
 }
 
 // CheckTool returns a *relay.ToolNotAllowedError when the rules forbid the tool.
