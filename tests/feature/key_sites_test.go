@@ -52,7 +52,7 @@ func TestAKeySendsOnlyToItsSites(t *testing.T) {
 	}
 	f.setLimit(t, f.apiKeyID, 1) // The refusal comes before the budget.
 
-	const change = "The tool's details list them, and an owner or admin of the workspace can change them: http://localhost/keys"
+	const change = "The tool's details list them, and an owner or admin of the workspace can change them: http://localhost/keys?workspace={org}"
 	unclear := "and we can't tell which one the input urls names. Give a plain address, " +
 		"such as https://example.com/page, name@example.com or example.com, as the input asks for, with other alphabets as xn--. "
 	for _, tc := range []struct{ urls, why string }{
@@ -62,7 +62,7 @@ func TestAKeySendsOnlyToItsSites(t *testing.T) {
 		{`["https://example.com\\@evil.com/"]`, unclear},
 		{`[]`, "and this call names none of them. "},
 	} {
-		body, message := `{"urls":`+tc.urls+`}`, onlyCertainSites+tc.why+change
+		body, message := `{"urls":`+tc.urls+`}`, f.named(onlyCertainSites+tc.why+change)
 		res := f.post(path, body).AssertForbidden().AssertJSONPath("error.code", "site_not_allowed").AssertJSONPath("error.message", message)
 		if res.Header.Get("X-AR-Call-ID") == "" {
 			t.Errorf("%s: the refused call has no ID", tc.urls)

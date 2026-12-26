@@ -127,8 +127,8 @@ func TestSecretsInInputsAreRefusedAndShown(t *testing.T) {
 	t.Cleanup(upstream.Close)
 	f.useProvider(toolProvider(), upstream, toolCredentials(f.credential))
 	body := `{"q":"https://a.example/?k=` + key + `"}`
-	message := "The input at /q holds a secret (github-pat), so the call wasn't sent. Leave it out. " +
-		"If it isn't a secret, an owner or admin of the workspace can turn this check off: http://localhost/settings"
+	message := f.named("The input at /q holds a secret (github-pat), so the call wasn't sent. Leave it out. " +
+		"If it isn't a secret, an owner or admin of the workspace can turn this check off: http://localhost/settings?workspace={org}")
 
 	res := f.post(toolPath, body).AssertStatus(http.StatusUnprocessableEntity).
 		AssertJSONPath("error.code", "secret_in_input").AssertJSONPath("error.message", message)

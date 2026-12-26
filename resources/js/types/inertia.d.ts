@@ -22,6 +22,8 @@ declare module '@inertiajs/core' {
             errors: Record<string, string>;
             orgs: OrgSummary[] | null;
             current_org_id: number | null;
+            /** The workspace a link was made for, when it isn't the current one. Its id is 0 when you aren't in it. */
+            linked_workspace: OrgSummary | null;
         };
     }
 }

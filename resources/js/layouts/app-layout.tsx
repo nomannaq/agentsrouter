@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from 'react';
 
 import { AppSidebar } from '@/components/app-sidebar';
 import { Arrival } from '@/components/arrival';
+import { OtherWorkspace } from '@/components/other-workspace';
 import { SiteHeader } from '@/components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useWorkspaceHeader } from '@/hooks/use-workspace-header';
@@ -40,6 +41,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                 {status}
                             </motion.p>
                         )}
+                        <OtherWorkspace />
                         {/* A page rises into place. The tabs of one page stay, and only their line moves. */}
                         <motion.div
                             key={title}

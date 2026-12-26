@@ -11,7 +11,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"go.laravel.com/config"
 	"go.laravel.com/web"
 
 	"app/handlers/api"
@@ -156,13 +155,12 @@ func notAllowedMessage(ctx context.Context, err error) string {
 	if errors.As(err, &refused) && refused.App {
 		key, page = "agent", "/keys/agents"
 	}
-	dashboard := config.From(ctx).App.URL
 	if refused != nil && refused.SendsOut {
 		return fmt.Sprintf("This tool could carry data out, and this %s can read someone's private account. "+
-			"Only the person who connected that account can allow both: %s/tools/apps", key, dashboard)
+			"Only the person who connected that account can allow both: %s", key, dashboardURL(ctx, "/tools/apps"))
 	}
 
-	return fmt.Sprintf("This %s may not use this kind of tool. An owner or admin of the workspace can change that: %s%s", key, dashboard, page)
+	return fmt.Sprintf("This %s may not use this kind of tool. An owner or admin of the workspace can change that: %s", key, dashboardURL(ctx, page))
 }
 
 // siteMessage says which site a key may not reach, and who can change its list.
@@ -184,7 +182,7 @@ func siteMessage(ctx context.Context, err error) string {
 	}
 
 	return fmt.Sprintf("This %s may use this tool only with certain sites, %s. "+
-		"The tool's details list them, and an owner or admin of the workspace can change them: %s%s", key, why, config.From(ctx).App.URL, page)
+		"The tool's details list them, and an owner or admin of the workspace can change them: %s", key, why, dashboardURL(ctx, page))
 }
 
 // secretMessage says which input holds a secret and of what kind, never the secret.
@@ -199,7 +197,7 @@ func secretMessage(ctx context.Context, err error) string {
 	}
 
 	return fmt.Sprintf("%s holds %s, so the call wasn't sent. Leave it out. "+
-		"If it isn't a secret, an owner or admin of the workspace can turn this check off: %s/settings", where, kind, config.From(ctx).App.URL)
+		"If it isn't a secret, an owner or admin of the workspace can turn this check off: %s", where, kind, dashboardURL(ctx, "/settings"))
 }
 
 // budgetMessage names the budget, because an agent can't fix it but must tell someone who can.

@@ -182,6 +182,12 @@ func TestAConnectLinkAsksToSwitchWorkspace(t *testing.T) {
 	client.Get(link(second)).AssertProp("linked_workspace", nil).AssertProp("current_org_id", second)
 	client.WithoutRedirects().WithHeader("Referer", "https://evil.example/").Post(fmt.Sprintf("/orgs/%d/switch?back", first), nil).
 		AssertRedirect(link(second))
+
+	// So does every page that an error sends someone to.
+	for _, page := range []string{"/keys", "/keys/agents", "/settings", "/tools/apps"} {
+		client.Get(fmt.Sprintf("%s?workspace=%d", page, second)).AssertOK().AssertProp("linked_workspace.id", second)
+		client.Get(page).AssertOK().AssertProp("linked_workspace", nil)
+	}
 }
 
 // The page is on the dashboard's host, and agents call the API's.
