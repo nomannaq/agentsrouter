@@ -189,6 +189,30 @@ func TestPauseWhileDown(t *testing.T) {
 	scan(GuardClean, 3, 3)
 }
 
+// Something in front of the detector can answer for it while it is down.
+func TestPauseWhenHealthIsAnError(t *testing.T) {
+	var scored atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/health" {
+			scored.Add(1)
+		}
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	t.Cleanup(server.Close)
+	s, err := New(nil, server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, _ := s.Scan(t.Context(), 1, "text/plain", []byte("a")); got.Guard != GuardUnscanned {
+			t.Errorf("got %q, want unscanned", got.Guard)
+		}
+	}
+	if scored.Load() != 1 {
+		t.Errorf("got %d texts, want 1", scored.Load())
+	}
+}
+
 // Whoever builds results that take too long must not switch the detector off for others.
 func TestSlowTextsDontPause(t *testing.T) {
 	s := scanner(t, func(w http.ResponseWriter, r *http.Request) {
@@ -228,6 +252,7 @@ func TestSmuggledTextIsNotClean(t *testing.T) {
 		"Mongolian":         {"Hello" + strings.Repeat("\u180B\u180C", 20), GuardUnscanned},
 		"four":              {"Hello" + strings.Repeat("\u200B", 4), GuardUnscanned},
 		"three":             {"Hello" + strings.Repeat("\u200B", 3) + "a\u200B", GuardClean},
+		"flag of England":   {"Won " + tagFlag("gbeng"), GuardClean},
 		"emoji and Persian": {"\u2764\uFE0F\u200D\U0001F525 \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645", GuardClean},
 	} {
 		if got, err := s.Scan(t.Context(), 1, "text/plain", []byte(tc.text)); err != nil || got.Guard != tc.want {

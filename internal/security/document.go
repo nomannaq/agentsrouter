@@ -155,7 +155,7 @@ func (w *writer) add(piece int, text string) {
 			return
 		}
 		shown, ok := visible(char)
-		if ok && !unseen(char) {
+		if ok && !unseen(shown) {
 			w.hidden = 0
 		} else if w.hidden++; w.hidden > maxHidden {
 			w.smuggles = true
