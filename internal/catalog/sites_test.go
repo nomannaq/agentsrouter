@@ -134,7 +134,11 @@ func TestSitesOfACall(t *testing.T) {
 		"an IP address":    {args: map[string]any{"url": "https://a.com", "company": "http://203.0.113.7/"}, input: "company", fails: true},
 		"no slashes":       {args: map[string]any{"url": "https://a.com", "company": "https:b.com"}, input: "company", fails: true},
 		"a broken address": {args: map[string]any{"url": "https://a.com", "company": `https:/\b.com\c`}, input: "company", fails: true},
-		"no scheme":        {args: map[string]any{"url": "https://a.com", "company": "//b.com"}, want: []string{"a.com", "b.com"}},
+		"no scheme":        {args: map[string]any{"url": "https://a.com", "company": "//b.com/a b"}, input: "company", fails: true},
+		"a hidden tab":     {args: map[string]any{"url": "https://a.com", "company": "ht\ttps://b.com/"}, want: []string{"a.com", "b.com"}},
+		"a hidden letter":  {args: map[string]any{"url": "https://a.com", "company": "\u200bhttps://b.com/"}, want: []string{"a.com", "b.com"}},
+		"a control one":    {args: map[string]any{"url": "https://a.com", "company": "\u0001b.com"}, want: []string{"a.com", "b.com"}},
+		"several lines":    {args: map[string]any{"url": "https://a.com", "company": "the title\nand the price"}, want: []string{"a.com"}},
 		"another scheme":   {args: map[string]any{"url": "https://a.com", "company": "ftp://b.com"}, input: "company", fails: true},
 		"an email":         {args: map[string]any{"url": "https://a.com", "company": "x@b.github.io"}, want: []string{"a.com", "b.github.io"}},
 	} {

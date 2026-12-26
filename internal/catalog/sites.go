@@ -26,7 +26,7 @@ var (
 	// localPattern is what may stand before the @. Servers of old read "!" and "%" as directions to another one.
 	localPattern = regexp.MustCompile(`^[A-Za-z0-9._+'&=~-]+$`)
 	// schemePattern finds a text that starts like a full address, in any spelling that a program may accept.
-	schemePattern = regexp.MustCompile(`^(?i)([a-z][a-z0-9+.-]*:[/\\]|https?:)`)
+	schemePattern = regexp.MustCompile(`^(?i)([a-z][a-z0-9+.-]*:[/\\]|https?:|[/\\]{2})`)
 )
 
 // Sites lists the sites that a call goes to. It returns a *SiteError when it
@@ -73,7 +73,7 @@ func (l *siteList) value(p Param, input string, value any) error {
 			return nil
 		}
 		if p.Address == "" {
-			return l.unmarked(input, strings.TrimSpace(v))
+			return l.unmarked(input, v)
 		}
 		site, ok := p.Address.site(v)
 		if !ok {
@@ -86,8 +86,16 @@ func (l *siteList) value(p Param, input string, value any) error {
 
 // unmarked reads an input that needn't hold a site, such as a company name, which
 // a provider may also take as a domain. A full address has to be as clear as in
-// an input marked for one.
+// an input marked for one. This is only a second net: the inputs that a provider
+// documents as addresses have to be marked.
 func (l *siteList) unmarked(input, s string) error {
+	// Programs drop these, so they could hide an address: "ht\ttps://evil.com".
+	s = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.In(r, unicode.Cc, unicode.Cf) {
+			return -1
+		}
+		return r
+	}, s))
 	site, ok := guessSite(s)
 	if schemePattern.MatchString(s) {
 		if site, ok = pageSite(s); !ok {
@@ -175,7 +183,6 @@ func guessSite(s string) (string, bool) {
 	if strings.ContainsFunc(s, unicode.IsSpace) {
 		return "", false
 	}
-	s = strings.TrimLeft(s, `/\`)
 	if end := strings.IndexAny(s, `/\?#`); end >= 0 {
 		s = s[:end]
 	}
