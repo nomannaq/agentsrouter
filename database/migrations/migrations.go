@@ -47,4 +47,6 @@ var All = []db.Migration{
 	{Name: "2026_12_24_150700_create_refused_key_uses_table", Run: createRefusedKeyUsesTable},
 	{Name: "2026_12_24_150701_add_list_changes_to_audit_events", Run: addListChangesToAuditEvents},
 	{Name: "2026_12_25_120000_add_state_to_api_keys", Run: addStateToApiKeys},
+	{Name: "2026_12_26_100000_create_org_guard_settings_table", Run: createOrgGuardSettingsTable},
+	{Name: "2026_12_26_100001_create_call_findings_table", Run: createCallFindingsTable},
 }

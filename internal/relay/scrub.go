@@ -245,3 +245,12 @@ func responseHeaders(headers http.Header, scrub scrubbers) http.Header {
 	}
 	return filtered
 }
+
+// dropChecksums removes the headers that describe the exact bytes of a body, for
+// one that we changed. responseHeaders already dropped Content-Length, which the
+// server sets again, and the transport Content-Encoding when it decompressed.
+func dropChecksums(header http.Header) {
+	for _, name := range []string{"ETag", "Digest", "Content-Digest", "Repr-Digest", "Content-MD5"} {
+		header.Del(name)
+	}
+}

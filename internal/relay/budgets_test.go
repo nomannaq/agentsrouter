@@ -349,7 +349,7 @@ func TestForwardSendsOnceOverHTTP2(t *testing.T) {
 	t.Cleanup(upstream.Close)
 	p := provider()
 	p.BaseURL = upstream.URL + "/v1"
-	svc := relay.New([]catalog.Provider{p}, cred, tests.RelayBudgets(t), 1)
+	svc := relay.New([]catalog.Provider{p}, cred, tests.RelayBudgets(t), noSecrets{}, 1)
 	svc.TrustRoots(p.ID, upstream.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs)
 	t.Cleanup(svc.Wait)
 

@@ -156,6 +156,10 @@ function describe(event: AuditEvent): ReactNode {
         case 'budget.set':
         case 'budget.removed':
             return event.budget ? describeBudget(event.budget, event.target_label) : event.action;
+        case 'secret_removal.enabled':
+            return <>turned on removing secrets from tool results</>;
+        case 'secret_removal.disabled':
+            return <>turned off removing secrets from tool results</>;
         default:
             return event.action;
     }

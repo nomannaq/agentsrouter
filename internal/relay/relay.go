@@ -20,6 +20,7 @@ type Service struct {
 	tools       map[toolKey]catalog.Tool
 	credentials Credentials
 	budgets     Budgets
+	screener    Screener
 	responseCap int64
 	slots       chan struct{}
 	// Each org's own share of slots, by org ID: a chan struct{} with room for orgCalls.
@@ -42,7 +43,7 @@ type toolKey struct{ provider, tool string }
 
 // New builds a client for each provider and limits concurrent tool calls to maxCalls.
 // One org gets at most a quarter of them, so it can't keep the others out.
-func New(providers []catalog.Provider, credentials Credentials, budgets Budgets, maxCalls int) *Service {
+func New(providers []catalog.Provider, credentials Credentials, budgets Budgets, screener Screener, maxCalls int) *Service {
 	if maxCalls < 1 {
 		panic("relay: maxCalls must be positive")
 	}
@@ -52,6 +53,7 @@ func New(providers []catalog.Provider, credentials Credentials, budgets Budgets,
 		tools:        make(map[toolKey]catalog.Tool),
 		credentials:  credentials,
 		budgets:      budgets,
+		screener:     screener,
 		responseCap:  maxResponseBody,
 		slots:        make(chan struct{}, maxCalls),
 		orgCalls:     max(1, maxCalls/4),

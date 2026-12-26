@@ -3,14 +3,18 @@ import { Form, usePage } from '@inertiajs/react';
 import { FormField } from '@/components/form-field';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 
 type Props = {
     org_name: string;
     can_rename: boolean;
+    remove_secrets: boolean;
+    can_manage_security: boolean;
 };
 
-export default function Settings({ org_name, can_rename }: Props) {
+export default function Settings({ org_name, can_rename, remove_secrets, can_manage_security }: Props) {
     const { errors } = usePage().props;
 
     return (
@@ -41,6 +45,40 @@ export default function Settings({ org_name, can_rename }: Props) {
                         <p className="text-sm">{org_name}</p>
                         <p className="text-sm text-muted-foreground">Only owners can rename the workspace.</p>
                     </div>
+                )}
+            </section>
+            <section className="grid gap-4">
+                <div className="grid gap-1">
+                    <h2 className="text-sm font-medium">Tool results</h2>
+                    <p className="text-sm text-muted-foreground">
+                        Results can contain API keys and other secrets that someone left on a page. Your agents don’t
+                        need them. This also removes hidden text, and lists what we find under Security.
+                    </p>
+                </div>
+                {can_manage_security ? (
+                    <Form action="/settings" method="patch" className="grid gap-4">
+                        {({ processing }) => (
+                            <>
+                                <Label>
+                                    <Checkbox
+                                        name="remove_secrets"
+                                        value="true"
+                                        uncheckedValue="false"
+                                        defaultChecked={remove_secrets}
+                                    />
+                                    Remove secrets from results
+                                </Label>
+                                <Button type="submit" disabled={processing}>
+                                    {processing && <Spinner data-icon="inline-start" />}
+                                    Save
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+                ) : (
+                    <p className="text-sm">
+                        {remove_secrets ? 'Secrets are removed from results.' : 'Secrets are not removed from results.'}
+                    </p>
                 )}
             </section>
             <ThemeToggle />

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"time"
 
 	"app/internal/catalog"
@@ -34,6 +35,37 @@ type Credentials interface {
 	Allow(ctx context.Context, orgID, apiKeyID int64, tool catalog.Tool) error
 	Credential(ctx context.Context, orgID, apiKeyID int64, provider catalog.Provider) (Credential, error)
 	ReportUse(ctx context.Context, orgID int64, cred Credential, status catalog.KeyStatus) error
+}
+
+// SecretStatus says how far a result was checked for secrets. Agents see it in
+// X-AR-Secrets, and it is stored with the call.
+type SecretStatus string
+
+const (
+	SecretsClean    SecretStatus = "clean"
+	SecretsRedacted SecretStatus = "redacted"
+	// SecretsUnchecked is for a result that was checked only in part or not at all.
+	SecretsUnchecked SecretStatus = "unchecked"
+)
+
+// Finding is something found in a result: which rule and where, never the text.
+type Finding struct {
+	Rule, Confidence, Place string
+	Removed                 bool
+}
+
+// Screening is a result as the agent may have it.
+type Screening struct {
+	Body     []byte
+	Changed  bool
+	Secrets  SecretStatus
+	Findings []Finding
+}
+
+// Screener checks a result before the agent gets it, and may change the values
+// in header. It never fails: what it can't check it returns as SecretsUnchecked.
+type Screener interface {
+	Screen(ctx context.Context, orgID int64, header http.Header, body []byte) Screening
 }
 
 // ReserveRequest asks to hold a call's maximum price before it is sent.

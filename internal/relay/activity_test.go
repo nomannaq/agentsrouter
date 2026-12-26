@@ -81,7 +81,7 @@ func TestCallsFilterAndAddUp(t *testing.T) {
 	oldUnpriced := record(t, ctx, recorded{org: org, key: key, at: ago(48 * time.Hour)})
 	foreign := record(t, ctx, recorded{org: otherOrg, key: otherKey, actual: 70, counted: 70, at: ago(1 * time.Minute)})
 
-	svc := relay.New([]catalog.Provider{provider()}, nil, nil, 1)
+	svc := relay.New([]catalog.Provider{provider()}, nil, nil, nil, 1)
 	for _, tc := range []struct {
 		name   string
 		filter relay.CallFilter
@@ -188,7 +188,7 @@ func TestCallsPagesStayStill(t *testing.T) {
 	}
 	slices.Reverse(want)
 
-	svc := relay.New([]catalog.Provider{provider()}, nil, nil, 1)
+	svc := relay.New([]catalog.Provider{provider()}, nil, nil, nil, 1)
 	var got []int64
 	var cursor pagination.Cursor
 	for {

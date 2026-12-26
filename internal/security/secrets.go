@@ -14,7 +14,8 @@ import (
 )
 
 // A rule can't stop halfway through a text, and Scan checks the time only between
-// rules. So they get it in blocks. A secret at the edge of one is whole in the next.
+// rules. So they get it in blocks. A secret at the edge of one is whole in the
+// next, which starts earlier for a private key: those can be longer than the overlap.
 const (
 	blockSize    = 64 << 10
 	blockOverlap = 8 << 10
@@ -25,7 +26,7 @@ const (
 var ownKeys = config.Rule{
 	ID:          "agentsrouter-key",
 	Description: "An agentsrouter API key, code or token",
-	Regex:       `\b(ar_(?:live|code|at|rt)_[A-Z2-7]{33})\b`,
+	Regex:       `ar_(?:live|code|at|rt)_[A-Z2-7]{33}`,
 	Keywords:    []string{"ar_live_", "ar_code_", "ar_at_", "ar_rt_"},
 	Confidence:  string(ConfidenceHigh),
 }
@@ -33,6 +34,13 @@ var ownKeys = config.Rule{
 // ruleAWS finds the ID of an AWS key, with the secret beside it if there is one.
 // The ID isn't secret, and it is part of every signed download link.
 const ruleAWS = "aws-access-token"
+
+// Most rules were written for source code, where a quote or a space follows a
+// key. In a web page it can be "<", "," or anything else that isn't part of one.
+const (
+	codeEnding = "(?:\\\\?['\"\\x60]|[\\s;)]|\\\\[nr]|$)"
+	anyEnding  = `(?:[^A-Za-z0-9_+=-]|$)`
+)
 
 // secretParts are the second halves of a key that are secret too. The others,
 // such as client IDs, user names and host names, stay in the result.
@@ -44,6 +52,24 @@ var secretParts = []string{
 	"polymarket-api-secret",
 	"polymarket-passphrase",
 }
+
+// privateKey replaces the regex of the rule for private keys, which takes any
+// text between two headers. A page that only mentions the header twice would
+// lose everything in between. This one asks for the key itself: headers such as
+// "Proc-Type: 4,ENCRYPTED", then base64, with whatever source code or HTML puts
+// between its lines. The end may be missing.
+const (
+	rulePrivateKey = "private-key"
+	keyLineBreak   = "(?:[\\s\"'`,+>|*#]|\\\\[nrt]|<[^<>]{0,80}>|&[a-z0-9#]{2,6};)*"
+	privateKey     = `(?i)-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----` +
+		`(?:` + keyLineBreak + `(?:Proc-Type|DEK-Info|Version|Comment|Subject): [^\r\n\\<]{0,100}){0,5}` +
+		keyLineBreak + `[a-z0-9+/=]{40,}(?:` + keyLineBreak + `[a-z0-9+/=]{16,})*(?:` + keyLineBreak + `[a-z0-9+/=]{1,15})?` +
+		`(?:` + keyLineBreak + `-----END[ A-Z0-9_-]{0,100}KEY(?: BLOCK)?-----)?`
+)
+
+// curlRules find whatever stands where a curl command has its key. In
+// documentation that is often a placeholder, such as YOUR-TOKEN.
+var curlRules = []string{"curl-auth-header", "curl-auth-user"}
 
 // jwtRules find signed tokens. Some providers use one as their page cursor.
 var jwtRules = []string{"jwt", "jwt-base64"}
@@ -59,6 +85,12 @@ func newRules() (*scan.Scanner, error) {
 	}
 	// The low ones guess at passwords. They are wrong most often, and by far the slowest.
 	rules.Rules = slices.DeleteFunc(rules.Rules, func(r config.Rule) bool { return r.Confidence == "low" })
+	for i := range rules.Rules {
+		rules.Rules[i].Regex = strings.ReplaceAll(rules.Rules[i].Regex, codeEnding, anyEnding)
+		if rules.Rules[i].ID == rulePrivateKey {
+			rules.Rules[i].Regex = privateKey
+		}
+	}
 	rules.Rules = append(rules.Rules, ownKeys)
 	// No allow signatures: anyone could write betterleaks:allow on a page.
 	scanner, err := scan.New(rules, scan.WithAllowSignatures(), scan.WithPrecompile())
@@ -71,16 +103,20 @@ func newRules() (*scan.Scanner, error) {
 // findSecrets returns the secrets in a document, and whether it got to the end.
 func (s *Service) findSecrets(ctx context.Context, doc document) (found []match, finished bool) {
 	text := doc.visible
-	for start := 0; start < len(text); start += blockSize - blockOverlap {
+	finished = true
+	for start := 0; start < len(text); {
 		end := min(start+blockSize, len(text))
 		block := text[start:end]
-		seen := map[string]bool{}
+		// By rule too: two can find the same value, and only one of them be sure.
+		seen := map[[2]string]bool{}
 		_, err := s.rules.Scan(ctx, &sources.Reader{Content: strings.NewReader(block)}, func(f report.Finding) error {
+			finished = finished && !f.ComponentSetsTruncated
 			for _, value := range secretValues(f) {
-				if value == "" || seen[value] {
+				key := [2]string{f.RuleID, value}
+				if value == "" || seen[key] {
 					continue
 				}
-				seen[value] = true
+				seen[key] = true
 				found = append(found, doc.occurrences(f, value, start, end)...)
 			}
 			return nil
@@ -91,13 +127,19 @@ func (s *Service) findSecrets(ctx context.Context, doc document) (found []match,
 		if end == len(text) {
 			break
 		}
+		next := blockSize - blockOverlap
+		if key := strings.LastIndex(block, "-----BEGIN"); key > blockSize/2 {
+			next = min(next, key)
+		}
+		start += next
 	}
-	return found, true
+	return found, finished
 }
 
 func secretValues(f report.Finding) []string {
 	var values []string
-	if f.RuleID != ruleAWS {
+	placeholder := slices.Contains(curlRules, f.RuleID) && !strings.ContainsAny(f.Match.Value, "0123456789")
+	if f.RuleID != ruleAWS && !placeholder {
 		values = append(values, f.Match.Value)
 	}
 	for _, set := range f.ComponentSets {
@@ -134,8 +176,10 @@ func (d document) occurrences(f report.Finding, value string, start, end int) []
 
 func (m match) secret() bool { return m.rule != ruleHidden }
 
-// findings reports each rule once for each string it matched in.
-func findings(json bool, body []byte, matches []match) []Finding {
+// findings reports each rule once for each string it matched in. Without a
+// finished search it leaves out the places: a name in one may hold a secret that
+// wasn't found yet.
+func (d document) findings(matches []match, finished bool) []Finding {
 	type key struct {
 		piece int
 		rule  string
@@ -156,9 +200,16 @@ func findings(json bool, body []byte, matches []match) []Finding {
 		found = append(found, Finding{Rule: m.rule, Confidence: m.confidence, Removed: m.remove})
 		pieces = append(pieces, m.piece)
 	}
-	if !json || len(found) == 0 {
+	if !d.json || !finished || len(found) == 0 {
 		return found
 	}
+	// A name can hold a secret itself, also one that we aren't sure enough about
+	// to change the result. So the places come from a copy without any of them.
+	all := slices.Clone(matches)
+	for i := range all {
+		all[i].remove = true
+	}
+	body, _ := d.without(all)
 	where := places(body, wanted)
 	for i := range found {
 		found[i].Place = where[pieces[i]]

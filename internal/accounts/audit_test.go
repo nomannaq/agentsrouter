@@ -410,6 +410,7 @@ func auditActions() []accounts.AuditAction {
 		accounts.AuditProviderKeyEnabled,
 		accounts.AuditProviderKeyDeleted, accounts.AuditBudgetSet, accounts.AuditBudgetRemoved,
 		accounts.AuditAccountLinked, accounts.AuditAccountUnlinked,
+		accounts.AuditSecretRemovalOn, accounts.AuditSecretRemovalOff,
 	}
 }
 

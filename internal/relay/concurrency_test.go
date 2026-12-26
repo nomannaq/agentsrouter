@@ -264,7 +264,7 @@ func TestNewRejectsNonpositiveLimit(t *testing.T) {
 					t.Errorf("New maxCalls %d panic = %v", limit, got)
 				}
 			}()
-			relay.New(nil, nil, nil, limit)
+			relay.New(nil, nil, nil, nil, limit)
 		}()
 	}
 }

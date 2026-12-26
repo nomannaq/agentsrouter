@@ -4,8 +4,10 @@
 package security
 
 import (
+	"bytes"
 	"context"
 	"mime"
+	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -16,8 +18,9 @@ import (
 // Limits for one result. Past either, the rest goes out unchecked.
 const (
 	maxText = 1 << 20
-	// maxParts limits how many strings a result has, and into how many parts
-	// hidden characters may cut them. Each takes memory, even an empty one.
+	// maxParts limits how many strings and escaped characters a result has, and
+	// into how many parts hidden characters may cut them. Each takes memory,
+	// even an empty one.
 	maxParts = 1 << 18
 	maxTime  = time.Second
 )
@@ -51,8 +54,9 @@ const (
 type Finding struct {
 	Rule       string
 	Confidence Confidence
-	// Place is a JSON Pointer to the string, cut to 200 characters. It is
-	// empty when the result isn't JSON.
+	// Place is a JSON Pointer to the string, with a * for each name that isn't
+	// plain, cut to 200 characters. It is "header" for a header, and empty when
+	// the result isn't JSON.
 	Place string
 	// Removed is false when the rule isn't sure enough to change the result.
 	Removed bool
@@ -68,18 +72,19 @@ type Result struct {
 
 // Service checks tool results. It is safe for concurrent use.
 type Service struct {
+	audit   AuditLog
 	rules   *scan.Scanner
 	maxText int
 	maxTime time.Duration
 }
 
-// New loads the rules.
-func New() (*Service, error) {
+// New loads the rules. audit records changes to an org's settings.
+func New(audit AuditLog) (*Service, error) {
 	rules, err := newRules()
 	if err != nil {
 		return nil, err
 	}
-	return &Service{rules: rules, maxText: maxText, maxTime: maxTime}, nil
+	return &Service{audit: audit, rules: rules, maxText: maxText, maxTime: maxTime}, nil
 }
 
 // Clean removes secrets, null characters and hidden text from a result. What
@@ -104,7 +109,7 @@ func (s *Service) Clean(ctx context.Context, contentType string, body []byte) Re
 
 	result := Result{Body: body, Status: StatusClean}
 	result.Body, result.Changed = doc.without(matches)
-	result.Findings = findings(doc.json, result.Body, matches)
+	result.Findings = doc.findings(matches, finished)
 	for _, m := range matches {
 		if m.secret() && m.remove {
 			result.Status = StatusRedacted
@@ -116,20 +121,65 @@ func (s *Service) Clean(ctx context.Context, contentType string, body []byte) Re
 	return result
 }
 
+// placeHeader is the place of what was found in a header.
+const placeHeader = "header"
+
+// CleanHeader removes secrets from the values of a result's headers. It changes
+// the map it gets.
+func (s *Service) CleanHeader(ctx context.Context, header http.Header) Result {
+	ctx, cancel := context.WithTimeout(ctx, s.maxTime)
+	defer cancel()
+	var all bytes.Buffer
+	if err := header.Write(&all); err != nil {
+		return Result{Status: StatusUnchecked}
+	}
+	result := s.Clean(ctx, "text/plain", all.Bytes())
+	for i := range result.Findings {
+		result.Findings[i].Place = placeHeader
+	}
+	if !result.Changed {
+		return result
+	}
+	for name, values := range header {
+		for i, value := range values {
+			// With its name, because some rules and page cursors need it.
+			line := s.Clean(ctx, "text/plain", []byte(name+": "+value))
+			values[i] = strings.TrimPrefix(string(line.Body), name+": ")
+			if line.Status == StatusUnchecked {
+				result.Status = StatusUnchecked
+			}
+		}
+	}
+	return result
+}
+
 // read finds the text in a result, or reports that it has none, like an image.
 func (s *Service) read(contentType string, body []byte) (document, bool) {
-	mediaType, _, _ := mime.ParseMediaType(contentType)
+	mediaType, params, _ := mime.ParseMediaType(contentType)
+	if wide(params["charset"], body) {
+		return document{}, false
+	}
 	saysJSON := strings.HasSuffix(mediaType, "json")
-	if start := strings.TrimLeft(string(body[:min(len(body), 64)]), " \t\r\n"); saysJSON || strings.HasPrefix(start, "{") || strings.HasPrefix(start, "[") {
+	start := bytes.TrimLeft(bytes.TrimPrefix(body, byteOrderMark), " \t\r\n")
+	if saysJSON || bytes.HasPrefix(start, []byte("{")) || bytes.HasPrefix(start, []byte("[")) {
 		if doc, err := readJSON(body, s.maxText); err == nil {
 			return doc, true
 		}
 	}
-	if !saysJSON && !strings.HasPrefix(mediaType, "text/") && !utf8.Valid(body) {
+	isText := saysJSON || strings.HasPrefix(mediaType, "text/")
+	if !isText && (!utf8.Valid(body) || bytes.IndexByte(body, 0) >= 0) {
 		return document{}, false
 	}
 	doc := readText(body, s.maxText)
-	// A letter can be written as \u0067 in JSON, which only a parser undoes.
+	// The names and the values of broken JSON don't stand next to each other.
 	doc.complete = doc.complete && !saysJSON
 	return doc, true
+}
+
+// wide reports whether a text uses two or four bytes for each character. Half
+// of those are null, so removing null characters would destroy it.
+func wide(charset string, body []byte) bool {
+	charset = strings.ToLower(charset)
+	return strings.HasPrefix(charset, "utf-16") || strings.HasPrefix(charset, "utf-32") ||
+		bytes.HasPrefix(body, []byte("\xFF\xFE")) || bytes.HasPrefix(body, []byte("\xFE\xFF"))
 }

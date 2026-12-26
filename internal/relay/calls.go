@@ -88,6 +88,9 @@ type call struct {
 	// it ends with: nil gives the held amount back.
 	reservationID int64
 	counted       *money.Micro
+	// secrets is empty for a call without a result.
+	secrets  SecretStatus
+	findings []Finding
 }
 
 // recordCall stores the call and ends its reservation in one transaction, so
@@ -98,6 +101,9 @@ func (s *Service) recordCall(ctx context.Context, req ForwardRequest, cred Crede
 		var err error
 		id, err = insertCall(ctx, req, cred, record)
 		if err != nil {
+			return err
+		}
+		if err := insertFindings(ctx, req.OrgID, id, record.findings); err != nil {
 			return err
 		}
 		return s.endReservation(ctx, req, record)
@@ -147,12 +153,12 @@ func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record
 		insert into calls (
 			org_id, api_key_id, provider_id, tool_id, credential_source, provider_key_id,
 			credential_revision, outcome, provider_status, duration_ms, currency, price_lines,
-			pricing_verified_at, max_charge_micro, actual_charge_micro, counted_micro, guard_action, created_at
-		) values (?, nullif(?, 0), ?, ?, ?, nullif(?, 0), nullif(?, 0), ?, nullif(?, 0), ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)
+			pricing_verified_at, max_charge_micro, actual_charge_micro, counted_micro, guard_action, secrets_status, created_at
+		) values (?, nullif(?, 0), ?, ?, ?, nullif(?, 0), nullif(?, 0), ?, nullif(?, 0), ?, ?, ?::jsonb, ?, ?, ?, ?, ?, nullif(?, ''), ?)
 		returning id`,
 		req.OrgID, req.APIKeyID, req.ProviderID, req.ToolID, credentialOwn, providerKeyID,
 		cred.Revision, record.outcome, record.status, record.duration, record.pricing.Currency, string(lines),
-		record.pricing.VerifiedAt, record.maximum, record.actual, counted, guardPass, date.Now(ctx))
+		record.pricing.VerifiedAt, record.maximum, record.actual, counted, guardPass, record.secrets, date.Now(ctx))
 }
 
 func (s *Service) endReservation(ctx context.Context, req ForwardRequest, record call) error {

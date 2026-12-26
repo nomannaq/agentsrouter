@@ -6,19 +6,24 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"io"
+	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
-	"unicode/utf8"
 )
 
 const maxPlace = 200
+
+// byteOrderMark can stand before a text. JSON parsers refuse it.
+var byteOrderMark = []byte("\uFEFF")
 
 // piece is one string of a result: a JSON string or object name, or the whole
 // of a text. from and to are where it stands in the body, with its quotes.
 type piece struct {
 	from, to int
 	text     string
+	name     bool
 }
 
 // document is the text of a result, in two forms: the pieces as they are, and
@@ -38,7 +43,7 @@ type document struct {
 type run struct {
 	at, size int // in the visible text
 	piece    int
-	from, to int // in the piece. Longer than size for a character that spelled another.
+	from, to int // in the piece. Of another length than size for a character that spelled another.
 }
 
 // match is something found in one piece, and what to put there instead. For
@@ -56,40 +61,37 @@ func readText(body []byte, limit int) document {
 	text := string(body)
 	w.add(0, text)
 	return document{
-		body: body, pieces: []piece{{0, len(body), text}}, complete: !w.full,
+		body: body, pieces: []piece{{to: len(body), text: text}}, complete: !w.full,
 		visible: w.text.String(), runs: w.runs,
 	}
 }
 
-// readJSON reads one or more JSON values, up to the limit. Values follow their
+// readJSON reads one or more JSON values, up to the limit. A value follows its
 // name, as in "password: abc", because some rules need to see both.
 func readJSON(body []byte, limit int) (document, error) {
 	doc := document{body: body, json: true}
 	w := &writer{limit: limit}
 	dec := newDecoder(body)
-	name := ""
+	skipped := len(body) - len(bytes.TrimPrefix(body, byteOrderMark))
 	for !w.full && len(doc.pieces) < maxParts {
-		raw, isName, err := nextString(dec)
+		raw, isName, followsName, err := nextString(dec)
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
 			return document{}, err
 		}
-		end := int(dec.InputOffset())
+		if followsName {
+			w.text.WriteString(": ")
+		} else {
+			w.text.WriteByte('\n')
+		}
+		end := skipped + int(dec.InputOffset())
 		// The error only says that invalid UTF-8 was replaced.
 		unquoted, _ := jsontext.AppendUnquote(nil, raw)
 		text := string(unquoted)
-		if name != "" {
-			w.label(name)
-		}
 		w.add(len(doc.pieces), text)
-		w.text.WriteByte('\n')
-		doc.pieces = append(doc.pieces, piece{end - len(raw), end, text})
-		name = ""
-		if isName {
-			name = text
-		}
+		doc.pieces = append(doc.pieces, piece{end - len(raw), end, text, isName})
 	}
 	doc.complete = !w.full && len(doc.pieces) < maxParts
 	doc.visible, doc.runs = w.text.String(), w.runs
@@ -97,27 +99,27 @@ func readJSON(body []byte, limit int) (document, error) {
 }
 
 // newDecoder accepts what providers send in practice: repeated names, invalid
-// UTF-8, and several values after each other.
+// UTF-8, several values after each other, and a byte order mark, which it skips.
 func newDecoder(body []byte) *jsontext.Decoder {
-	return jsontext.NewDecoder(bytes.NewReader(body), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	return jsontext.NewDecoder(bytes.NewReader(bytes.TrimPrefix(body, byteOrderMark)), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
 }
 
-// nextString returns the next string as written, or nil for a value of another
-// kind, which ends the name before it.
-func nextString(dec *jsontext.Decoder) (raw jsontext.Value, isName bool, err error) {
+// nextString returns the next string as written, skipping values of other kinds.
+// followsName is true for the value of a name.
+func nextString(dec *jsontext.Decoder) (raw jsontext.Value, isName, followsName bool, err error) {
 	for {
 		if dec.PeekKind() != '"' {
 			if _, err := dec.ReadToken(); err != nil {
-				return nil, false, err
+				return nil, false, false, err
 			}
 			continue
 		}
 		raw, err := dec.ReadValue()
 		if err != nil {
-			return nil, false, err
+			return nil, false, false, err
 		}
 		kind, length := dec.StackIndex(dec.StackDepth())
-		return raw, kind == '{' && length%2 == 1, nil
+		return raw, kind == '{' && length%2 == 1, kind == '{' && length%2 == 0, nil
 	}
 }
 
@@ -127,20 +129,20 @@ type writer struct {
 	runs  []run
 	limit int
 	full  bool
-}
-
-func (w *writer) label(name string) {
-	for _, char := range name {
-		if shown, ok := visible(char); ok && w.text.Len() < w.limit {
-			w.text.WriteRune(shown)
-		}
-	}
-	w.text.WriteString(": ")
+	// escapes counts them, because reading one takes longer than a character.
+	escapes int
 }
 
 func (w *writer) add(piece int, text string) {
 	for at := 0; at < len(text); {
-		char, size := utf8.DecodeRuneInString(text[at:])
+		char, size, escaped := readChar(text[at:])
+		if escaped {
+			w.escapes++
+		}
+		if w.escapes > maxParts {
+			w.full = true
+			return
+		}
 		shown, ok := visible(char)
 		if !ok {
 			at += size
@@ -151,7 +153,7 @@ func (w *writer) add(piece int, text string) {
 			return
 		}
 		start := w.text.Len()
-		if shown == char {
+		if shown == char && !escaped {
 			w.text.WriteString(text[at : at+size]) // as it is, also when it isn't valid UTF-8
 		} else {
 			w.text.WriteRune(shown)
@@ -211,6 +213,7 @@ func (d document) without(matches []match) ([]byte, bool) {
 
 	out := make([]byte, 0, len(d.body))
 	copied := 0
+	names := map[string]int{}
 	for i := 0; i < len(matches); {
 		p := d.pieces[matches[i].piece]
 		var text strings.Builder
@@ -227,6 +230,12 @@ func (d document) without(matches []match) ([]byte, bool) {
 		text.WriteString(p.text[at:])
 
 		clean := withoutHidden(text.String())
+		if p.name {
+			// Two names that become the same would hide one of their values.
+			if names[clean]++; names[clean] > 1 {
+				clean += " " + strconv.Itoa(names[clean])
+			}
+		}
 		out = append(out, d.body[copied:p.from]...)
 		if d.json {
 			// The error only says that invalid UTF-8 was replaced.
@@ -239,22 +248,43 @@ func (d document) without(matches []match) ([]byte, bool) {
 	return append(out, d.body[copied:]...), true
 }
 
-// places returns the JSON Pointers of some pieces. It reads the body that goes
-// out, so a secret used as an object name isn't in them.
+// plainName is an object name that a place may show. Others can be someone's
+// data, such as an email address.
+var plainName = regexp.MustCompile(`^"[A-Za-z0-9_-]{1,30}"$`)
+
+// places returns where some pieces are, as JSON Pointers with a * for each name
+// that isn't plain.
 func places(body []byte, wanted map[int]bool) map[int]string {
 	found := make(map[int]string, len(wanted))
+	names := map[int]string{} // the last name at each depth
 	dec := newDecoder(body)
 	for i := 0; len(found) < len(wanted); i++ {
-		if _, _, err := nextString(dec); err != nil {
+		raw, isName, _, err := nextString(dec)
+		if err != nil {
 			break
 		}
-		if wanted[i] {
-			place := string(dec.StackPointer())
-			if len(place) > maxPlace {
-				place = strings.ToValidUTF8(place[:maxPlace], "")
+		if isName {
+			names[dec.StackDepth()] = "*"
+			if plainName.Match(raw) {
+				names[dec.StackDepth()] = string(raw[1 : len(raw)-1])
 			}
-			found[i] = place
+		}
+		if wanted[i] {
+			found[i] = place(dec, names)
 		}
 	}
 	return found
+}
+
+func place(dec *jsontext.Decoder, names map[int]string) string {
+	var path strings.Builder
+	for depth := 1; depth <= dec.StackDepth() && path.Len() < maxPlace; depth++ {
+		path.WriteByte('/')
+		if kind, length := dec.StackIndex(depth); kind == '[' {
+			path.WriteString(strconv.FormatInt(length-1, 10))
+		} else {
+			path.WriteString(names[depth])
+		}
+	}
+	return path.String()[:min(path.Len(), maxPlace)]
 }

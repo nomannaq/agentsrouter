@@ -76,7 +76,7 @@ func newFakeGitHub(t *testing.T, client *laraveltest.Client) *fakeGitHub {
 		t.Fatal("GitHub isn't offered in tests")
 	}
 	provider.BaseURL = f.server.URL
-	svc.Relay = relay.New([]catalog.Provider{provider}, observedToolCredentials{services.RelayCredentials(svc.Accounts, svc.Linking), f.reported}, services.RelayBudgets(svc.Billing), 4)
+	svc.Relay = relay.New([]catalog.Provider{provider}, observedToolCredentials{services.RelayCredentials(svc.Accounts, svc.Linking), f.reported}, services.RelayBudgets(svc.Billing), services.RelayScreener(svc.Security), 4)
 	svc.Relay.TrustRoots("github", roots)
 
 	return f

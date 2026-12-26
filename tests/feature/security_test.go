@@ -2,6 +2,11 @@ package feature_test
 
 import (
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 
 	"app/internal/accounts"
@@ -59,4 +64,73 @@ func TestTheAuditLogSaysWhatAKeyWasLimitedTo(t *testing.T) {
 	as.Get("/audit").AssertProp("events.0.action", "key.tools_changed").AssertProp("events.0.list.after.0", "Web search")
 	as.PatchJSON(page+"/tools", map[string]any{"tools": "every"})
 	as.Get("/audit").AssertProp("events.0.list.before.0", "Web search").AssertPropCount("events.0.list.after", 0)
+}
+
+func TestSecretsInResultsAreRemovedAndShown(t *testing.T) {
+	f := newToolFixture(t)
+	key := "ghp_" + strings.Repeat("a1B2c3D4e", 4) // Made up.
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("ETag", `"a"`)
+		_, _ = io.WriteString(w, `{"items":[{"body":"token `+key+`"}]}`)
+	}))
+	t.Cleanup(upstream.Close)
+	f.useProvider(toolProvider(), upstream, toolCredentials(f.credential))
+	const clean = `{"items":[{"body":"token [secret removed: github-pat]"}]}`
+
+	res := f.post(toolPath, `{"q":"a"}`)
+	f.assertCall(t, res, http.StatusOK)
+	if res.Body != clean || res.Header.Get("X-AR-Secrets") != "redacted" || res.Header.Get("ETag") != "" {
+		t.Errorf("got %s, headers %v", res.Body, res.Header)
+	}
+	if length := res.Header.Get("Content-Length"); length != "" && length != strconv.Itoa(len(clean)) {
+		t.Errorf("Content-Length: got %s, want %d", length, len(clean))
+	}
+	got := f.mcpTool(t, newestMCP, "call_tool", map[string]any{"tool": "demo/search", "arguments": map[string]string{"q": "a"}})
+	if got.text() != clean || got.Meta["agentsrouter.io/secrets"] != "redacted" {
+		t.Errorf("MCP: got %+v", got)
+	}
+
+	admin := join(t, f.client, f.orgID, accounts.RoleAdmin)
+	page := f.client.NewBrowser().ActingAs(&admin).Get("/security").AssertInertia("Security").AssertPropCount("findings", 2).
+		AssertProp("findings.0.rule", "github-pat").AssertProp("findings.0.place", "/items/0/body").
+		AssertProp("findings.0.removed", true).AssertProp("findings.0.key_name", "tool caller")
+	page.AssertDontSee(key)
+	member := join(t, f.client, f.orgID, accounts.RoleMember)
+	f.client.NewBrowser().ActingAs(&member).Get("/security").AssertPropCount("findings", 0).AssertDontSee("github-pat")
+	outsider, _ := tests.VerifiedUser(t, f.client)
+	f.client.NewBrowser().ActingAs(&outsider).Get("/security").AssertPropCount("findings", 0)
+
+	// Someone turns it off, and the next result is as the provider sent it.
+	f.client.NewBrowser().ActingAs(&admin).PatchJSON("/settings", map[string]any{"remove_secrets": "false"})
+	res = f.post(toolPath, `{"q":"a"}`)
+	if !strings.Contains(res.Body, key) || res.Header.Get("X-AR-Secrets") != "unchecked" || res.Header.Get("ETag") == "" {
+		t.Errorf("turned off: got %s, headers %v", res.Body, res.Header)
+	}
+}
+
+func TestTurningSecretRemovalOffAndOn(t *testing.T) {
+	client := tests.New(t)
+	owner, orgID := tests.VerifiedUser(t, client)
+	as := client.NewBrowser().ActingAs(&owner)
+	on := map[string]any{"remove_secrets": "true"}
+
+	as.Get("/settings").AssertProp("remove_secrets", true).AssertProp("can_manage_security", true)
+	as.PatchJSON("/settings", on)
+	as.PatchJSON("/settings", map[string]any{}).AssertUnprocessable() // Another form must not turn it off.
+	as.Get("/audit").AssertPropCount("events", 1)                     // Nothing changed.
+	as.PatchJSON("/settings", map[string]any{"remove_secrets": "false"})
+	as.PatchJSON("/settings", map[string]any{"remove_secrets": "false"})
+	as.Get("/settings").AssertProp("remove_secrets", false)
+	as.Get("/audit").AssertPropCount("events", 2).AssertProp("events.0.action", "secret_removal.disabled").AssertProp("events.0.actor_name", owner.Name)
+	as.PatchJSON("/settings", on)
+	as.Get("/audit").AssertPropCount("events", 3).AssertProp("events.0.action", "secret_removal.enabled")
+
+	member := join(t, client, orgID, accounts.RoleMember)
+	asMember := client.NewBrowser().ActingAs(&member)
+	asMember.PatchJSON("/settings", map[string]any{"remove_secrets": "false"}).AssertForbidden()
+	asMember.Get("/settings").AssertProp("remove_secrets", true).AssertProp("can_manage_security", false)
+	outsider, _ := tests.VerifiedUser(t, client)
+	client.NewBrowser().ActingAs(&outsider).PatchJSON("/settings", map[string]any{"remove_secrets": "false"})
+	as.Get("/settings").AssertProp("remove_secrets", true)
 }
