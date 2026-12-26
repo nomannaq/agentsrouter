@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"log/slog"
+	"net/http"
+	"slices"
 	"time"
 
 	"app/internal/relay"
@@ -21,27 +23,38 @@ type relayScreener struct {
 	security *security.Service
 }
 
-func (s relayScreener) Screen(ctx context.Context, orgID int64, contentType string, body []byte) relay.Screening {
+func (s relayScreener) Screen(ctx context.Context, orgID int64, header http.Header, body []byte) relay.Screening {
 	settingsCtx, cancel := context.WithTimeout(ctx, settingsTimeout)
 	on, err := s.security.RemovesSecrets(settingsCtx, orgID)
 	cancel()
-	if err != nil {
+	if err != nil && ctx.Err() == nil {
 		slog.WarnContext(ctx, "read guard settings, so secrets are removed", "org_id", orgID, "error", err)
-		on = true
 	}
-	if !on {
+	if err == nil && !on {
 		return relay.Screening{Body: body, Secrets: relay.SecretsUnchecked}
 	}
 
-	result := s.security.Clean(ctx, contentType, body)
-	screening := relay.Screening{Body: result.Body, Changed: result.Changed, Secrets: secretStatus(result.Status)}
-	for _, f := range result.Findings {
+	result := s.security.Clean(ctx, header.Get("Content-Type"), body)
+	headers := s.security.CleanHeader(ctx, header)
+	screening := relay.Screening{Body: result.Body, Changed: result.Changed, Secrets: secretStatus(worst(result.Status, headers.Status))}
+	for _, f := range slices.Concat(result.Findings, headers.Findings) {
 		screening.Findings = append(screening.Findings, relay.Finding{
 			Rule: f.Rule, Confidence: string(f.Confidence), Place: f.Place, Removed: f.Removed,
 		})
 	}
 
 	return screening
+}
+
+// worst is the status of a result whose parts have these two.
+func worst(a, b security.Status) security.Status {
+	for _, status := range []security.Status{security.StatusUnchecked, security.StatusRedacted} {
+		if a == status || b == status {
+			return status
+		}
+	}
+
+	return security.StatusClean
 }
 
 func secretStatus(status security.Status) relay.SecretStatus {

@@ -17,7 +17,7 @@ import (
 // screener answers every result with the same screening. An empty body keeps it.
 type screener relay.Screening
 
-func (s screener) Screen(_ context.Context, _ int64, _ string, body []byte) relay.Screening {
+func (s screener) Screen(_ context.Context, _ int64, _ http.Header, body []byte) relay.Screening {
 	if s.Body == nil {
 		s.Body = body
 	}

@@ -58,7 +58,7 @@ func (f fakeCredentials) ReportUse(ctx context.Context, orgID int64, cred relay.
 // noSecrets returns every result as it is.
 type noSecrets struct{}
 
-func (noSecrets) Screen(_ context.Context, _ int64, _ string, body []byte) relay.Screening {
+func (noSecrets) Screen(_ context.Context, _ int64, _ http.Header, body []byte) relay.Screening {
 	return relay.Screening{Body: body, Secrets: relay.SecretsClean}
 }
 

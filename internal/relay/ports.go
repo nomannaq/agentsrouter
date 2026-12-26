@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"time"
 
 	"app/internal/catalog"
@@ -61,10 +62,10 @@ type Screening struct {
 	Findings []Finding
 }
 
-// Screener checks a result before the agent gets it. It never fails: what it
-// can't check it returns as SecretsUnchecked.
+// Screener checks a result before the agent gets it, and may change the values
+// in header. It never fails: what it can't check it returns as SecretsUnchecked.
 type Screener interface {
-	Screen(ctx context.Context, orgID int64, contentType string, body []byte) Screening
+	Screen(ctx context.Context, orgID int64, header http.Header, body []byte) Screening
 }
 
 // ReserveRequest asks to hold a call's maximum price before it is sent.

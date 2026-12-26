@@ -6,6 +6,8 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"math/rand/v2"
+	"net/http"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -26,6 +28,8 @@ const (
 var (
 	random    = rand.New(rand.NewPCG(1, 2)) //nolint:gosec // the same made-up keys on every run
 	githubKey = "ghp_" + pick(letters, 36)
+	claudeKey = "sk-ant-api03-" + pick(letters, 93) + "AA"
+	mailKey   = "SG." + pick(letters, 22) + "." + pick(letters, 43)
 	stripeKey = "sk_live_" + pick(letters, 24)
 	ownKey    = "ar_live_" + pick(base32, 33)
 	awsID     = "AKIA" + pick(base32, 16)
@@ -82,6 +86,11 @@ func TestSecretsAreRemoved(t *testing.T) {
 		"rest is untouched": {`{"z":12345678901234567890.10 , "é":"\u00e9","a":"` + githubKey + `" ,"b":[1,2 ]}`, `{"z":12345678901234567890.10 , "é":"\u00e9","a":"` + removed + `" ,"b":[1,2 ]}`},
 		"our own":           {`{"a":"key=` + ownKey + `."}`, `{"a":"key=[secret removed: agentsrouter-key]."}`},
 		"two kinds":         {`{"a":"` + stripeKey + ` ` + ownKey + `"}`, `{"a":"[secret removed: stripe-access-token] [secret removed: agentsrouter-key]"}`},
+		"after a word":      {`{"a":"_` + ownKey + `_"}`, `{"a":"_[secret removed: agentsrouter-key]_"}`},
+		"json in a string":  {`{"a":"{\"b\":\"\\u0067` + githubKey[1:] + `\"}"}`, `{"a":"{\"b\":\"[secret removed: github-pat]\"}"}`},
+		"same names":        {`{"` + githubKey + `":1,"` + "ghp_" + strings.ToUpper(githubKey[4:]) + `":2}`, `{"` + removed + `":1,"` + removed + ` 2":2}`},
+		"control character": {`{"a":"` + githubKey[:9] + `\u0001\u3164` + githubKey[9:] + `"}`, `{"a":"` + removed + `"}`},
+		"curl":              {`{"a":"curl -H \"Authorization: Bearer a1b2c3d4e5f6a7b8\" https://a.example"}`, `{"a":"curl -H \"Authorization: Bearer [secret removed: curl-auth-header]\" https://a.example"}`},
 		"private key":       {`{"a":` + quote(t, "x "+keyBlock+" y") + `}`, `{"a":"x [secret removed: private-key] y"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -93,6 +102,46 @@ func TestSecretsAreRemoved(t *testing.T) {
 				t.Errorf("got status %q, changed %v, want redacted and changed", got.Status, got.Changed)
 			}
 		})
+	}
+}
+
+// The rules were written for source code, but most results are web pages.
+func TestSecretsInPages(t *testing.T) {
+	for rule, key := range map[string]string{
+		"github-pat": githubKey, "stripe-access-token": stripeKey, "anthropic-api-key": claudeKey,
+		"sendgrid-api-token": mailKey, "jwt": signed, "agentsrouter-key": ownKey,
+	} {
+		for _, around := range []string{
+			"<code>%s</code>", "It is %s, or", "It is %s.", "[%s]", "{%s}", "**%s**", "|%s|", "?key=%s&b=1", "(%s)", "%s: old",
+			"token%%3D%s%%26b", `A=1\n%s\n`, "&quot;%s&quot;", "&#34;%s&#34;", "`%s`",
+		} {
+			body := fmt.Sprintf(around, key)
+			want := fmt.Sprintf(around, "[secret removed: "+rule+"]")
+			got := service().Clean(t.Context(), "text/html", []byte(body))
+			if string(got.Body) != want || got.Status != StatusRedacted {
+				t.Errorf("%s in %q: got %q and %q", rule, around, got.Body, got.Status)
+			}
+		}
+	}
+}
+
+func TestSecretsInHeaders(t *testing.T) {
+	header := http.Header{
+		"X-Debug": {"a", "token " + githubKey}, "X-Next-Cursor": {signed}, "X-Count": {"3"},
+	}
+	got := service().CleanHeader(t.Context(), header)
+	if want := []string{"a", "token [secret removed: github-pat]"}; !slices.Equal(header["X-Debug"], want) {
+		t.Errorf("got %q, want %q", header["X-Debug"], want)
+	}
+	if header.Get("X-Next-Cursor") != signed || header.Get("X-Count") != "3" {
+		t.Errorf("another header was changed: %q", header)
+	}
+	want := []Finding{{Rule: "github-pat", Confidence: ConfidenceHigh, Place: "header", Removed: true}}
+	if got.Status != StatusRedacted || !slices.Equal(got.Findings, want) {
+		t.Errorf("got %q and %v, want redacted and %v", got.Status, got.Findings, want)
+	}
+	if got := service().CleanHeader(t.Context(), http.Header{"X-Count": {"3"}}); got.Status != StatusClean {
+		t.Errorf("harmless: got %q, want clean", got.Status)
 	}
 }
 
@@ -126,6 +175,10 @@ func TestHarmlessResultsStayTheSame(t *testing.T) {
 		"next page link":      `{"next_page_url":"https://api.example.com/v1/items?cursor=` + signed + `"}`,
 		"next cursor":         `{"nextCursor":"` + signed + `"}`,
 		"page token":          `{"meta":{"next_token":"` + signed + `","page_token" : "` + signed + `"}}`,
+		"key headers named":   `{"results":[{"text":"A key starts with -----BEGIN PRIVATE KEY----- on its own line."},{"title":"Other","url":"https://example.com/ssh","text":"Older files say -----BEGIN RSA PRIVATE KEY----- and end with -----END RSA PRIVATE KEY-----."}]}`,
+		"curl placeholders":   `{"a":"curl -H \"Authorization: Bearer YOUR-TOKEN\" https://api.example.com","b":"curl https://api.example.com -u \"sk_test_...:\""}`,
+		"variation selector":  `{"a":"葛\udb40\udd00城 1️⃣"}`,
+		"addresses and code":  `{"a":"https://a.example/?q=100%25%20a%C3%A9 C:\\new &#8203;&amp; %zz \\u12"}`,
 		"empty":               ``,
 		"empty object":        `{}`,
 	} {
@@ -154,6 +207,14 @@ func TestSignedTokensAreRemovedElsewhere(t *testing.T) {
 }
 
 func TestSecondParts(t *testing.T) {
+	for _, body := range []string{
+		`{"aws_access_key_id":"` + awsID + `","a":"1","b":"2","c":"3","aws_secret_access_key":"` + awsSecret + `"}`,
+		`{"aws_secret_access_key":"` + awsSecret + `","region":"a","output":"b","x":"c","aws_access_key_id":"` + awsID + `"}`,
+	} {
+		if got := cleanJSON(t, body); strings.Contains(string(got.Body), awsSecret) || !strings.Contains(string(got.Body), awsID) {
+			t.Errorf("further apart: got %s", got.Body)
+		}
+	}
 	got := cleanJSON(t, `{"aws_access_key_id":"`+awsID+`","aws_secret_access_key":"`+awsSecret+`"}`)
 	if want := `{"aws_access_key_id":"` + awsID + `","aws_secret_access_key":"[secret removed: aws-access-token]"}`; string(got.Body) != want {
 		t.Errorf("got %s, want %s", got.Body, want)
@@ -179,8 +240,12 @@ func TestEverySecondPartIsKnown(t *testing.T) {
 		t.Fatal(err)
 	}
 	used := map[string]bool{}
+	inCode := 0
 	for _, rule := range rules.Rules {
 		used[rule.ID] = true
+		if strings.Contains(rule.Regex, codeEnding) {
+			inCode++
+		}
 		if rule.Confidence != string(ConfidenceHigh) {
 			continue
 		}
@@ -190,7 +255,11 @@ func TestEverySecondPartIsKnown(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range slices.Concat(secretParts, jwtRules, []string{ruleAWS}) {
+	// If they write it in another way, keys in web pages are missed again.
+	if inCode < 300 {
+		t.Errorf("only %d rules have codeEnding: update it", inCode)
+	}
+	for _, id := range slices.Concat(secretParts, jwtRules, curlRules, []string{ruleAWS, rulePrivateKey}) {
 		if !used[id] {
 			t.Errorf("the rules no longer have %q", id)
 		}
@@ -205,6 +274,7 @@ func TestHiddenTextIsRemoved(t *testing.T) {
 	for name, tc := range map[string]struct{ body, want string }{
 		"tags":         {`{"a":"hi` + message.String() + ` there"}`, `{"a":"hi there"}`},
 		"after a flag": {`{"a":"🏴` + message.String() + `"}`, `{"a":"🏴"}`},
+		"selectors":    {`{"a":"hi\ufe0f\ufe01\udb40\udd15\udb40\udd16 there"}`, "{\"a\":\"hi\ufe0f there\"}"},
 		"null":         {`{"a":"hi\u0000\u0000 there"}`, `{"a":"hi there"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -228,16 +298,22 @@ func TestOtherFormats(t *testing.T) {
 		contentType, body, want string
 		status                  Status
 	}{
-		"html":           {"text/html", "<p>" + githubKey + "</p>", "<p>[secret removed: github-pat]</p>", StatusRedacted},
-		"latin-1 html":   {"text/html; charset=iso-8859-1", "caf\xe9 " + githubKey + " \xe9", "caf\xe9 [secret removed: github-pat] \xe9", StatusRedacted},
-		"markdown list":  {"text/markdown", "[a](b) " + githubKey + " ", "[a](b) [secret removed: github-pat] ", StatusRedacted},
-		"no type":        {"", "plain text", "plain text", StatusClean},
-		"json, no type":  {"", `{"a":"\u0067` + githubKey[1:] + `"}`, `{"a":"[secret removed: github-pat]"}`, StatusRedacted},
-		"problem+json":   {"application/problem+json", `{"a":"\u0067` + githubKey[1:] + `"}`, `{"a":"[secret removed: github-pat]"}`, StatusRedacted},
-		"split tag":      {"text/plain", "a\xf3\xa0\x00\x80\x87", "a\xf3\xa0\uFFFD\x80\x87", StatusClean},
-		"image":          {"image/png", "\x89PNG\xff\x00" + githubKey, "\x89PNG\xff\x00" + githubKey, StatusUnchecked},
-		"broken json":    {"application/json", `{"a":"` + githubKey + `","b":`, `{"a":"[secret removed: github-pat]","b":`, StatusUnchecked},
-		"json with utf8": {"application/json", "{\"a\":\"\xff\",\"b\":\"" + githubKey + "\"}", "{\"a\":\"\xff\",\"b\":\"[secret removed: github-pat]\"}", StatusRedacted},
+		"html":            {"text/html", "<p>" + githubKey + "</p>", "<p>[secret removed: github-pat]</p>", StatusRedacted},
+		"latin-1 html":    {"text/html; charset=iso-8859-1", "caf\xe9 " + githubKey + " \xe9", "caf\xe9 [secret removed: github-pat] \xe9", StatusRedacted},
+		"markdown list":   {"text/markdown", "[a](b) " + githubKey + " ", "[a](b) [secret removed: github-pat] ", StatusRedacted},
+		"no type":         {"", "plain text", "plain text", StatusClean},
+		"json, no type":   {"", `{"a":"\u0067` + githubKey[1:] + `"}`, `{"a":"[secret removed: github-pat]"}`, StatusRedacted},
+		"problem+json":    {"application/problem+json", `{"a":"\u0067` + githubKey[1:] + `"}`, `{"a":"[secret removed: github-pat]"}`, StatusRedacted},
+		"split tag":       {"text/plain", "a\xf3\xa0\x00\x80\x87", "a\xf3\xa0\uFFFD\x80\x87", StatusClean},
+		"byte order mark": {"application/json", "\ufeff{\"b\":1,\"a\":\"\\u0067" + githubKey[1:] + "\"}", "\ufeff{\"b\":1,\"a\":\"[secret removed: github-pat]\"}", StatusRedacted},
+		"late json":       {"text/plain", strings.Repeat(" ", 100) + `{"a":"\u0067` + githubKey[1:] + `"}`, strings.Repeat(" ", 100) + `{"a":"[secret removed: github-pat]"}`, StatusRedacted},
+		"utf-16":          {"text/html; charset=UTF-16LE", "h\x00i\x00", "h\x00i\x00", StatusUnchecked},
+		"utf-16 mark":     {"text/html", "\xff\xfeh\x00i\x00", "\xff\xfeh\x00i\x00", StatusUnchecked},
+		"archive":         {"application/octet-stream", "a.txt\x00\x00\x00text", "a.txt\x00\x00\x00text", StatusUnchecked},
+		"events":          {"text/event-stream", `data: {"a":"\u0067` + githubKey[1:] + `"}`, `data: {"a":"[secret removed: github-pat]"}`, StatusRedacted},
+		"image":           {"image/png", "\x89PNG\xff\x00" + githubKey, "\x89PNG\xff\x00" + githubKey, StatusUnchecked},
+		"broken json":     {"application/json", `{"a":"` + githubKey + `","b":`, `{"a":"[secret removed: github-pat]","b":`, StatusUnchecked},
+		"json with utf8":  {"application/json", "{\"a\":\"\xff\",\"b\":\"" + githubKey + "\"}", "{\"a\":\"\xff\",\"b\":\"[secret removed: github-pat]\"}", StatusRedacted},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := service().Clean(t.Context(), tc.contentType, []byte(tc.body))
@@ -252,8 +328,8 @@ func TestFindings(t *testing.T) {
 	got := cleanJSON(t, `{"items":[{"body":"x"},{"body":"`+githubKey+` `+githubKey+`","`+stripeKey+`":{"a":"`+ownKey+`"}}]}`)
 	want := []Finding{
 		{Rule: "github-pat", Confidence: ConfidenceHigh, Place: "/items/1/body", Removed: true},
-		{Rule: "stripe-access-token", Confidence: ConfidenceHigh, Place: "/items/1/[secret removed: stripe-access-token]", Removed: true},
-		{Rule: "agentsrouter-key", Confidence: ConfidenceHigh, Place: "/items/1/[secret removed: stripe-access-token]/a", Removed: true},
+		{Rule: "stripe-access-token", Confidence: ConfidenceHigh, Place: "/items/1/*", Removed: true},
+		{Rule: "agentsrouter-key", Confidence: ConfidenceHigh, Place: "/items/1/*/a", Removed: true},
 	}
 	for _, f := range want {
 		if !slices.Contains(got.Findings, f) {
@@ -265,6 +341,67 @@ func TestFindings(t *testing.T) {
 	}
 	if text := fmt.Sprintf("%+v", got.Findings); strings.Contains(text, stripeKey) {
 		t.Error("a place shows the secret")
+	}
+}
+
+// A place is stored, so it must never hold what was found, removed or not.
+func TestPlacesHoldNoSecrets(t *testing.T) {
+	password := pick(letters, 16)
+	got := cleanJSON(t, `{"postgres://admin:`+password+`@db.acme-prod.net:5432/app":{"x":"`+githubKey+`"}}`)
+	if len(got.Findings) != 2 {
+		t.Fatalf("got %v, want two findings", got.Findings)
+	}
+	for _, f := range got.Findings {
+		if f.Place == "" || strings.Contains(f.Place, password) {
+			t.Errorf("place of %s: got %q", f.Rule, f.Place)
+		}
+	}
+	if !strings.Contains(string(got.Body), password) {
+		t.Error("a find that we aren't sure about was removed")
+	}
+
+	doc, err := readJSON([]byte(`{"`+githubKey+`":"a"}`), maxText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := doc.findings([]match{{piece: 1, rule: "x"}}, false); got[0].Place != "" {
+		t.Errorf("unfinished search: got place %q, want none", got[0].Place)
+	}
+}
+
+func TestPrivateKeyFormats(t *testing.T) {
+	line := func() string { return pick(letters, 64) }
+	begin, end := "-----BEGIN RSA PRIVATE "+"KEY-----", "-----END RSA PRIVATE "+"KEY-----"
+	for name, key := range map[string]string{
+		"lines":         begin + "\n" + line() + "\n" + line() + "\nabc=\n" + end,
+		"encrypted":     begin + "\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0123456789ABCDEF\n\n" + line() + "\n" + end,
+		"escaped":       begin + `\n` + line() + `\n` + line() + `\n` + end,
+		"source code":   begin + "\\n\" +\n  \"" + line() + "\\n\" +\n  \"" + line() + "\\n\" +\n  \"" + end,
+		"html":          begin + "<br/>\n<span class=\"l\">" + line() + "</span><br/>\n" + line() + "<br/>" + end,
+		"one line":      begin + line() + line() + end,
+		"cut off":       begin + "\n" + line() + "\n" + line(),
+		"long":          begin + "\n" + strings.Repeat(line()+"\n", 200) + end,
+		"after mention": begin + " is how it starts:\n" + begin + "\n" + line() + "\n" + end,
+	} {
+		t.Run(name, func(t *testing.T) {
+			secret := regexp.MustCompile(`[A-Za-z0-9]{64}`).FindAllString(key, -1)
+			got := service().Clean(t.Context(), "text/plain", []byte("before. "+key+" . After"))
+			if got.Status != StatusRedacted || !strings.HasPrefix(string(got.Body), "before. ") || !strings.HasSuffix(string(got.Body), " . After") {
+				t.Errorf("got %q and %q", got.Status, got.Body)
+			}
+			for _, part := range secret {
+				if strings.Contains(string(got.Body), part) {
+					t.Errorf("part of the key is still in %q", got.Body)
+				}
+			}
+		})
+	}
+
+	// Some files keep a key as a list of lines.
+	first, second := line(), line()
+	got := cleanJSON(t, `{"key":["`+begin+`","`+first+`","`+second+`","`+end+`"],"other":"kept"}`)
+	if body := string(got.Body); strings.Contains(body, first) || strings.Contains(body, second) || !strings.Contains(body, `"other":"kept"`) {
+		t.Errorf("list: got %s", body)
 	}
 }
 
@@ -280,8 +417,8 @@ func TestMediumConfidenceIsOnlyReported(t *testing.T) {
 }
 
 func TestFindingsAreLimited(t *testing.T) {
-	name := strings.Repeat("é", 300)
-	body := `{"` + name + `":["` + strings.Repeat(githubKey+`","`, 50) + `"]}`
+	name := strings.Repeat("a", 30)
+	body := strings.Repeat(`{"`+name+`":`, 9) + `["` + strings.Repeat(githubKey+`","`, 50) + `"]` + strings.Repeat("}", 9)
 	got := cleanJSON(t, body)
 	if strings.Contains(string(got.Body), githubKey) {
 		t.Error("a key is still in the result")
@@ -289,14 +426,14 @@ func TestFindingsAreLimited(t *testing.T) {
 	if len(got.Findings) != maxFindings {
 		t.Errorf("got %d findings, want %d", len(got.Findings), maxFindings)
 	}
-	if place := got.Findings[0].Place; len(place) > maxPlace || !strings.HasPrefix(place, "/é") || strings.Contains(place, "\uFFFD") {
+	if place := got.Findings[0].Place; len(place) != maxPlace || !strings.HasPrefix(place, "/"+name+"/") {
 		t.Errorf("place: got %q", place)
 	}
 }
 
 func TestAcrossBlocks(t *testing.T) {
 	for _, at := range []int{blockSize - 20, blockSize - blockOverlap - 20, 2*(blockSize-blockOverlap) - 5, blockSize - 1000} {
-		for name, key := range map[string]string{"short": githubKey, "long": keyBlock} {
+		for name, key := range map[string]string{"short": githubKey, "long": keyBlock, "very long": strings.Replace(keyBlock, "\n", "\n"+pick(letters, 20_000), 1)} {
 			body := strings.Repeat("word ", at/5) + key + strings.Repeat(" word", 30_000)
 			got := service().Clean(t.Context(), "text/plain", []byte(body))
 			if got.Status != StatusRedacted || strings.Count(string(got.Body), "[secret removed") != 1 || strings.Contains(string(got.Body), key[len(key)-12:]) {
@@ -339,7 +476,9 @@ func TestMemoryIsLimited(t *testing.T) {
 		"null strings":       {"application/json", "[", `"\u0000",`, "1]"},
 		"empty strings":      {"application/json", "[", `"",`, "1]"},
 		"zero width in text": {"text/plain", "", "a\u200b", ""},
+		"escaped nulls":      {"text/plain", "", "%00", ""},
 	} {
+		service() // The rules take memory too, but only once.
 		t.Run(name, func(t *testing.T) {
 			body := []byte(tc.start + strings.Repeat(tc.unit, size/len(tc.unit)) + tc.end)
 			var before, after runtime.MemStats
@@ -378,8 +517,10 @@ func TestSlowTextsStopInTime(t *testing.T) {
 		"signed": func() string {
 			return "eyJ" + pick(letters, 20) + ".eyJ" + pick(letters, 20) + "." + pick(letters, 20) + " "
 		},
-		"aws":    func() string { return "AKIA" + pick(base32, 16) + " aws_secret=" + pick(letters, 40) + " " },
-		"hidden": func() string { return "a\u200b" },
+		"aws":          func() string { return "AKIA" + pick(base32, 16) + " aws_secret=" + pick(letters, 40) + " " },
+		"key headers":  func() string { return "-----BEGIN PRIVATE KEY-----\nA: b\n<b>" + pick(letters, 39) + " " },
+		"private keys": func() string { return "-----BEGIN PRIVATE KEY-----\n" + pick(letters, 2000) + "<<<<& " },
+		"hidden":       func() string { return "a\u200b" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			var body strings.Builder
@@ -448,8 +589,7 @@ func FuzzClean(f *testing.F) {
 					t.Fatalf("shape: got %s, want %s", after, before)
 				}
 			}
-			// Text can turn into JSON when a null character goes. Letters
-			// written as \u0067 in text are a known gap.
+			// Text can turn into JSON when a null character goes.
 			before, _ := service().read(contentType, input)
 			after, _ := service().read(contentType, got.Body)
 			if again := service().Clean(t.Context(), contentType, got.Body); again.Changed && before.json == after.json && got.Status != StatusUnchecked {

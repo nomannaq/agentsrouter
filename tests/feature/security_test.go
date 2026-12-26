@@ -102,7 +102,7 @@ func TestSecretsInResultsAreRemovedAndShown(t *testing.T) {
 	f.client.NewBrowser().ActingAs(&outsider).Get("/security").AssertPropCount("findings", 0)
 
 	// Someone turns it off, and the next result is as the provider sent it.
-	f.client.NewBrowser().ActingAs(&admin).PatchJSON("/settings", map[string]any{})
+	f.client.NewBrowser().ActingAs(&admin).PatchJSON("/settings", map[string]any{"remove_secrets": "false"})
 	res = f.post(toolPath, `{"q":"a"}`)
 	if !strings.Contains(res.Body, key) || res.Header.Get("X-AR-Secrets") != "unchecked" || res.Header.Get("ETag") == "" {
 		t.Errorf("turned off: got %s, headers %v", res.Body, res.Header)
@@ -117,9 +117,10 @@ func TestTurningSecretRemovalOffAndOn(t *testing.T) {
 
 	as.Get("/settings").AssertProp("remove_secrets", true).AssertProp("can_manage_security", true)
 	as.PatchJSON("/settings", on)
-	as.Get("/audit").AssertPropCount("events", 1) // Nothing changed.
-	as.PatchJSON("/settings", map[string]any{})
-	as.PatchJSON("/settings", map[string]any{})
+	as.PatchJSON("/settings", map[string]any{}).AssertUnprocessable() // Another form must not turn it off.
+	as.Get("/audit").AssertPropCount("events", 1)                     // Nothing changed.
+	as.PatchJSON("/settings", map[string]any{"remove_secrets": "false"})
+	as.PatchJSON("/settings", map[string]any{"remove_secrets": "false"})
 	as.Get("/settings").AssertProp("remove_secrets", false)
 	as.Get("/audit").AssertPropCount("events", 2).AssertProp("events.0.action", "secret_removal.disabled").AssertProp("events.0.actor_name", owner.Name)
 	as.PatchJSON("/settings", on)
@@ -127,9 +128,9 @@ func TestTurningSecretRemovalOffAndOn(t *testing.T) {
 
 	member := join(t, client, orgID, accounts.RoleMember)
 	asMember := client.NewBrowser().ActingAs(&member)
-	asMember.PatchJSON("/settings", map[string]any{}).AssertForbidden()
+	asMember.PatchJSON("/settings", map[string]any{"remove_secrets": "false"}).AssertForbidden()
 	asMember.Get("/settings").AssertProp("remove_secrets", true).AssertProp("can_manage_security", false)
 	outsider, _ := tests.VerifiedUser(t, client)
-	client.NewBrowser().ActingAs(&outsider).PatchJSON("/settings", map[string]any{})
+	client.NewBrowser().ActingAs(&outsider).PatchJSON("/settings", map[string]any{"remove_secrets": "false"})
 	as.Get("/settings").AssertProp("remove_secrets", true)
 }

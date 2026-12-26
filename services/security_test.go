@@ -1,6 +1,7 @@
 package services_test
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
@@ -20,8 +21,9 @@ func TestRelayScreener(t *testing.T) {
 	adapter := services.RelayScreener(security)
 	key := "ghp_" + strings.Repeat("a1B2c3D4e", 4)
 	body := []byte(`{"a":"` + key + `"}`)
+	json := func() http.Header { return http.Header{"Content-Type": {"application/json"}} }
 
-	got := adapter.Screen(ctx, org, "application/json", body)
+	got := adapter.Screen(ctx, org, json(), body)
 	if got.Secrets != relay.SecretsRedacted || !got.Changed || strings.Contains(string(got.Body), key) {
 		t.Errorf("by default: got %s and %q", got.Body, got.Secrets)
 	}
@@ -29,14 +31,21 @@ func TestRelayScreener(t *testing.T) {
 		t.Errorf("findings: got %v, want %v", got.Findings, want)
 	}
 
+	header := json()
+	header.Set("X-Debug", key)
+	got = adapter.Screen(ctx, org, header, []byte(`{}`))
+	if got.Secrets != relay.SecretsRedacted || got.Changed || len(got.Findings) != 1 || header.Get("X-Debug") == key {
+		t.Errorf("in a header: got %+v and %v", got, header)
+	}
+
 	if err := security.SetRemoveSecrets(ctx, org, owner.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	got = adapter.Screen(ctx, org, "application/json", body)
+	got = adapter.Screen(ctx, org, json(), body)
 	if got.Secrets != relay.SecretsUnchecked || got.Changed || string(got.Body) != string(body) || got.Findings != nil {
 		t.Errorf("turned off: got %+v", got)
 	}
-	if got := adapter.Screen(ctx, other, "application/json", body); got.Secrets != relay.SecretsRedacted {
+	if got := adapter.Screen(ctx, other, json(), body); got.Secrets != relay.SecretsRedacted {
 		t.Errorf("another org: got %q, want redacted", got.Secrets)
 	}
 
@@ -45,7 +54,7 @@ func TestRelayScreener(t *testing.T) {
 	if _, err := db.Exec(ctx, "set local search_path = ''"); err != nil {
 		t.Fatal(err)
 	}
-	got = adapter.Screen(ctx, org, "application/json", body)
+	got = adapter.Screen(ctx, org, json(), body)
 	if got.Secrets != relay.SecretsRedacted || strings.Contains(string(got.Body), key) {
 		t.Errorf("unreadable setting: got %s and %q", got.Body, got.Secrets)
 	}

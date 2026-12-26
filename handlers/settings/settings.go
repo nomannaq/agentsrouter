@@ -4,6 +4,8 @@ package settings
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/handlers/orgs"
@@ -41,10 +43,14 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
-// SecurityForm says how tool results are checked. A checkbox that is off sends
-// nothing, which is false.
+// SecurityForm says how tool results are checked. A form without the field is
+// refused, so that it can't turn the removal off by mistake.
 type SecurityForm struct {
 	RemoveSecrets bool `json:"remove_secrets"`
+}
+
+func (f *SecurityForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.RemoveSecrets, rule.Present))
 }
 
 // Update changes how the current organisation's tool results are checked.

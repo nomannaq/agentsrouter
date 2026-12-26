@@ -24,7 +24,7 @@ type Finding = {
     provider_name: string;
     tool_name: string;
     rule: string;
-    /** Where in the result. Empty when it isn't JSON. */
+    /** Where in the result: a path in its JSON, "header", or empty for other text. */
     place: string;
     removed: boolean;
 };
@@ -95,7 +95,7 @@ function Findings({ findings }: { findings: Finding[] }) {
                                 <TableCell>{finding.key_name || 'Deleted key'}</TableCell>
                                 <TableCell className="font-mono">{finding.rule}</TableCell>
                                 <TableCell className="max-w-64 truncate font-mono" title={finding.place}>
-                                    {finding.place || 'In the text'}
+                                    {finding.place === 'header' ? 'In a header' : finding.place || 'In the text'}
                                 </TableCell>
                                 <TableCell className="text-right">
                                     <Badge variant="outline">{finding.removed ? 'Removed' : 'Not removed'}</Badge>

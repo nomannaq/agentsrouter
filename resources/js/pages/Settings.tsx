@@ -52,7 +52,7 @@ export default function Settings({ org_name, can_rename, remove_secrets, can_man
                     <h2 className="text-sm font-medium">Tool results</h2>
                     <p className="text-sm text-muted-foreground">
                         Results can contain API keys and other secrets that someone left on a page. Your agents don’t
-                        need them.
+                        need them. This also removes hidden text, and lists what we find under Security.
                     </p>
                 </div>
                 {can_manage_security ? (
@@ -60,7 +60,12 @@ export default function Settings({ org_name, can_rename, remove_secrets, can_man
                         {({ processing }) => (
                             <>
                                 <Label>
-                                    <Checkbox name="remove_secrets" value="true" defaultChecked={remove_secrets} />
+                                    <Checkbox
+                                        name="remove_secrets"
+                                        value="true"
+                                        uncheckedValue="false"
+                                        defaultChecked={remove_secrets}
+                                    />
                                     Remove secrets from results
                                 </Label>
                                 <Button type="submit" disabled={processing}>

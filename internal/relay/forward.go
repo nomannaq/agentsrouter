@@ -169,7 +169,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 
 // screen replaces the result with what the agent may have, and says so in the headers.
 func (s *Service) screen(ctx context.Context, orgID int64, resp *ForwardResponse) Screening {
-	screening := s.screener.Screen(ctx, orgID, resp.Header.Get("Content-Type"), resp.Body)
+	screening := s.screener.Screen(ctx, orgID, resp.Header, resp.Body)
 	resp.Body = screening.Body
 	if screening.Changed {
 		dropChecksums(resp.Header)
