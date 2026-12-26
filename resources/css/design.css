@@ -167,6 +167,35 @@
     overflow: clip;
 }
 
+/* A dither that fades out from the bottom right corner, behind the content. The image is only a mask, so the theme colours it. */
+.dither-corner {
+    position: relative;
+    isolation: isolate;
+}
+
+.dither-corner::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    inline-size: 160px;
+    block-size: 80px;
+    background-color: var(--success);
+    mask: url('../images/dither-corner.svg') no-repeat;
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+/* Lower than the pattern, so cut off. Fainter, because the person's name can lie over it. */
+[data-slot='sidebar-footer'].dither-corner {
+    overflow: clip;
+}
+
+[data-slot='sidebar-footer'].dither-corner::after {
+    opacity: 0.2;
+}
+
 :root {
     --dashboard-gutter: calc(var(--spacing) * 4);
 }
@@ -225,14 +254,16 @@
     block-size: 2.25rem;
 }
 
+/* No fill on hover, when open or on Members and Settings: it would cover the dither. */
 [data-slot='sidebar-footer'] [data-slot='sidebar-menu-button'] {
     block-size: 3.25rem;
+    background-color: transparent;
 }
 
 /* Closing the workspace menu with Escape comes back to its button. A fill and the underlined name show it, not a frame. */
 [data-slot='sidebar-footer'] :focus-visible {
     outline: none;
-    background-color: var(--sidebar-accent);
+    background-color: color-mix(in oklab, var(--sidebar-foreground) 10%, transparent);
 }
 
 [data-slot='sidebar-group-label'] {

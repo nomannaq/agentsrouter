@@ -4,6 +4,8 @@ First researched 2026-12-22, redone 2026-12-23 after the idea grew from screenin
 the key rules (part 1) are built, and Wolf Defender is chosen as the detector: see `docs/decisions.md`. The key rules work by
 category, and need no `private` label: a key that may read a linked account counts as private. The rest is a proposal.
 
+**The order of work below is replaced** by the [agent security proposal](agent-security.md) of 2026-12-25, which adds redaction.
+
 ## What I recommend
 **Build the fixed rules first and the AI detector second.** A detector can be talked out of its answer. A rule
 that says "this key can't call that tool" can't. The firewall has four parts, in this order:

@@ -140,7 +140,7 @@ function ThisMonth({ totals }: { totals: Totals[] }) {
 
 function Figure({ label, value }: { label: string; value: string }) {
     return (
-        <div className="grid gap-1 p-4">
+        <div className="dither-corner grid gap-1 p-4">
             <dt className="text-sm text-muted-foreground">{label}</dt>
             <dd className="text-xl font-medium tabular-nums">{value}</dd>
         </div>

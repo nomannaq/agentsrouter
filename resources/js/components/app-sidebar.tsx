@@ -65,7 +65,7 @@ export function AppSidebar() {
                     ))}
                 </div>
             </SidebarContent>
-            <SidebarFooter>
+            <SidebarFooter className="dither-corner">
                 {props.user && current && <WorkspaceMenu user={props.user} orgs={orgs} current={current} />}
             </SidebarFooter>
         </Sidebar>
