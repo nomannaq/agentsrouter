@@ -12,7 +12,6 @@ func refuseSecretsInInputs(ctx context.Context) error {
 	statements := []string{
 		"set local lock_timeout = '2s'",
 		"alter table org_guard_settings add column refuse_secrets boolean not null default true",
-		"alter table call_findings add column in_input boolean not null default false",
 		`alter table audit_events
 			drop constraint audit_events_action_check,
 			add constraint audit_events_action_check check (action in (
@@ -39,6 +38,8 @@ func refuseSecretsInInputs(ctx context.Context) error {
 				'no_provider_key', 'over_budget', 'not_allowed', 'secret_in_input')) not valid,
 			add constraint calls_refused_check check (outcome not in ('no_provider_key', 'over_budget', 'not_allowed', 'secret_in_input')
 				or (provider_status is null and actual_charge_micro is null and counted_micro is not null and counted_micro = 0)) not valid`,
+		// After calls, as recording a call does it. The other order can deadlock.
+		"alter table call_findings add column in_input boolean not null default false",
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(ctx, statement); err != nil {

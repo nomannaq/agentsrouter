@@ -3,9 +3,24 @@ package security
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
+	"net/url"
 	"regexp"
 	"slices"
 )
+
+const (
+	// maxInput is as much text as a request may have, so none is too long.
+	maxInput = 2 << 20
+	// maxInputFindings is lower than for results: nothing but the limit of
+	// requests stops an agent that repeats a refused call.
+	maxInputFindings = 5
+)
+
+// guessRules find more than secrets: a placeholder after "curl -H", or any ID
+// near the word Heroku. In an input they are only reported, because a refused
+// call costs more than a word that is missing from a result.
+var guessRules = []string{"curl-auth-header", "curl-auth-user", "heroku-api-key"}
 
 // Input says what secrets the arguments of a call hold.
 type Input struct {
@@ -17,9 +32,6 @@ type Input struct {
 	Findings []Finding
 }
 
-// percentEncoded is a character as web addresses write it, such as %2F.
-var percentEncoded = regexp.MustCompile(`%([0-9A-Fa-f]{2})`)
-
 // CheckInput looks for secrets in the arguments of a call, which are JSON. An
 // agent encodes what it puts in a web address, so it also reads them decoded.
 func (s *Service) CheckInput(ctx context.Context, args []byte) Input {
@@ -27,35 +39,46 @@ func (s *Service) CheckInput(ctx context.Context, args []byte) Input {
 	defer cancel()
 
 	input := s.checkInput(ctx, args)
-	if !percentEncoded.Match(args) {
-		return input
+	decoded := decodeQuery(args)
+	if bytes.Equal(decoded, args) {
+		return input.and(Input{Finished: true}) // for the limit
 	}
-	// Both, because a decoded character can also hide where a key ends.
-	second := s.checkInput(ctx, decodePercent(args))
-	for _, f := range second.Findings {
-		if !slices.Contains(input.Findings, f) {
-			input.Findings = append(input.Findings, f)
-		}
-	}
-	input.Secret = input.Secret || second.Secret
-	input.Finished = input.Finished && second.Finished
-	input.Findings = sureFirst(input.Findings)
 
-	return input
+	// Both, because a + can also be part of a key.
+	return input.and(s.checkInput(ctx, decoded))
 }
 
-// decodePercent decodes what stands in JSON as a query string has it, with a +
-// for a space. It writes JSON escapes, so that a decoded quote doesn't end its string.
-func decodePercent(args []byte) []byte {
-	return percentEncoded.ReplaceAll(bytes.ReplaceAll(args, []byte("+"), []byte(" ")), []byte(`\u00$1`))
+// percentEncoded is text as web addresses write it, such as %2F. One character
+// can take several of these.
+var percentEncoded = regexp.MustCompile(`(?:%[0-9A-Fa-f]{2})+`)
+
+// decodeQuery decodes JSON as if its strings were query strings, with a + for a
+// space. It writes what it decodes as JSON, so that a quote doesn't end its string.
+func decodeQuery(args []byte) []byte {
+	spaced := bytes.ReplaceAll(args, []byte("+"), []byte(" "))
+	return percentEncoded.ReplaceAllFunc(spaced, func(encoded []byte) []byte {
+		text, err := url.PathUnescape(string(encoded))
+		if err != nil {
+			return encoded
+		}
+		// The error only says that invalid UTF-8 was replaced.
+		quoted, _ := jsontext.AppendQuote(nil, text)
+		return quoted[1 : len(quoted)-1]
+	})
 }
 
 func (s *Service) checkInput(ctx context.Context, args []byte) Input {
-	doc, err := readJSON(args, s.maxText)
+	doc, err := readJSON(args, maxInput)
 	if err != nil {
 		return Input{}
 	}
+	doc.input = true
 	matches, finished := s.findSecrets(ctx, doc)
+	for i := range matches {
+		if slices.Contains(guessRules, matches[i].rule) {
+			matches[i].confidence, matches[i].remove = ConfidenceMedium, false
+		}
+	}
 	slices.SortStableFunc(matches, func(a, b match) int { return sureBefore(a.remove, b.remove) })
 
 	return Input{
@@ -65,10 +88,21 @@ func (s *Service) checkInput(ctx context.Context, args []byte) Input {
 	}
 }
 
-func sureFirst(findings []Finding) []Finding {
+// and joins what two readings of the same input found.
+func (i Input) and(other Input) Input {
+	findings := slices.Clone(i.Findings)
+	for _, f := range other.Findings {
+		if !slices.Contains(findings, f) {
+			findings = append(findings, f)
+		}
+	}
 	slices.SortStableFunc(findings, func(a, b Finding) int { return sureBefore(a.Removed, b.Removed) })
 
-	return findings[:min(len(findings), maxFindings)]
+	return Input{
+		Secret:   i.Secret || other.Secret,
+		Finished: i.Finished && other.Finished,
+		Findings: findings[:min(len(findings), maxInputFindings)],
+	}
 }
 
 func sureBefore(a, b bool) int {

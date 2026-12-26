@@ -35,6 +35,7 @@ type piece struct {
 type document struct {
 	body   []byte
 	json   bool
+	input  bool // of a call, and not its result
 	pieces []piece
 	// complete is false when the text was longer than the limit.
 	complete bool
