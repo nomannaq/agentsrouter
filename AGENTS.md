@@ -73,7 +73,7 @@ internal/
   accounts/         orgs, members, roles, API keys, connected apps (OAuth), stored provider keys
   relay/            provider key checks, BYOK forwarding, call records and what Activity shows of them
   billing/          budgets and reservations (reserve / settle / release / expire); (planned) balance, ledger, Stripe top-ups
-  security/         (planned) prompt-injection screening of tool results
+  security/         removes secrets and hidden characters from tool results (not connected to the relay yet); (planned) prompt-injection screening. No database yet
   linking/          signs people in to apps such as GitHub, and refreshes and cancels that access. No database
   oauth/            checks an app that signs someone in: its public details, return address, PKCE. No database
   injectors/        credential shapes (header, query param, bearer, HTTP Basic, OAuth refresh), chosen per catalog entry
@@ -212,6 +212,11 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - Cache detector **scores**, never actions. Cache key = hash of normalised content + versions of everything that affects the score: detectors, rules, normaliser, JSON extraction, chunking. The org's policy is applied after the cache lookup.
 - The guard stage has its own time budget inside the call's timeout.
 - Guard results are columns on the per-call audit row (`guard_score`, `guard_action`, `guard_scanned`), not a second write per call. Only flagged calls also get a detail row: which rule or detector fired, and the JSON path or offset.
+- Secrets are removed with fixed rules, no AI (`security.Clean`): Betterleaks, pinned, plus our own rule for `ar_` keys. Only high-confidence finds are removed, medium ones are reported, low ones are switched off. Its allow markers stay off, or a page could protect a secret by writing `betterleaks:allow`.
+- A result past a limit (text, strings or time) goes out `unchecked`, with what was found until then removed. Never call it clean. A new limit needs a test with a result built to reach it: a rule can't be stopped halfway, and each string takes memory.
+- Don't remove what an agent needs to go on: an AWS key ID alone (it is in every signed link) and a JWT that is a page cursor (`cursorName` knows them by the text before them). When a new provider's page token is a JWT under another name, add the name there with a test.
+- When updating Betterleaks, `TestEverySecondPartIsKnown` fails for a rule with a new second part: decide whether that part is secret.
+- Tests make their fake keys while they run, so nothing in the repo looks like a key.
 - All detectors run in the EU. We never store content sent to a detector, including the text that was flagged: only its hash, scores, action and location.
 - The detector runs as a sidecar; the production binary builds without cgo.
 - Never put untrusted content in a detector's policy or criteria field. Only our fixed prompts go there.
