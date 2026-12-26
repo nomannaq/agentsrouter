@@ -28,7 +28,7 @@ type listedEvent struct {
 	OwnerName *string `json:"owner_name"`
 	// Budget is set for budget changes only.
 	Budget *listedBudgetChange `json:"budget"`
-	// List is set when a key's tools or addresses changed, but not for older events.
+	// List is set when a key's tools, addresses or sites changed, but not for older events.
 	List      *listedChange `json:"list"`
 	CreatedAt time.Time     `json:"created_at"`
 }

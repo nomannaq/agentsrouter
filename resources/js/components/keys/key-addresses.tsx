@@ -1,26 +1,17 @@
 import { Form } from '@inertiajs/react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
-import { FieldControl } from '@/components/form-field';
+import { ListChoice, type TypedList, typedList } from '@/components/keys/typed-list';
 import { MorphContent, MorphDescription, MorphTitle } from '@/components/morph';
-import { Reveal } from '@/components/motion';
 import type { Controlled } from '@/components/row-menu';
 import { ShortList } from '@/components/short-list';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogFooter, DialogHeader } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
-
-/** Where a key may be used from: anywhere, or the addresses typed. */
-export type KeyAddresses = { anywhere: boolean; typed: string };
-
-export const fromAnywhere: KeyAddresses = { anywhere: true, typed: '' };
 
 /** What the server takes. It says "anywhere" out loud, so an empty list never means that. */
-export function addressesData({ anywhere, typed }: KeyAddresses) {
-    return { from: anywhere ? 'anywhere' : 'listed', addresses: anywhere ? '' : typed };
+export function addressesData({ all, typed }: TypedList) {
+    return { from: all ? 'anywhere' : 'listed', addresses: all ? '' : typed };
 }
 
 /** Where a key may be used from, in a few words. Nothing when that is anywhere. */
@@ -38,55 +29,17 @@ export function UsedFrom({ addresses }: { addresses: string[] }) {
     );
 }
 
-export function AddressChoice({
-    value,
-    onChange,
-    error,
-}: {
-    value: KeyAddresses;
-    onChange: (value: KeyAddresses) => void;
-    error?: string;
-}) {
-    const id = useId();
-
+export function AddressChoice(props: { value: TypedList; onChange: (value: TypedList) => void; error?: string }) {
     return (
-        <fieldset className="grid">
-            <legend className="mb-3 text-sm font-medium">Where may it be used from?</legend>
-            <div className="flex items-center gap-2">
-                <Checkbox
-                    id={`${id}-anywhere`}
-                    checked={value.anywhere}
-                    onCheckedChange={(anywhere) => onChange({ ...value, anywhere })}
-                />
-                <Label htmlFor={`${id}-anywhere`} className="font-normal">
-                    Anywhere
-                </Label>
-            </div>
-            <Reveal show={!value.anywhere}>
-                <div className="mt-3 grid gap-2 border-t pt-3">
-                    <FieldControl id={`${id}-addresses`} label="IP addresses or ranges" error={error}>
-                        <Textarea
-                            id={`${id}-addresses`}
-                            name="addresses"
-                            value={value.typed}
-                            onChange={(event) => onChange({ ...value, typed: event.target.value })}
-                            placeholder="IP addresses or ranges"
-                            data-label-display="placeholder"
-                            required
-                            maxLength={2000}
-                            autoComplete="off"
-                            spellCheck={false}
-                            className="max-h-48"
-                            aria-invalid={error ? true : undefined}
-                            aria-describedby={error ? `${id}-help ${id}-addresses-error` : `${id}-help`}
-                        />
-                    </FieldControl>
-                    <p id={`${id}-help`} className="text-sm text-muted-foreground">
-                        The public addresses of your servers, one per line, such as 203.0.113.7 or 198.51.100.0/24.
-                    </p>
-                </div>
-            </Reveal>
-        </fieldset>
+        <ListChoice
+            {...props}
+            name="addresses"
+            legend="Where may it be used from?"
+            all="Anywhere"
+            label="IP addresses or ranges"
+            help="The public addresses of your servers, one per line, such as 203.0.113.7 or 198.51.100.0/24."
+            maxLength={2000}
+        />
     );
 }
 
@@ -105,7 +58,7 @@ export function EditAddresses({ open, onOpenChange, finalFocus, ...edited }: Edi
 
 // It exists only while the dialog is open, so it starts from what is saved then.
 function AddressesForm({ id, name, addresses, onSaved }: Edited & { onSaved: () => void }) {
-    const [value, setValue] = useState({ anywhere: addresses.length === 0, typed: addresses.join('\n') });
+    const [value, setValue] = useState(() => typedList(addresses));
 
     return (
         <>

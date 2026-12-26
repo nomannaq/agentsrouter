@@ -49,11 +49,11 @@ type ForwardResponse struct {
 
 // Forward validates and prices a tool call, sends it using the workspace's
 // provider key or the linked account, and records the attempt. It withholds the result if recording fails.
-// It also records a call refused with ErrToolNotAllowed, ErrSecretInInput,
+// It also records a call refused with ErrToolNotAllowed, ErrSiteNotAllowed, ErrSecretInInput,
 // ErrCredentialRequired or ErrBudgetExceeded.
 // The other refusals leave no record: a broken agent could fill the table with them.
 // Errors may wrap ErrToolNotFound, ErrInvalidArgs, ErrUnpriced,
-// ErrToolNotAllowed, ErrSecretInInput, ErrCredentialRequired, ErrBudgetExceeded, ErrProviderTimeout, ErrCanceled,
+// ErrToolNotAllowed, ErrSiteNotAllowed, ErrSecretInInput, ErrCredentialRequired, ErrBudgetExceeded, ErrProviderTimeout, ErrCanceled,
 // ErrProviderUnreachable, ErrResponseTooLarge, or ErrResponseUndecodable.
 // ErrBusy means the slot, the check of the input, the credential lookup or the budget check timed out
 // before contacting the provider. ErrTooManyCalls means the org already runs its
@@ -99,7 +99,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if s.screener == nil {
 		return ForwardResponse{}, errors.New("relay: no screener configured")
 	}
-	if err := s.allow(ctx, req, tool, maximum); err != nil {
+	if err := s.allow(ctx, req, tool, args, maximum); err != nil {
 		return ForwardResponse{}, err
 	}
 	inInput, err := s.screenInput(ctx, req, tool, args, maximum)
@@ -187,12 +187,15 @@ func (s *Service) screen(ctx context.Context, orgID int64, resp *ForwardResponse
 	return screening
 }
 
-// allow refuses a tool that the key's rules forbid, before anything is looked up
-// or sent. When the rules can't be read, the call fails too.
-func (s *Service) allow(ctx context.Context, req ForwardRequest, tool catalog.Tool, maximum money.Micro) error {
+// allow refuses a tool or site that the key's rules forbid, before anything is
+// looked up or sent. When the rules can't be read, the call fails too.
+func (s *Service) allow(ctx context.Context, req ForwardRequest, tool catalog.Tool, args catalog.Args, maximum money.Micro) error {
 	queryCtx, cancel := context.WithTimeout(ctx, s.queryTimeout)
 	defer cancel()
-	err := s.credentials.Allow(queryCtx, req.OrgID, req.APIKeyID, tool)
+	err := s.credentials.Allow(queryCtx, req.OrgID, req.APIKeyID, tool, args)
+	if errors.Is(err, ErrSiteNotAllowed) {
+		return s.refuse(ctx, req, Credential{}, call{outcome: outcomeSite, pricing: tool.Pricing, maximum: maximum}, err)
+	}
 	if errors.Is(err, ErrToolNotAllowed) {
 		return s.refuse(ctx, req, Credential{}, call{outcome: outcomeNotAllowed, pricing: tool.Pricing, maximum: maximum}, err)
 	}

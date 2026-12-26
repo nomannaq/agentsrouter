@@ -152,6 +152,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/keys/agents/{id}", agents.Destroy).Where("id", routing.Number)
 		route.Redirect("/connections", "/keys/agents") // Its address until 2026-12-24.
 		route.Patch("/keys/{id}/tools", keyrules.Update).Where("id", routing.Number)
+		route.Patch("/keys/{id}/sites", keyrules.UpdateSites).Where("id", routing.Number)
 		route.Get("/members", members.Index).Name("members").WithHead(head.Head{Title: "Members"})
 		route.Patch("/members/{user}", members.Update).Where("user", routing.Number)
 		route.Delete("/members/{user}", members.Destroy).Where("user", routing.Number)

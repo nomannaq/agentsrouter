@@ -18,6 +18,7 @@ var (
 	ErrTooManyCalls        = errors.New("too many concurrent calls for one org")
 	ErrNoCredential        = errors.New("no usable provider credential")
 	ErrToolNotAllowed      = errors.New("tool not allowed for this key")
+	ErrSiteNotAllowed      = errors.New("site not allowed for this key")
 	ErrSecretInInput       = errors.New("input holds a secret")
 	ErrCredentialRequired  = errors.New("provider credential required")
 	ErrBudgetExceeded      = errors.New("budget exceeded")
@@ -64,6 +65,19 @@ type ToolNotAllowedError struct {
 func (e *ToolNotAllowedError) Error() string { return ErrToolNotAllowed.Error() }
 
 func (e *ToolNotAllowedError) Unwrap() error { return ErrToolNotAllowed }
+
+// SiteNotAllowedError says why a key that is limited to some sites may not make a call.
+type SiteNotAllowedError struct {
+	// App says that the key is a connected app.
+	App bool
+	// Site isn't on the key's list. When it is empty, the site that Input leads
+	// to can't be read, and when that is empty too, the call names no site.
+	Site, Input string
+}
+
+func (e *SiteNotAllowedError) Error() string { return ErrSiteNotAllowed.Error() }
+
+func (e *SiteNotAllowedError) Unwrap() error { return ErrSiteNotAllowed }
 
 // SecretInInputError says which secret an input holds. Place is a JSON Pointer
 // to it, and empty when the check didn't get to the end.

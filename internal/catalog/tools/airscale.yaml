@@ -32,10 +32,10 @@ tools:
     guard: scan
     exit: true
     params:
-      - { name: linkedin_profile_url, type: string, max_length: 500, description: LinkedIn profile URL }
+      - { name: linkedin_profile_url, type: string, address: page, max_length: 500, description: LinkedIn profile URL }
       - { name: first_name, type: string, max_length: 100, description: First name }
       - { name: last_name, type: string, max_length: 100, description: Last name }
-      - { name: domain, type: string, max_length: 255, description: Company domain }
+      - { name: domain, type: string, address: domain, max_length: 255, description: Company domain }
       - { name: company_name, type: string, max_length: 200, description: Company name }
     example: { first_name: "Jane", last_name: "Doe", domain: "example.com" }
     pricing:

@@ -31,7 +31,7 @@ tools:
     exit: true
     # 5 credits. schema is an object and is left out; html and markdown inputs are left out.
     params:
-      - { name: url, type: string, required: true, max_length: 2048, description: Full URL of the page }
+      - { name: url, type: string, address: page, required: true, max_length: 2048, description: Full URL of the page }
       - { name: prompt, type: string, required: true, max_length: 4000, description: What to extract }
     example: { url: "https://example.com", prompt: "Return the page title and main heading" }
     pricing:
@@ -74,7 +74,7 @@ tools:
     # Markdown costs 1 credit. Other formats either cost more (screenshot 2, branding 25) or have no
     # published cost, and the price of several formats in one call isn't stated, so only one is allowed.
     params:
-      - { name: url, type: string, required: true, max_length: 2048, description: Full URL of the page }
+      - { name: url, type: string, address: page, required: true, max_length: 2048, description: Full URL of the page }
       - name: formats
         type: array
         min_items: 1

@@ -22,7 +22,7 @@ tools:
     guard: scan
     exit: true
     params:
-      - { name: email, type: string, required: true, max_length: 320, description: Email address }
+      - { name: email, type: string, address: email, required: true, max_length: 320, description: Email address }
       - { name: smtp, type: boolean, default: true, description: Run the SMTP check }
       - { name: accept_all, type: boolean, default: false, description: Run the accept-all check }
       - { name: timeout, type: integer, min: 2, max: 10, default: 5, description: Seconds to wait }

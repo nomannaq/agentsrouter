@@ -102,6 +102,8 @@ function describe(event: AuditEvent): ReactNode {
         case 'key.addresses_changed':
             if (event.list) return describeList(event.list, event.target_label, 'be used from anywhere');
             return <>changed where {named(event.target_label, 'a deleted key')} may be used from</>;
+        case 'key.sites_changed':
+            return event.list && describeList(event.list, event.target_label, 'send data to every site');
         case 'key.sending_out_allowed':
             return <>let {named(event.target_label, 'a deleted key')} read their account and also send data out</>;
         case 'app.connected':

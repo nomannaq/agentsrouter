@@ -24,6 +24,7 @@ const (
 	AuditKeyEnabled          AuditAction = "key.enabled"
 	AuditKeyToolsChanged     AuditAction = "key.tools_changed"
 	AuditKeyAddressesChanged AuditAction = "key.addresses_changed"
+	AuditKeySitesChanged     AuditAction = "key.sites_changed"
 	AuditSendingOutAllowed   AuditAction = "key.sending_out_allowed"
 	AuditAppConnected        AuditAction = "app.connected"
 	AuditAppDisconnected     AuditAction = "app.disconnected"
@@ -70,6 +71,8 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditKeyToolsChanged, nil
 	case AuditKeyAddressesChanged:
 		return AuditKeyAddressesChanged, nil
+	case AuditKeySitesChanged:
+		return AuditKeySitesChanged, nil
 	case AuditSendingOutAllowed:
 		return AuditSendingOutAllowed, nil
 	case AuditAppConnected:
@@ -138,13 +141,13 @@ type AuditEvent struct {
 	OwnerName *string
 	// Budget is set for budget changes only.
 	Budget *BudgetChange
-	// List is set when a key's tools or addresses changed. Older events don't have it.
+	// List is set when a key's tools, addresses or sites changed. Older events don't have it.
 	List      *ListChange
 	CreatedAt time.Time
 }
 
 // ListChange is what a key was limited to before and after a change, in tool
-// categories or addresses. Nil means no limit.
+// categories, addresses or sites. Nil means no limit.
 type ListChange struct {
 	Before, After []string
 }
@@ -196,6 +199,7 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 					when 'key.enabled' then api_keys.name
 					when 'key.tools_changed' then api_keys.name
 					when 'key.addresses_changed' then api_keys.name
+					when 'key.sites_changed' then api_keys.name
 					when 'key.sending_out_allowed' then api_keys.name
 					when 'app.connected' then api_keys.name
 					when 'app.disconnected' then api_keys.name
@@ -225,7 +229,7 @@ func (s *Service) AuditEvents(ctx context.Context, orgID int64) ([]AuditEvent, e
 			left join api_keys on api_keys.id = audit_events.target_id
 				and api_keys.org_id = audit_events.org_id
 				and audit_events.action in ('key.created', 'key.revoked', 'key.disabled', 'key.enabled',
-					'key.tools_changed', 'key.addresses_changed', 'key.sending_out_allowed',
+					'key.tools_changed', 'key.addresses_changed', 'key.sites_changed', 'key.sending_out_allowed',
 					'app.connected', 'app.disconnected', 'budget.set', 'budget.removed')
 			left join invitations on invitations.id = audit_events.target_id
 				and invitations.org_id = audit_events.org_id
@@ -380,8 +384,8 @@ func recordProvider(ctx context.Context, orgID, actorID int64, action AuditActio
 	return err
 }
 
-// recordList inserts one audit row for a key's tools or addresses, unless they
-// stayed the same. Both lists are sorted.
+// recordList inserts one audit row for a key's tools, addresses or sites, unless
+// they stayed the same. Both lists are sorted.
 func recordList(ctx context.Context, orgID, actorID int64, action AuditAction, keyID int64, before, after []string) error {
 	if slices.Equal(before, after) {
 		return nil

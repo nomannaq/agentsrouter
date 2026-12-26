@@ -66,7 +66,9 @@ func (noSecrets) Screen(_ context.Context, _ int64, _ http.Header, body []byte) 
 	return relay.Screening{Body: body, Secrets: relay.SecretsClean}
 }
 
-func (fakeCredentials) Allow(context.Context, int64, int64, catalog.Tool) error { return nil }
+func (fakeCredentials) Allow(context.Context, int64, int64, catalog.Tool, catalog.Args) error {
+	return nil
+}
 
 func rejectReport(t *testing.T) func(context.Context, int64, relay.Credential, catalog.KeyStatus) error {
 	return func(context.Context, int64, relay.Credential, catalog.KeyStatus) error {

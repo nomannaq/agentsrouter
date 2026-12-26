@@ -60,7 +60,8 @@ func addTools(server *mcp.Server) {
 		Name:  "describe_tool",
 		Title: "Describe a tool",
 		Description: "Read a tool's inputs, price and time limit, with an example, before you call it. Free. " +
-			"Amounts in price_lines are in millionths of the currency: 7000 is 0.007.",
+			"Amounts in price_lines are in millionths of the currency: 7000 is 0.007. " +
+			"When it lists allowed_sites, you may use the tool only with those sites and the ones under them.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: closed},
 		InputSchema: object([]string{"tool"}, map[string]catalog.Schema{"tool": toolName}),
 	}, handle(describeTool))
@@ -231,7 +232,8 @@ func describeTool(ctx context.Context, in describeInput) (*mcp.CallToolResult, e
 		TimeoutSeconds int                 `json:"timeout_seconds"`
 		InputSchema    catalog.Schema      `json:"input_schema"`
 		Example        map[string]any      `json:"example_arguments"`
-	}{summarize(tool.Tool), tool.PriceLines, tool.TimeoutSeconds, tool.InputSchema, tool.Example})
+		AllowedSites   []string            `json:"allowed_sites,omitempty"`
+	}{summarize(tool.Tool), tool.PriceLines, tool.TimeoutSeconds, tool.InputSchema, tool.Example, tool.AllowedSites})
 }
 
 type callInput struct {
