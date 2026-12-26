@@ -55,6 +55,13 @@ func (f fakeCredentials) ReportUse(ctx context.Context, orgID int64, cred relay.
 	return f.report(ctx, orgID, cred, status)
 }
 
+// noSecrets returns every result as it is.
+type noSecrets struct{}
+
+func (noSecrets) Screen(_ context.Context, _ int64, _ string, body []byte) relay.Screening {
+	return relay.Screening{Body: body, Secrets: relay.SecretsClean}
+}
+
 func (fakeCredentials) Allow(context.Context, int64, int64, catalog.Tool) error { return nil }
 
 func rejectReport(t *testing.T) func(context.Context, int64, relay.Credential, catalog.KeyStatus) error {
@@ -123,7 +130,7 @@ func serverWithBudgets(t *testing.T, p catalog.Provider, cred relay.Credentials,
 	upstream := httptest.NewTLSServer(handler)
 	t.Cleanup(upstream.Close)
 	p.BaseURL = upstream.URL + "/v1"
-	svc := relay.New([]catalog.Provider{p}, cred, budgets, maxCalls)
+	svc := relay.New([]catalog.Provider{p}, cred, budgets, noSecrets{}, maxCalls)
 	svc.TrustRoots(p.ID, upstream.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs)
 	t.Cleanup(svc.Wait)
 	return svc, upstream
@@ -511,7 +518,7 @@ func TestForwardRequestConstructionErrors(t *testing.T) {
 			if tc.args != "" {
 				req.Args = []byte(tc.args)
 			}
-			svc := relay.New([]catalog.Provider{p}, nil, nil, 32)
+			svc := relay.New([]catalog.Provider{p}, nil, nil, nil, 32)
 			_, err := svc.Forward(t.Context(), req)
 			if err == nil || errors.Is(err, relay.ErrInvalidArgs) || !strings.Contains(err.Error(), "build provider request: ") || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want internal request construction error containing %q", err, tc.want)
@@ -523,7 +530,7 @@ func TestForwardRequestConstructionErrors(t *testing.T) {
 func TestForwardReportsMissingCredentialWiring(t *testing.T) {
 	p := provider()
 	p.BaseURL = "https://example.test"
-	svc := relay.New([]catalog.Provider{p}, nil, nil, 32)
+	svc := relay.New([]catalog.Provider{p}, nil, nil, nil, 32)
 	req := relay.ForwardRequest{ProviderID: p.ID, ToolID: "search", Args: []byte(`{"name":"item"}`)}
 	_, err := svc.Forward(t.Context(), req)
 	if err == nil || errors.Is(err, relay.ErrCredentialRequired) || !strings.Contains(err.Error(), "relay: no credentials configured") {
@@ -534,7 +541,7 @@ func TestForwardReportsMissingCredentialWiring(t *testing.T) {
 func TestForwardPreservesMaxChargeError(t *testing.T) {
 	p := provider()
 	p.Tools[0].Pricing.Price[0].AmountMicro = math.MaxInt64
-	svc := relay.New([]catalog.Provider{p}, nil, nil, 32)
+	svc := relay.New([]catalog.Provider{p}, nil, nil, nil, 32)
 	req := relay.ForwardRequest{ProviderID: p.ID, ToolID: "search", Args: []byte(`{"name":"item"}`)}
 	_, err := svc.Forward(t.Context(), req)
 	if !errors.Is(err, relay.ErrUnpriced) || !errors.Is(err, catalog.ErrUnpriceable) {

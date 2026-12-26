@@ -92,6 +92,9 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	if s.credentials == nil {
 		return ForwardResponse{}, errors.New("relay: no credentials configured")
 	}
+	if s.screener == nil {
+		return ForwardResponse{}, errors.New("relay: no screener configured")
+	}
 	if err := s.allow(ctx, req, tool, maximum); err != nil {
 		return ForwardResponse{}, err
 	}
@@ -133,11 +136,17 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 	resp, outcome, callErr := s.roundTrip(traceSent(ctx, &sent), outbound, tool.Timeout, req.ProviderID, cred.Secret)
 	duration := time.Since(start).Milliseconds()
 	actual, pricingErr := actualCharge(outcome, resp, tool, args)
+	// After the price, which can depend on something that is removed here.
+	var screening Screening
+	if outcome == outcomeCompleted {
+		screening = s.screen(ctx, req.OrgID, &resp)
+	}
 	meterCtx, cancelMeter := context.WithTimeout(context.WithoutCancel(ctx), s.queryTimeout)
 	resp.CallID, err = s.recordCall(meterCtx, req, cred, call{
 		outcome: outcome, status: resp.Status, duration: duration,
 		pricing: tool.Pricing, maximum: maximum, actual: actual,
 		reservationID: reservationID, counted: budgetCharge(sent.Load(), actual, maximum),
+		secrets: screening.Secrets, findings: screening.Findings,
 	})
 	logCall(meterCtx, req, resp, outcome, duration, pricingErr, err)
 	cancelMeter()
@@ -156,6 +165,17 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 		return ForwardResponse{}, &CallError{CallID: resp.CallID, Err: callErr}
 	}
 	return resp, nil
+}
+
+// screen replaces the result with what the agent may have, and says so in the headers.
+func (s *Service) screen(ctx context.Context, orgID int64, resp *ForwardResponse) Screening {
+	screening := s.screener.Screen(ctx, orgID, resp.Header.Get("Content-Type"), resp.Body)
+	resp.Body = screening.Body
+	if screening.Changed {
+		dropChecksums(resp.Header)
+	}
+	resp.Header.Set("X-AR-Secrets", string(screening.Secrets))
+	return screening
 }
 
 // allow refuses a tool that the key's rules forbid, before anything is looked up
@@ -462,6 +482,9 @@ func (s *Service) roundTrip(ctx context.Context, req *http.Request, timeout time
 	scrub := requestScrubber(req, secret)
 	resp.Body = scrub.body(body)
 	resp.Header = responseHeaders(upstream.Header, scrub)
+	if !bytes.Equal(resp.Body, body) {
+		dropChecksums(resp.Header)
+	}
 	resp.Header.Set("X-AR-Credential", string(credentialOwn))
 	resp.Header.Set("X-AR-Guard", "unscanned")
 	return resp, outcomeCompleted, nil

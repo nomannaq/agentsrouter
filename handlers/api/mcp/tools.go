@@ -298,6 +298,7 @@ func providerAnswer(response relay.ForwardResponse) *mcp.CallToolResult {
 		Meta: mcp.Meta{
 			"agentsrouter.io/call_id": response.CallID,
 			"agentsrouter.io/guard":   response.Header.Get("X-AR-Guard"),
+			"agentsrouter.io/secrets": response.Header.Get("X-AR-Secrets"),
 		},
 	}
 	if result.IsError {

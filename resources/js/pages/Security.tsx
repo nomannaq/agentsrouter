@@ -2,6 +2,7 @@ import { EmptyState } from '@/components/empty-state';
 import { DeleteKey } from '@/components/keys/delete-key';
 import { StatusBadge } from '@/components/status-badge';
 import { TextLink } from '@/components/text-link';
+import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatWhen } from '@/lib/dates';
 
@@ -15,12 +16,26 @@ type RefusedUse = {
     last_seen_at: string;
 };
 
-type Props = { can_manage: boolean; refused: RefusedUse[] };
+type Finding = {
+    call_id: number;
+    created_at: string;
+    /** Empty for a key that was deleted. */
+    key_name: string;
+    provider_name: string;
+    tool_name: string;
+    rule: string;
+    /** Where in the result. Empty when it isn't JSON. */
+    place: string;
+    removed: boolean;
+};
 
-export default function Security({ can_manage, refused }: Props) {
+type Props = { can_manage: boolean; refused: RefusedUse[]; findings: Finding[] };
+
+export default function Security({ can_manage, refused, findings }: Props) {
     return (
         <>
             {can_manage && <RefusedUses refused={refused} />}
+            {can_manage && <Findings findings={findings} />}
             <section aria-labelledby="flagged" className="grid gap-3">
                 <h2 id="flagged" className="text-sm font-medium">
                     Prompt injection
@@ -31,6 +46,66 @@ export default function Security({ can_manage, refused }: Props) {
                 />
             </section>
         </>
+    );
+}
+
+function Findings({ findings }: { findings: Finding[] }) {
+    return (
+        <section aria-labelledby="findings" className="grid gap-3">
+            <div className="grid gap-1">
+                <h2 id="findings" className="text-sm font-medium">
+                    Secrets in results
+                </h2>
+                <p className="max-w-prose text-sm text-muted-foreground">
+                    API keys, other secrets and hidden text in what tools returned. What we’re sure about, we removed
+                    before your agent got the result. We never keep the secret itself. If one is yours, replace it. You
+                    see the latest 100.
+                </p>
+            </div>
+            {findings.length === 0 ? (
+                <EmptyState
+                    title="No secrets found"
+                    description="When a tool result contains an API key or another secret, it will appear here."
+                />
+            ) : (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>When</TableHead>
+                            <TableHead>Tool</TableHead>
+                            <TableHead>Key</TableHead>
+                            <TableHead>Found</TableHead>
+                            <TableHead>Place</TableHead>
+                            <TableHead>
+                                <span className="sr-only">What we did</span>
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {findings.map((finding, index) => (
+                            <TableRow key={`${finding.call_id} ${index}`}>
+                                <TableCell>
+                                    <TextLink href={`/activity?call=${finding.call_id}`}>
+                                        {formatWhen(finding.created_at)}
+                                    </TextLink>
+                                </TableCell>
+                                <TableCell>
+                                    {finding.provider_name}: {finding.tool_name}
+                                </TableCell>
+                                <TableCell>{finding.key_name || 'Deleted key'}</TableCell>
+                                <TableCell className="font-mono">{finding.rule}</TableCell>
+                                <TableCell className="max-w-64 truncate font-mono" title={finding.place}>
+                                    {finding.place || 'In the text'}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    <Badge variant="outline">{finding.removed ? 'Removed' : 'Not removed'}</Badge>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
+        </section>
     );
 }
 

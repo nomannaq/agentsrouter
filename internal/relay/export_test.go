@@ -11,6 +11,7 @@ func CallEnumValues() map[string][]string {
 		"calls_outcome_check":           {string(outcomeCompleted), string(outcomeTimeout), string(outcomeCanceled), string(outcomeUnreachable), string(outcomeTooLarge), string(outcomeUndecodable), string(outcomeNoProviderKey), string(outcomeOverBudget), string(outcomeNotAllowed)},
 		"calls_credential_source_check": {string(credentialOwn), string(credentialOurs)},
 		"calls_guard_action_check":      {string(guardPass), string(guardAnnotate), string(guardRedact), string(guardBlock)},
+		"calls_secrets_status_check":    {string(SecretsClean), string(SecretsRedacted), string(SecretsUnchecked)},
 	}
 }
 
@@ -25,3 +26,6 @@ func (s *Service) SetOrgCalls(limit int) { s.orgCalls = limit }
 
 // Wait drains background key-use reports in tests.
 func (s *Service) Wait() { s.wait() }
+
+// SetScreener lets tests choose what screening answers.
+func SetScreener(s *Service, screener Screener) { s.screener = screener }

@@ -68,18 +68,19 @@ type Result struct {
 
 // Service checks tool results. It is safe for concurrent use.
 type Service struct {
+	audit   AuditLog
 	rules   *scan.Scanner
 	maxText int
 	maxTime time.Duration
 }
 
-// New loads the rules.
-func New() (*Service, error) {
+// New loads the rules. audit records changes to an org's settings.
+func New(audit AuditLog) (*Service, error) {
 	rules, err := newRules()
 	if err != nil {
 		return nil, err
 	}
-	return &Service{rules: rules, maxText: maxText, maxTime: maxTime}, nil
+	return &Service{audit: audit, rules: rules, maxText: maxText, maxTime: maxTime}, nil
 }
 
 // Clean removes secrets, null characters and hidden text from a result. What

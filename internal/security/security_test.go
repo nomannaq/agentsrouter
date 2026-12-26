@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/betterleaks/betterleaks/v2/config"
 )
@@ -42,7 +43,7 @@ func pick(alphabet string, n int) string {
 }
 
 var service = sync.OnceValue(func() *Service {
-	s, err := New()
+	s, err := New(nil)
 	if err != nil {
 		panic(err)
 	}
@@ -432,6 +433,12 @@ func FuzzClean(f *testing.F) {
 			got := service().Clean(t.Context(), contentType, input)
 			if string(input) != body {
 				t.Fatal("the input was changed")
+			}
+			for _, f := range got.Findings {
+				// Postgres refuses both, and the result would be lost with them.
+				if !utf8.ValidString(f.Place) || strings.Contains(f.Place, "\x00") || utf8.RuneCountInString(f.Place) > maxPlace {
+					t.Fatalf("place: got %q", f.Place)
+				}
 			}
 			if got.Changed == bytes.Equal(got.Body, input) {
 				t.Fatalf("changed is %v for %q and %q", got.Changed, body, got.Body)

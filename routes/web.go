@@ -160,6 +160,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/billing/budgets", budgets.Store).
 			Middleware(middleware.ThrottlePerMinute(20).WithBucket("set-budget"))
 		route.Delete("/billing/budgets/{id}", budgets.Destroy).Where("id", routing.Number)
+		route.Patch("/settings", settings.Update)
 		route.Get("/settings", settings.Index).Name("settings").WithHead(head.Head{Title: "Settings"})
 	})
 

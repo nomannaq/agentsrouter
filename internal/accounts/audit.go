@@ -43,6 +43,8 @@ const (
 	AuditBudgetRemoved       AuditAction = "budget.removed"
 	AuditAccountLinked       AuditAction = "account.linked"
 	AuditAccountUnlinked     AuditAction = "account.unlinked"
+	AuditSecretRemovalOn     AuditAction = "secret_removal.enabled"
+	AuditSecretRemovalOff    AuditAction = "secret_removal.disabled"
 )
 
 // ParseAuditAction checks an action read from outside the program.
@@ -102,6 +104,10 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditAccountLinked, nil
 	case AuditAccountUnlinked:
 		return AuditAccountUnlinked, nil
+	case AuditSecretRemovalOn:
+		return AuditSecretRemovalOn, nil
+	case AuditSecretRemovalOff:
+		return AuditSecretRemovalOff, nil
 	default:
 		return "", fmt.Errorf("accounts: parse audit action: %q", s)
 	}
@@ -306,6 +312,25 @@ func (s *Service) RecordBudgetChange(ctx context.Context, orgID, actorID int64, 
 	})
 	if err != nil {
 		return fmt.Errorf("accounts: record budget change: %w", err)
+	}
+
+	return nil
+}
+
+// RecordSecretRemoval inserts one audit row for security, which calls it inside
+// the change's transaction.
+func (s *Service) RecordSecretRemoval(ctx context.Context, orgID, actorID int64, on bool) error {
+	action := AuditSecretRemovalOff
+	if on {
+		action = AuditSecretRemovalOn
+	}
+	err := inOrg(ctx, orgID, func(ctx context.Context) error {
+		_, err := db.Exec(ctx, "insert into audit_events (org_id, actor_user_id, action, created_at) values (?, ?, ?, ?)",
+			orgID, actorID, string(action), date.Now(ctx))
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("accounts: record secret removal: %w", err)
 	}
 
 	return nil

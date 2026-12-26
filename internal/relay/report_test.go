@@ -25,7 +25,7 @@ func (r *useReporter) ReportUse(_ context.Context, _ int64, _ Credential, _ cata
 
 func TestReportUseThrottlesSuccessfulReports(t *testing.T) {
 	reporter := &useReporter{fail: true}
-	s := New(nil, reporter, nil, 1)
+	s := New(nil, reporter, nil, nil, 1)
 	req := ForwardRequest{OrgID: 1}
 	cred := Credential{ID: 1, Revision: 1}
 	for _, step := range []struct {
@@ -60,7 +60,7 @@ func TestReportUseThrottlesSuccessfulReports(t *testing.T) {
 
 func TestConcurrentReportsShareLastSuccess(t *testing.T) {
 	reporter := &useReporter{}
-	s := New(nil, reporter, nil, 1)
+	s := New(nil, reporter, nil, nil, 1)
 	for range 16 {
 		s.reports.Go(func() {
 			s.reportUse(t.Context(), ForwardRequest{OrgID: 1}, Credential{ID: 1, Revision: 1}, catalog.KeyValid)
@@ -74,7 +74,7 @@ func TestConcurrentReportsShareLastSuccess(t *testing.T) {
 
 func TestReportUseSkipsWhileAReportIsInFlight(t *testing.T) {
 	reporter := &useReporter{}
-	s := New(nil, reporter, nil, 1)
+	s := New(nil, reporter, nil, nil, 1)
 	cred := Credential{ID: 1, Revision: 1}
 	s.keyUses[credentialKey{id: cred.ID}] = &keyUse{}
 	s.keyUses[credentialKey{id: cred.ID}].mu.Lock() // a report is in flight

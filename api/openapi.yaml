@@ -148,6 +148,8 @@ paths:
         X-AR-Credential is the provider's answer, regardless of its status.
         The relay forwards the provider's media type and body, with credential
         echoes scrubbed. The query string is ignored.
+        Secrets in the answer, such as API keys, are replaced with a note like
+        `[secret removed: github-pat]`, unless the workspace turned that off.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: provider, in: path, required: true, schema: { type: string } }
@@ -167,6 +169,12 @@ paths:
             X-AR-Guard:
               description: Whether the relay screened the answer.
               schema: { type: string, enum: [unscanned] }
+            X-AR-Secrets:
+              description: |
+                Whether the answer was checked for secrets. `clean`: checked, none removed. `redacted`: checked,
+                some removed. `unchecked`: not checked, or only in part, because it isn't text, is too large, took
+                too long, or the workspace turned it off. Secrets found until then were still removed.
+              schema: { type: string, enum: [clean, redacted, unchecked] }
             X-AR-Call-ID:
               description: The ID of the recorded call.
               schema: { type: integer, format: int64 }

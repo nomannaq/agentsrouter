@@ -15,6 +15,7 @@ import (
 	"app/internal/linking"
 	"app/internal/oauth"
 	"app/internal/relay"
+	"app/internal/security"
 )
 
 type Services struct {
@@ -26,6 +27,7 @@ type Services struct {
 	Relay    *relay.Service
 	Linking  *linking.Service
 	OAuth    *oauth.Service
+	Security *security.Service
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -71,15 +73,21 @@ func New(env *config.Env, app *laravel.App) Services {
 	}
 
 	billingSvc := billing.New(accountsSvc)
+	securitySvc, err := security.New(accountsSvc)
+	if err != nil {
+		// The rules are built in, so this is a broken build, not bad config.
+		panic(err)
+	}
 
 	return Services{
 		APIURL:   strings.TrimRight(env.String("API_URL"), "/"),
 		Catalog:  tools,
 		Accounts: accountsSvc,
 		Billing:  billingSvc,
-		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc, links), RelayBudgets(billingSvc), relayMaxCalls(env)),
+		Relay:    relay.New(tools.Providers(), RelayCredentials(accountsSvc, links), RelayBudgets(billingSvc), RelayScreener(securitySvc), relayMaxCalls(env)),
 		Linking:  links,
 		OAuth:    oauth.New(),
+		Security: securitySvc,
 	}
 }
 

@@ -1,0 +1,52 @@
+package services_test
+
+import (
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+
+	"app/internal/relay"
+	"app/services"
+	"app/tests"
+)
+
+func TestRelayScreener(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	owner, org := tests.VerifiedUser(t, client)
+	_, other := tests.VerifiedUser(t, client)
+	security := services.From(ctx).Security
+	adapter := services.RelayScreener(security)
+	key := "ghp_" + strings.Repeat("a1B2c3D4e", 4)
+	body := []byte(`{"a":"` + key + `"}`)
+
+	got := adapter.Screen(ctx, org, "application/json", body)
+	if got.Secrets != relay.SecretsRedacted || !got.Changed || strings.Contains(string(got.Body), key) {
+		t.Errorf("by default: got %s and %q", got.Body, got.Secrets)
+	}
+	if want := (relay.Finding{Rule: "github-pat", Confidence: "high", Place: "/a", Removed: true}); len(got.Findings) != 1 || got.Findings[0] != want {
+		t.Errorf("findings: got %v, want %v", got.Findings, want)
+	}
+
+	if err := security.SetRemoveSecrets(ctx, org, owner.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	got = adapter.Screen(ctx, org, "application/json", body)
+	if got.Secrets != relay.SecretsUnchecked || got.Changed || string(got.Body) != string(body) || got.Findings != nil {
+		t.Errorf("turned off: got %+v", got)
+	}
+	if got := adapter.Screen(ctx, other, "application/json", body); got.Secrets != relay.SecretsRedacted {
+		t.Errorf("another org: got %q, want redacted", got.Secrets)
+	}
+
+	// The setting is off, but the query no longer finds its table. Then secrets
+	// are removed.
+	if _, err := db.Exec(ctx, "set local search_path = ''"); err != nil {
+		t.Fatal(err)
+	}
+	got = adapter.Screen(ctx, org, "application/json", body)
+	if got.Secrets != relay.SecretsRedacted || strings.Contains(string(got.Body), key) {
+		t.Errorf("unreadable setting: got %s and %q", got.Body, got.Secrets)
+	}
+}

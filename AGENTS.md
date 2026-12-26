@@ -4,20 +4,20 @@ Instructions for anyone, human or agent, writing code in this repo. Keep this fi
 
 ## What this is
 
-agentsrouter.io is one API for agent tools: a catalog of hundreds of third-party tools (search, scraping, enrichment, data APIs and more) that agents or humans call with one key and one prepaid balance, paying per call. It is a Treg-style relay with one addition at its core: **every tool result can be screened for prompt injection before it reaches the agent.**
+agentsrouter.io is one API for agent tools: a catalog of hundreds of third-party tools (search, scraping, enrichment, data APIs and more) that agents or humans call with one key and one prepaid balance, paying per call. It is a Treg-style relay with one addition at its core: **every tool result can be screened before it reaches the agent**, for secrets now and for prompt injection later.
 
 What v1 does:
 - **Catalog:** tools, endpoints, prices and auth described as data (`internal/catalog/tools/*.yaml`), not code.
 - **Relay:** resolves the tool, picks a credential (customer's own key first, then ours), injects it server-side, forwards the call, meters it.
 - **Billing:** prepaid balance in micro-units (millionths of the currency), reserve before the call, settle after. Top-ups and budgets (spending limits).
-- **Security:** prompt-injection screening of tool results (monitor, annotate, redact or block per org).
+- **Security:** removes secrets from tool results; prompt-injection screening *(planned)* (monitor, annotate, redact or block per org).
 - Per-call audit log, EU-only hosting.
 
 Later, not v1: long-running sandbox and browser sessions (leases), cross-vendor failover, and a circuit breaker per provider (after repeated failures, stop calling it for a while and answer at once with an error). Don't build for them until they're scheduled.
 
 Architecture: a **modular monolith** on Laravel Go: one Go module, one program, one Postgres, EU-only hosting. The same binary serves the dashboard (Inertia, React) and the API for agents (`/v1`), and runs the queue worker and the schedule.
 
-**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`, or do both over MCP at `/v1/mcp`, with an API key or by signing in (OAuth); people browse them and connect providers on the Tools page, and find out how to connect an agent on the Agents tab of Keys & Agents. On the Apps tab people sign in to their own GitHub account, so that the keys and connected apps they pick can read it. Activity shows every call by provider, whether it worked and what it cost, and includes the calls refused for want of a provider key or budget, or because the key may not use the tool. No other refusal is recorded (bad arguments, limits, unknown tools): a broken agent could fill the table. A key refused for its address is on the Security page instead. Home shows how to get to a first call, and after it what needs attention, this month's numbers and the latest calls. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
+**Status:** the health endpoint, catalog, dashboard accounts and API keys, and stored provider keys are built. The relay checks provider keys and forwards and records BYOK calls. Agents find tools with `GET /v1/tools` and call them through `POST /v1/tools/{provider}/{tool}`, or do both over MCP at `/v1/mcp`, with an API key or by signing in (OAuth); people browse them and connect providers on the Tools page, and find out how to connect an agent on the Agents tab of Keys & Agents. On the Apps tab people sign in to their own GitHub account, so that the keys and connected apps they pick can read it. Activity shows every call by provider, whether it worked and what it cost, and includes the calls refused for want of a provider key or budget, or because the key may not use the tool. No other refusal is recorded (bad arguments, limits, unknown tools): a broken agent could fill the table. A key refused for its address is on the Security page instead, as are secrets found in results. Home shows how to get to a first call, and after it what needs attention, this month's numbers and the latest calls. Monthly budgets limit those calls; balance, ledger and top-ups are not built. This file describes the target. Items marked *(planned)* don't exist yet; remove the mark in the PR that adds them.
 
 ## Words
 
@@ -73,7 +73,7 @@ internal/
   accounts/         orgs, members, roles, API keys, connected apps (OAuth), stored provider keys
   relay/            provider key checks, BYOK forwarding, call records and what Activity shows of them
   billing/          budgets and reservations (reserve / settle / release / expire); (planned) balance, ledger, Stripe top-ups
-  security/         removes secrets and hidden characters from tool results (not connected to the relay yet); (planned) prompt-injection screening. No database yet
+  security/         removes secrets and hidden characters from tool results, and keeps each org's choice about it; (planned) prompt-injection screening
   linking/          signs people in to apps such as GitHub, and refreshes and cancels that access. No database
   oauth/            checks an app that signs someone in: its public details, return address, PKCE. No database
   injectors/        credential shapes (header, query param, bearer, HTTP Basic, OAuth refresh), chosen per catalog entry
@@ -213,6 +213,8 @@ Anything with a lifecycle (reservations, top-ups, later jobs and sessions) has a
 - The guard stage has its own time budget inside the call's timeout.
 - Guard results are columns on the per-call audit row (`guard_score`, `guard_action`, `guard_scanned`), not a second write per call. Only flagged calls also get a detail row: which rule or detector fired, and the JSON path or offset.
 - Secrets are removed with fixed rules, no AI (`security.Clean`): Betterleaks, pinned, plus our own rule for `ar_` keys. Only high-confidence finds are removed, medium ones are reported, low ones are switched off. Its allow markers stay off, or a page could protect a secret by writing `betterleaks:allow`.
+- Agents see how far a result was checked in `X-AR-Secrets` and the MCP meta `agentsrouter.io/secrets`, and it is stored in `calls.secrets_status`. `X-AR-Guard` is only about prompt injection. What was found goes in `call_findings`, saved with the call: rule, place and confidence, never the text. An org can turn the removal off (`org_guard_settings`); when that can't be read, it is on.
+- The relay works out the price before it screens, because the price can depend on something that is removed. Whoever changes a body calls `dropChecksums`.
 - A result past a limit (text, strings or time) goes out `unchecked`, with what was found until then removed. Never call it clean. A new limit needs a test with a result built to reach it: a rule can't be stopped halfway, and each string takes memory.
 - Don't remove what an agent needs to go on: an AWS key ID alone (it is in every signed link) and a JWT that is a page cursor (`cursorName` knows them by the text before them). When a new provider's page token is a JWT under another name, add the name there with a test.
 - When updating Betterleaks, `TestEverySecondPartIsKnown` fails for a rule with a new second part: decide whether that part is secret.

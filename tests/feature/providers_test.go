@@ -265,7 +265,7 @@ func TestVerifyProviderKeyJobRunsTheCheck(t *testing.T) {
 	svc := services.From(client.Context())
 	svc.Accounts = tests.Accounts(t)
 	// test-provider-a has no key check, so the real relay answers unknown without calling anyone.
-	svc.Relay = relay.New(nil, nil, nil, 1)
+	svc.Relay = relay.New(nil, nil, nil, nil, 1)
 
 	client.Attempt(jobs.VerifyProviderKey{OrgID: orgID, ProviderKeyID: id}).AssertSucceeded()
 	client.Attempt(jobs.VerifyProviderKey{OrgID: orgID, ProviderKeyID: id + 1000}).AssertSucceeded()
