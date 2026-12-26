@@ -18,7 +18,7 @@ Green is built, grey is planned, orange is an open decision. The source is an Er
   - `linking` signs people in to apps such as GitHub, and refreshes that access; `accounts` stores it.
   - `oauth` checks an app that wants to sign someone in, before `accounts` connects it.
   - `billing` holds balance, ledger, budgets and top-ups.
-  - `security` removes secrets from tool results with fixed rules, and will screen them for prompt injection, using detectors that run in the EU.
+  - `security` removes secrets from tool results with fixed rules, and will screen them for prompt injection, using a detector that runs in the EU. That one is built (`detector/`, a container of its own) and not connected yet.
 - **Runtime:** Laravel Go provides login, sessions, the queue, the scheduler, throttling, migrations, logs and tracing. The queue worker and scheduler run thin jobs and the repair sweeps.
 - **Data:** Postgres 18 holds everything, each domain in its own tables, plus failed jobs. Redis holds the queue and nothing else.
 

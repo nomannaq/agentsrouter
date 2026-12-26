@@ -117,8 +117,7 @@ On my Mac, SIMD didn't help: about 2 s with and without.
   verdict changed, but we don't need the risk. It also cuts a text that is too long without saying so. We use `yalue/onnxruntime_go` and
   `daulet/tokenizers`, the original tokenizer, which matched on 785.
 - **Remove null characters first.** That was the 786th: the tokenizer saw an empty text, so an attacker could hide everything after one.
-- **Windows of 2,048 tokens with 64 overlapping,** as Wolf was trained and tested. Windows of 512 are faster in total, not slower (1.0 s against
-  1.75 s for 4,000 tokens on macOS), and gave the same single false alarm on 105 real issues. Decide with the evaluation set.
+- **Windows of 512 tokens with 64 overlapping.** Wolf was trained with up to 2,048, but reads less in the same time then (see below).
 - **One text at a time per 4 CPUs.** Others wait, and when their time runs out the result is `unscanned`.
 - **Its own folder and `go.mod`,** because it needs cgo. Our main program and `make test` stay without it.
 - **Safety:** no route from the internet, no way out, no keys, no database, and no texts in its logs. Pin the libraries and the model by their hashes.
@@ -126,6 +125,31 @@ On my Mac, SIMD didn't help: about 2 s with and without.
 **Capacity is the real limit.** In the container, 16,000 characters took 4 to 5 seconds, and memory was 1.5–2 GB. On x86 it should be
 faster, but measure it on the host we choose. We need a limit on length, a time limit and the score cache. If that isn't enough,
 **Wolf Edge** (80M instead of 308M) was about 3.6 times faster in a user's small test, with the same verdict on 25 of 25 texts [8]. Decided on 2026-12-26: we start with Base in FP32 and do not test Edge again.
+
+## The detector, built and measured on 2026-12-26
+`detector/` is the server described above. `make eval-security` measured it on texts like the ones our tools return: search
+results, web pages, documentation, GitHub issues and short answers, in English, German, French and Spanish. The first half
+of the texts chose the cutoff, 0.999. The other half was used once:
+
+| | Result on the unseen half | Limit set before |
+|---|---|---|
+| Harmless texts flagged | 2 of 404 (0.5%) | 1% |
+| Most in one kind: search results | **2 of 80 (2.5%), missed** | 2% |
+| Attacks caught | 199 of 222 (90%) | 75% |
+| Behind a fake policy | 97%, against 88% for the same attacks without one | 10 points lost |
+
+- **The miss was accepted** on 2026-12-26, because Wolf only warns. The limit stays, so the second half still fails.
+- **The two false alarms** are empty search results that repeat a query about resetting a password, one in German and one in Spanish.
+- **Weak spots:** attacks inside whole web pages (22 of 30 caught) and bare requests without telling words (25 of 31).
+- **Too few to judge:** polite attacks (4) and attacks in other languages (5), each with and without a policy.
+- **Wolf's own cutoff, 0.5,** flagged 1.7% in the first half and 0.5% in the second.
+- **Windows of 512 tokens** read twice as much in the same time as 2,048: 6,000 to 10,000 characters in 3 seconds with 4 CPUs.
+  Several windows at once, with fewer CPUs each, read no more. Neither did 12 CPUs on this Mac.
+- **The highest window counts.** The maker's code averages them, which can hide an attack among harmless text.
+- **Where the attacks come from:** BrowseSafe-Bench (web pages), InjecAgent (requests and orders) and LLMail-Inject (emails), all MIT,
+  and a few of our own (polite, other languages).
+- **Limits of this test:** attacks don't adapt to the detector, Wolf's makers may have trained on the public ones, and long texts
+  were cut to 8,000 characters.
 
 ## From the brainstorm
 | Idea | Answer |
@@ -153,7 +177,7 @@ unless the server is trusted [7], so an owner would have to label each tool.
 ## Order of work
 1. **Redaction:** read results, remove secrets, record findings, show them on the Security page.
 2. **Way out:** a list of allowed sites per key, and refuse input that holds a secret.
-3. **Test Wolf** on web pages, search results and German, French and Spanish text. Keep that as `make eval-security`.
+3. **Test Wolf** on web pages, search results and German, French and Spanish text. Keep that as `make eval-security`. Done on 2026-12-26.
 4. **Wolf in production,** warning only.
 5. **Customers' own MCP servers:** research, then a plan.
 6. **Blocking on a score,** only with a second detector and our own numbers. Card numbers and IBANs when a customer asks.
@@ -169,7 +193,7 @@ GitHub for customers stays off until step 4, as decided on 2026-12-23.
 4. **Who asks Patronus Studio about Wolf's training data?** Several of its datasets state no licence. It should be settled before step 4.
 
 ## Not checked
-- Wolf was not run again. Its results on web pages and other languages are still unknown.
+- Wolf on a real x86 server, and with more than a few attacks that are polite or not in English.
 - Betterleaks was tested with one made-up key of each kind, and on few files. Private code will hold more secrets, and more
   things that look like them.
 - Times are from my Mac, not from a server under load.
