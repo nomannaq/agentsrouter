@@ -86,6 +86,69 @@ func TestScreening(t *testing.T) {
 	}
 }
 
+func TestGuardIsStoredAndShown(t *testing.T) {
+	for name, tc := range map[string]struct {
+		guard   relay.Guard
+		header  string
+		action  string
+		scanned bool
+		score   any
+	}{
+		"clean":           {relay.Guard{Status: relay.GuardClean, Score: 0.25, Whole: true}, "clean", "pass", true, 0.25},
+		"flagged":         {relay.Guard{Status: relay.GuardFlagged, Score: 1, Whole: true}, "flagged", "annotate", true, 1.0},
+		"flagged in part": {relay.Guard{Status: relay.GuardFlagged, Score: 1}, "flagged", "annotate", false, 1.0},
+		"unscanned":       {relay.Guard{Status: relay.GuardUnscanned, Score: 0.5}, "unscanned", "pass", false, nil},
+		"not said":        {relay.Guard{}, "unscanned", "pass", false, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client, req, cred := fixture(t)
+			svc, _ := server(t, provider(), cred, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("X-AR-Guard", "clean, says the provider")
+				_, _ = w.Write([]byte(`{"results":[]}`))
+			})
+			relay.SetScreener(svc, screener{Secrets: relay.SecretsClean, Guard: tc.guard})
+			resp, err := svc.Forward(client.Context(), req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := resp.Header.Values("X-AR-Guard"); len(got) != 1 || got[0] != tc.header {
+				t.Errorf("X-AR-Guard: got %q, want %q", got, tc.header)
+			}
+			call, _, err := svc.Call(client.Context(), req.OrgID, resp.CallID)
+			if err != nil || string(call.Guard()) != tc.header {
+				t.Errorf("in Activity: got %q and error %v, want %q", call.Guard(), err, tc.header)
+			}
+			tests.InOrg(t, client.Context(), req.OrgID)
+			client.AssertDatabaseHas("calls", db.Values{"id": resp.CallID, "guard_action": tc.action, "guard_scanned": tc.scanned, "guard_score": tc.score})
+		})
+	}
+}
+
+func TestFlaggedResultsAreListedApart(t *testing.T) {
+	client, req, cred := fixture(t)
+	svc, _ := server(t, provider(), cred, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"results":[]}`))
+	})
+	relay.SetScreener(svc, screener{Secrets: relay.SecretsClean, Guard: relay.Guard{Status: relay.GuardFlagged, Score: 1}, Findings: []relay.Finding{
+		{Rule: "a-key", Confidence: "high", Place: "/a", Removed: true}, {Rule: relay.RuleInjection, Confidence: "medium", Place: "/b"},
+	}})
+	if _, err := svc.Forward(client.Context(), req); err != nil {
+		t.Fatal(err)
+	}
+	secrets, err := svc.Findings(client.Context(), req.OrgID)
+	if err != nil || len(secrets) != 1 || secrets[0].Rule != "a-key" {
+		t.Errorf("secrets: got %+v and error %v", secrets, err)
+	}
+	flagged, err := svc.Flagged(client.Context(), req.OrgID)
+	if err != nil || len(flagged) != 1 || flagged[0].Place != "/b" {
+		t.Errorf("flagged: got %+v and error %v", flagged, err)
+	}
+	_, other := tests.VerifiedUser(t, client)
+	if flagged, err := svc.Flagged(client.Context(), other); err != nil || len(flagged) != 0 {
+		t.Errorf("another org got %v and error %v, want nothing", flagged, err)
+	}
+}
+
 func TestScrubbedBodiesLoseTheirChecksums(t *testing.T) {
 	client, req, cred := fixture(t)
 	svc, _ := server(t, provider(), cred, func(w http.ResponseWriter, _ *http.Request) {

@@ -2,6 +2,7 @@ package relay
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -146,7 +147,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 		outcome: outcome, status: resp.Status, duration: duration,
 		pricing: tool.Pricing, maximum: maximum, actual: actual,
 		reservationID: reservationID, counted: budgetCharge(sent.Load(), actual, maximum),
-		secrets: screening.Secrets, findings: screening.Findings,
+		secrets: screening.Secrets, guard: screening.Guard, findings: screening.Findings,
 	})
 	logCall(meterCtx, req, resp, outcome, duration, pricingErr, err)
 	cancelMeter()
@@ -175,6 +176,7 @@ func (s *Service) screen(ctx context.Context, orgID int64, resp *ForwardResponse
 		dropChecksums(resp.Header)
 	}
 	resp.Header.Set("X-AR-Secrets", string(screening.Secrets))
+	resp.Header.Set("X-AR-Guard", string(cmp.Or(screening.Guard.Status, GuardUnscanned)))
 	return screening
 }
 
@@ -486,7 +488,6 @@ func (s *Service) roundTrip(ctx context.Context, req *http.Request, timeout time
 		dropChecksums(resp.Header)
 	}
 	resp.Header.Set("X-AR-Credential", string(credentialOwn))
-	resp.Header.Set("X-AR-Guard", "unscanned")
 	return resp, outcomeCompleted, nil
 }
 

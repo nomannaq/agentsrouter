@@ -40,18 +40,30 @@ type finding struct {
 	Removed bool   `json:"removed"`
 }
 
-// Index shows its lists only to people who can delete a key.
+// Index shows flagged results to everyone, as Activity does, and its other lists
+// only to people who can delete a key.
 func Index(r *web.Request) *web.Response {
 	can, err := auth.Can(r, policies.ManageKeys())
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !can {
-		return inertia.Render("Security", inertia.Props{"can_manage": false, "refused": []refusedUse{}, "findings": []finding{}})
-	}
-
 	orgID, _ := orgs.Current(r)
 	svc := services.From(r)
+	keys, err := svc.Accounts.Keys(r, orgID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	flagged, err := svc.Relay.Flagged(r, orgID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props := inertia.Props{
+		"can_manage": can, "flagged": listFindings(flagged, keys, svc.Catalog), "refused": []refusedUse{}, "findings": []finding{},
+	}
+	if !can {
+		return inertia.Render("Security", props)
+	}
+
 	uses, err := svc.Accounts.RefusedKeyUses(r, orgID)
 	if err != nil {
 		return web.Fail(err)
@@ -60,14 +72,9 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	keys, err := svc.Accounts.Keys(r, orgID)
-	if err != nil {
-		return web.Fail(err)
-	}
+	props["refused"], props["findings"] = listUses(uses), listFindings(found, keys, svc.Catalog)
 
-	return inertia.Render("Security", inertia.Props{
-		"can_manage": true, "refused": listUses(uses), "findings": listFindings(found, keys, svc.Catalog),
-	})
+	return inertia.Render("Security", props)
 }
 
 func listUses(uses []accounts.RefusedKeyUse) []refusedUse {

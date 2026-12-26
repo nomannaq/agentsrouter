@@ -1,6 +1,7 @@
 // Package security checks what a tool returned before the agent gets it. It
-// removes secrets and hidden characters, with fixed rules and no AI. It sees
-// content and never credentials.
+// removes secrets and hidden characters, with fixed rules and no AI, and asks a
+// detector whether the rest gives the agent orders. It sees content and never
+// credentials.
 package security
 
 import (
@@ -9,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -76,15 +78,29 @@ type Service struct {
 	rules   *scan.Scanner
 	maxText int
 	maxTime time.Duration
+
+	// detectorURL is empty when there is no detector.
+	detectorURL string
+	detector    *http.Client
+	maxScan     time.Duration
+	// One turn for each org, by its ID: a chan struct{} with room for one.
+	scans *sync.Map
 }
 
-// New loads the rules. audit records changes to an org's settings.
-func New(audit AuditLog) (*Service, error) {
+// New loads the rules. audit records changes to an org's settings. detectorURL
+// is where the detector answers. Without it every result stays unscanned.
+func New(audit AuditLog, detectorURL string) (*Service, error) {
+	if err := checkDetectorURL(detectorURL); err != nil {
+		return nil, err
+	}
 	rules, err := newRules()
 	if err != nil {
 		return nil, err
 	}
-	return &Service{audit: audit, rules: rules, maxText: maxText, maxTime: maxTime}, nil
+	return &Service{
+		audit: audit, rules: rules, maxText: maxText, maxTime: maxTime,
+		detectorURL: strings.TrimRight(detectorURL, "/"), detector: newDetectorClient(), maxScan: maxScan, scans: &sync.Map{},
+	}, nil
 }
 
 // Clean removes secrets, null characters and hidden text from a result. What

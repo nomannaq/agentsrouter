@@ -47,7 +47,7 @@ func pick(alphabet string, n int) string {
 }
 
 var service = sync.OnceValue(func() *Service {
-	s, err := New(nil)
+	s, err := New(nil, "")
 	if err != nil {
 		panic(err)
 	}

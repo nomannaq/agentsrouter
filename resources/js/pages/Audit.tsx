@@ -160,6 +160,10 @@ function describe(event: AuditEvent): ReactNode {
             return <>turned on removing secrets from tool results</>;
         case 'secret_removal.disabled':
             return <>turned off removing secrets from tool results</>;
+        case 'injection_warning.enabled':
+            return <>turned on warnings about instructions in tool results</>;
+        case 'injection_warning.disabled':
+            return <>turned off warnings about instructions in tool results</>;
         default:
             return event.action;
     }

@@ -48,6 +48,30 @@ const (
 	SecretsUnchecked SecretStatus = "unchecked"
 )
 
+// GuardStatus says whether a result may hold instructions to the agent. Agents
+// see it in X-AR-Guard.
+type GuardStatus string
+
+const (
+	GuardClean   GuardStatus = "clean"
+	GuardFlagged GuardStatus = "flagged"
+	// GuardUnscanned is for a result that wasn't read, or only in part without
+	// finding anything there.
+	GuardUnscanned GuardStatus = "unscanned"
+)
+
+// Guard is what the check for instructions to the agent said about a result.
+type Guard struct {
+	Status GuardStatus
+	// Score is from 0 to 1. It means nothing for GuardUnscanned.
+	Score float64
+	// Whole is false for a result that was flagged before all of it was read.
+	Whole bool
+}
+
+// RuleInjection is the rule of the finding that a flagged result has.
+const RuleInjection = "prompt-injection"
+
 // Finding is something found in a result: which rule and where, never the text.
 type Finding struct {
 	Rule, Confidence, Place string
@@ -59,11 +83,13 @@ type Screening struct {
 	Body     []byte
 	Changed  bool
 	Secrets  SecretStatus
+	Guard    Guard
 	Findings []Finding
 }
 
 // Screener checks a result before the agent gets it, and may change the values
-// in header. It never fails: what it can't check it returns as SecretsUnchecked.
+// in header. It never fails: what it can't check it returns as SecretsUnchecked
+// and GuardUnscanned.
 type Screener interface {
 	Screen(ctx context.Context, orgID int64, header http.Header, body []byte) Screening
 }

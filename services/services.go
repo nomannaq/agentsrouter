@@ -73,9 +73,9 @@ func New(env *config.Env, app *laravel.App) Services {
 	}
 
 	billingSvc := billing.New(accountsSvc)
-	securitySvc, err := security.New(accountsSvc)
+	securitySvc, err := security.New(accountsSvc, env.String("DETECTOR_URL"))
 	if err != nil {
-		// The rules are built in, so this is a broken build, not bad config.
+		// A bad DETECTOR_URL, or a broken build: the rules are built in.
 		panic(err)
 	}
 

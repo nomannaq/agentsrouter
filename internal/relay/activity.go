@@ -37,6 +37,21 @@ type RecordedCall struct {
 	// Counted is what the call counted against budgets. It is nil only for old
 	// calls whose price wasn't known.
 	Counted *money.Micro `db:"counted"`
+
+	GuardScanned bool        `db:"guard_scanned"`
+	GuardAction  guardAction `db:"guard_action"`
+}
+
+// Guard says what the agent was told about instructions in the result.
+func (c RecordedCall) Guard() GuardStatus {
+	switch {
+	case c.GuardAction != guardPass:
+		return GuardFlagged
+	case c.GuardScanned:
+		return GuardClean
+	default:
+		return GuardUnscanned
+	}
 }
 
 // Succeeded reports whether the provider answered with a 2xx status.
@@ -190,6 +205,6 @@ func selectTotals(q *db.Query) *db.Query {
 
 func selectCalls(q *db.Query) *db.Query {
 	return q.Select("id", "created_at", "api_key_id", "provider_id", "tool_id", "outcome", "provider_status",
-		"duration_ms", "currency", "max_charge_micro", "actual_charge_micro").
+		"duration_ms", "currency", "max_charge_micro", "actual_charge_micro", "guard_scanned", "guard_action").
 		SelectRaw("coalesce(counted_micro, actual_charge_micro) as counted")
 }

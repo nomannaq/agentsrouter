@@ -25,6 +25,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"BCRYPT_ROUNDS":        "4",
 			"BROADCAST_CONNECTION": "discard",
 			"CACHE_STORE":          "memory",
+			"DETECTOR_URL":         "",
 			"FEATURE_STORE":        "memory",
 			"GITHUB_APP_SLUG":      "test-app",
 			"GITHUB_CLIENT_ID":     "test-client",
