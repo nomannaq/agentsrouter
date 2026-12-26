@@ -24,24 +24,14 @@ type relayScreener struct {
 }
 
 func (s relayScreener) Screen(ctx context.Context, orgID int64, header http.Header, body []byte) relay.Screening {
-	settingsCtx, cancel := context.WithTimeout(ctx, settingsTimeout)
-	settings, err := s.security.Settings(settingsCtx, orgID)
-	cancel()
-	if err != nil && ctx.Err() == nil {
-		slog.WarnContext(ctx, "read guard settings, so everything is on", "org_id", orgID, "error", err)
-	}
-
+	settings := s.settings(ctx, orgID)
 	screening := relay.Screening{Body: body, Secrets: relay.SecretsUnchecked, Guard: relay.Guard{Status: relay.GuardUnscanned}}
 	if settings.RemoveSecrets {
 		result := s.security.Clean(ctx, header.Get("Content-Type"), body)
 		headers := s.security.CleanHeader(ctx, header)
 		screening.Body, screening.Changed = result.Body, result.Changed
 		screening.Secrets = secretStatus(worst(result.Status, headers.Status))
-		for _, f := range slices.Concat(result.Findings, headers.Findings) {
-			screening.Findings = append(screening.Findings, relay.Finding{
-				Rule: f.Rule, Confidence: string(f.Confidence), Place: f.Place, Removed: f.Removed,
-			})
-		}
+		screening.Findings = relayFindings(slices.Concat(result.Findings, headers.Findings))
 	}
 	if !settings.WarnInjection {
 		return screening
@@ -61,6 +51,39 @@ func (s relayScreener) Screen(ctx context.Context, orgID int64, header http.Head
 	}
 
 	return screening
+}
+
+func (s relayScreener) ScreenInput(ctx context.Context, orgID int64, args []byte) relay.InputScreening {
+	input := s.security.CheckInput(ctx, args)
+	// Most calls end here, without a query for the settings.
+	if input.Finished && len(input.Findings) == 0 || !s.settings(ctx, orgID).RefuseSecrets {
+		return relay.InputScreening{Finished: true}
+	}
+
+	return relay.InputScreening{Refuse: input.Secret, Finished: input.Finished, Findings: relayFindings(input.Findings)}
+}
+
+// settings has everything on when the org's settings can't be read.
+func (s relayScreener) settings(ctx context.Context, orgID int64) security.Settings {
+	settingsCtx, cancel := context.WithTimeout(ctx, settingsTimeout)
+	defer cancel()
+	settings, err := s.security.Settings(settingsCtx, orgID)
+	if err != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "read guard settings, so everything is on", "org_id", orgID, "error", err)
+	}
+
+	return settings
+}
+
+func relayFindings(findings []security.Finding) []relay.Finding {
+	var converted []relay.Finding
+	for _, f := range findings {
+		converted = append(converted, relay.Finding{
+			Rule: f.Rule, Confidence: string(f.Confidence), Place: f.Place, Removed: f.Removed,
+		})
+	}
+
+	return converted
 }
 
 func guardStatus(guard security.Guard) relay.GuardStatus {

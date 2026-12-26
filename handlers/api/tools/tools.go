@@ -114,6 +114,8 @@ func CallProblem(ctx context.Context, err error, provider, tool string) (Problem
 			Message: connectMessage(ctx, provider) + connectURL(ctx, provider, tool)}, true
 	case errors.Is(err, relay.ErrToolNotAllowed):
 		return Problem{Status: http.StatusForbidden, Code: "tool_not_allowed", Message: notAllowedMessage(ctx, err)}, true
+	case errors.Is(err, relay.ErrSecretInInput):
+		return Problem{Status: http.StatusUnprocessableEntity, Code: "secret_in_input", Message: secretMessage(ctx, err)}, true
 	case errors.Is(err, relay.ErrBudgetExceeded):
 		return Problem{Status: http.StatusPaymentRequired, Code: "budget_exceeded", Message: budgetMessage(err)}, true
 	case errors.Is(err, relay.ErrProviderTimeout):
@@ -159,6 +161,21 @@ func notAllowedMessage(ctx context.Context, err error) string {
 	}
 
 	return fmt.Sprintf("This %s may not use this kind of tool. An owner or admin of the workspace can change that: %s%s", key, dashboard, page)
+}
+
+// secretMessage says which input holds a secret and of what kind, never the secret.
+func secretMessage(ctx context.Context, err error) string {
+	where, kind := "The input", "a secret"
+	var refused *relay.SecretInInputError
+	if errors.As(err, &refused) && refused.Rule != "" {
+		kind = "a secret (" + refused.Rule + ")"
+		if refused.Place != "" {
+			where += " at " + refused.Place
+		}
+	}
+
+	return fmt.Sprintf("%s holds %s, so the call wasn't sent. Leave it out. "+
+		"If it isn't a secret, an owner or admin of the workspace can turn this check off: %s/settings", where, kind, config.From(ctx).App.URL)
 }
 
 // budgetMessage names the budget, because an agent can't fix it but must tell someone who can.

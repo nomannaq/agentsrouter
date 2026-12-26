@@ -50,4 +50,5 @@ var All = []db.Migration{
 	{Name: "2026_12_26_100000_create_org_guard_settings_table", Run: createOrgGuardSettingsTable},
 	{Name: "2026_12_26_100001_create_call_findings_table", Run: createCallFindingsTable},
 	{Name: "2026_12_26_200000_warn_about_injection", Run: warnAboutInjection},
+	{Name: "2026_12_26_210000_refuse_secrets_in_inputs", Run: refuseSecretsInInputs},
 }

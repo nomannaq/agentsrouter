@@ -241,7 +241,14 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RequestBodyError" }
         "422":
-          description: Invalid tool parameters (invalid_arguments).
+          description: |
+            Invalid tool parameters (invalid_arguments). Or an input holds a secret, such as an API key
+            (secret_in_input): the provider was not called, and the message says which input. The workspace can
+            turn that check off.
+          headers:
+            X-AR-Call-ID:
+              description: The ID of the recorded call, for secret_in_input. Missing if it couldn't be recorded.
+              schema: { type: integer, format: int64 }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -450,6 +457,7 @@ components:
                 - too_many_calls
                 - credential_required
                 - tool_not_allowed
+                - secret_in_input
                 - budget_exceeded
                 - provider_timeout
                 - provider_unreachable
