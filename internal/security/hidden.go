@@ -3,6 +3,7 @@ package security
 import (
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -51,6 +52,12 @@ func visible(char rune) (rune, bool) {
 	default:
 		return char, true
 	}
+}
+
+// unseen are the characters that visible lets through though people can't see
+// them. The detector takes them for blanks.
+func unseen(char rune) bool {
+	return char >= utf8.RuneSelf && unicode.In(char, unicode.Cc, unicode.Cf, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point)
 }
 
 // readChar returns the first character of a text and how many bytes it takes.

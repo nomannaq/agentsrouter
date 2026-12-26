@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/internal/relay"
+	"app/internal/security"
 	"app/services"
 	"app/tests"
 )
@@ -17,8 +18,8 @@ func TestRelayScreener(t *testing.T) {
 	ctx := client.Context()
 	owner, org := tests.VerifiedUser(t, client)
 	_, other := tests.VerifiedUser(t, client)
-	security := services.From(ctx).Security
-	adapter := services.RelayScreener(security)
+	service := services.From(ctx).Security
+	adapter := services.RelayScreener(service)
 	key := "ghp_" + strings.Repeat("a1B2c3D4e", 4)
 	body := []byte(`{"a":"` + key + `"}`)
 	json := func() http.Header { return http.Header{"Content-Type": {"application/json"}} }
@@ -38,7 +39,7 @@ func TestRelayScreener(t *testing.T) {
 		t.Errorf("in a header: got %+v and %v", got, header)
 	}
 
-	if err := security.SetRemoveSecrets(ctx, org, owner.ID, false); err != nil {
+	if err := service.SaveSettings(ctx, org, owner.ID, security.Settings{WarnInjection: true}); err != nil {
 		t.Fatal(err)
 	}
 	got = adapter.Screen(ctx, org, json(), body)

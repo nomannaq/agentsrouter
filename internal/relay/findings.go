@@ -26,8 +26,18 @@ type RecordedFinding struct {
 	Removed    bool   `db:"removed"`
 }
 
-// Findings lists the org's latest findings, newest first.
+// Findings lists the org's latest secrets and hidden texts, newest first.
 func (s *Service) Findings(ctx context.Context, orgID int64) ([]RecordedFinding, error) {
+	return s.findings(ctx, orgID, false)
+}
+
+// Flagged lists the org's latest results that may hold instructions to the
+// agent, newest first.
+func (s *Service) Flagged(ctx context.Context, orgID int64) ([]RecordedFinding, error) {
+	return s.findings(ctx, orgID, true)
+}
+
+func (s *Service) findings(ctx context.Context, orgID int64, injection bool) ([]RecordedFinding, error) {
 	var found []RecordedFinding
 	err := orgdb.Transaction(ctx, orgID, func(ctx context.Context) error {
 		var err error
@@ -36,9 +46,9 @@ func (s *Service) Findings(ctx context.Context, orgID int64) ([]RecordedFinding,
 				call_findings.rule, call_findings.place, call_findings.removed
 			from call_findings
 			join calls on calls.id = call_findings.call_id
-			where call_findings.org_id = ?
+			where call_findings.org_id = ? and (call_findings.rule = ?) = ?
 			order by call_findings.call_id desc, call_findings.position
-			limit ?`, orgID, maxListedFindings)
+			limit ?`, orgID, RuleInjection, injection, maxListedFindings)
 		return err
 	})
 	if err != nil {

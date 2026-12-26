@@ -11,10 +11,19 @@ type Props = {
     org_name: string;
     can_rename: boolean;
     remove_secrets: boolean;
+    warn_injection: boolean;
+    has_detector: boolean;
     can_manage_security: boolean;
 };
 
-export default function Settings({ org_name, can_rename, remove_secrets, can_manage_security }: Props) {
+export default function Settings({
+    org_name,
+    can_rename,
+    remove_secrets,
+    warn_injection,
+    has_detector,
+    can_manage_security,
+}: Props) {
     const { errors } = usePage().props;
 
     return (
@@ -54,6 +63,13 @@ export default function Settings({ org_name, can_rename, remove_secrets, can_man
                         Results can contain API keys and other secrets that someone left on a page. Your agents don’t
                         need them. This also removes hidden text, and lists what we find under Security.
                     </p>
+                    <p className="text-sm text-muted-foreground">
+                        A page can also hold instructions written to trick an agent. We can’t catch all of them, so we
+                        only warn: the agent still gets the result.{' '}
+                        {has_detector
+                            ? 'A long result can take a few seconds longer.'
+                            : 'This isn’t available yet, so for now nobody is warned.'}
+                    </p>
                 </div>
                 {can_manage_security ? (
                     <Form action="/settings" method="patch" className="grid gap-4">
@@ -68,6 +84,15 @@ export default function Settings({ org_name, can_rename, remove_secrets, can_man
                                     />
                                     Remove secrets from results
                                 </Label>
+                                <Label>
+                                    <Checkbox
+                                        name="warn_injection"
+                                        value="true"
+                                        uncheckedValue="false"
+                                        defaultChecked={warn_injection}
+                                    />
+                                    Warn agents about instructions in results
+                                </Label>
                                 <Button type="submit" disabled={processing}>
                                     {processing && <Spinner data-icon="inline-start" />}
                                     Save
@@ -77,7 +102,12 @@ export default function Settings({ org_name, can_rename, remove_secrets, can_man
                     </Form>
                 ) : (
                     <p className="text-sm">
-                        {remove_secrets ? 'Secrets are removed from results.' : 'Secrets are not removed from results.'}
+                        {remove_secrets
+                            ? 'Secrets are removed from results.'
+                            : 'Secrets are not removed from results.'}{' '}
+                        {warn_injection && has_detector
+                            ? 'Agents are warned about instructions in results.'
+                            : 'Agents are not warned about instructions in results.'}
                     </p>
                 )}
             </section>

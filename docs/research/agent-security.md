@@ -163,10 +163,10 @@ an attack (see below), so only the first half was measured with the detector as 
   - Harmless pages and documents were cut to 8,000 characters. JSON results and web pages with an attack were not.
   - The texts are live pages, so another computer gets other ones.
 
-**Before part 2 connects it:** one long text keeps the detector busy for its whole 3 seconds, and everyone else waits. So limit the
-length or the number of checks at once for each workspace. Treat every answer but a full read as `unscanned`, also a 413: our
-text of a result can be a little longer than 1 MiB. Give the request its own time limit too: tokenizing can't be stopped, and 1 MiB
-of short lines takes about a second. Give the server 4 GB of memory: with 2.5 GB, two such texts ended it.
+**Connected on 2026-12-26.** One long text keeps the detector busy for its whole 3 seconds, so each workspace has one text at a time
+with it. In a test with the real model one workspace sent eight long texts at once, and a short attack from another one was still
+flagged, after 2.7 seconds. All eight long ones were `unscanned`. So is every answer but a full read. The request has its own time limit of half a second more, because tokenizing can't be
+stopped. Give the server 4 GB of memory: with 2.5 GB, two texts of 1 MiB in short lines ended it.
 
 ## From the brainstorm
 | Idea | Answer |
@@ -195,7 +195,7 @@ unless the server is trusted [7], so an owner would have to label each tool.
 1. **Redaction:** read results, remove secrets, record findings, show them on the Security page.
 2. **Way out:** a list of allowed sites per key, and refuse input that holds a secret.
 3. **Test Wolf** on web pages, search results and German, French and Spanish text. Keep that as `make eval-security`. Done on 2026-12-26.
-4. **Wolf in production,** warning only.
+4. **Wolf in production,** warning only. Built on 2026-12-26; it still needs a server in the EU.
 5. **Customers' own MCP servers:** research, then a plan.
 6. **Blocking on a score,** only with a second detector and our own numbers. Card numbers and IBANs when a customer asks.
 

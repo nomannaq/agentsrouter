@@ -29,23 +29,94 @@ type Finding = {
     removed: boolean;
 };
 
-type Props = { can_manage: boolean; refused: RefusedUse[]; findings: Finding[] };
+type Props = {
+    can_manage: boolean;
+    refused: RefusedUse[];
+    findings: Finding[];
+    flagged: Finding[];
+    has_detector: boolean;
+    warn_injection: boolean;
+};
 
-export default function Security({ can_manage, refused, findings }: Props) {
+export default function Security({ can_manage, refused, findings, flagged, has_detector, warn_injection }: Props) {
     return (
         <>
             {can_manage && <RefusedUses refused={refused} />}
             {can_manage && <Findings findings={findings} />}
-            <section aria-labelledby="flagged" className="grid gap-3">
+            <Flagged flagged={flagged} available={has_detector} on={warn_injection} />
+        </>
+    );
+}
+
+function Flagged({ flagged, available, on }: { flagged: Finding[]; available: boolean; on: boolean }) {
+    let title = 'Nothing flagged yet';
+    let description = 'Tool results flagged for prompt injection will appear here.';
+    if (!available) {
+        title = 'Not available yet';
+        description = 'We don’t check results for prompt injection yet, so agents get no warning.';
+    } else if (!on) {
+        title = 'Turned off';
+        description = 'Results aren’t checked for prompt injection. Owners and admins can turn it on in Settings.';
+    }
+
+    return (
+        <section aria-labelledby="flagged" className="grid gap-3">
+            <div className="grid gap-1">
                 <h2 id="flagged" className="text-sm font-medium">
                     Prompt injection
                 </h2>
-                <EmptyState
-                    title="Nothing flagged yet"
-                    description="Tool results flagged for prompt injection will appear here."
-                />
-            </section>
+                <p className="max-w-prose text-sm text-muted-foreground">
+                    Results that may hold instructions written to trick an agent. The agent got them with a warning.
+                    This can be a false alarm, and we don’t catch every attack. We never keep the text. You see the
+                    latest 100.
+                </p>
+            </div>
+            {flagged.length === 0 ? (
+                <EmptyState title={title} description={description} />
+            ) : (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>When</TableHead>
+                            <TableHead>Tool</TableHead>
+                            <TableHead>Key</TableHead>
+                            <TableHead>Starts near</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {flagged.map((finding) => (
+                            <TableRow key={finding.call_id}>
+                                <FindingCells finding={finding} />
+                                <Place place={finding.place} />
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
+        </section>
+    );
+}
+
+/** When, with which tool and by which key. */
+function FindingCells({ finding }: { finding: Finding }) {
+    return (
+        <>
+            <TableCell>
+                <TextLink href={`/activity?call=${finding.call_id}`}>{formatWhen(finding.created_at)}</TextLink>
+            </TableCell>
+            <TableCell>
+                {finding.provider_name}: {finding.tool_name}
+            </TableCell>
+            <TableCell>{finding.key_name || 'Deleted key'}</TableCell>
         </>
+    );
+}
+
+function Place({ place }: { place: string }) {
+    return (
+        <TableCell className="max-w-64 truncate font-mono" title={place}>
+            {place === 'header' ? 'In a header' : place || 'In the text'}
+        </TableCell>
     );
 }
 
@@ -84,19 +155,9 @@ function Findings({ findings }: { findings: Finding[] }) {
                     <TableBody>
                         {findings.map((finding, index) => (
                             <TableRow key={`${finding.call_id} ${index}`}>
-                                <TableCell>
-                                    <TextLink href={`/activity?call=${finding.call_id}`}>
-                                        {formatWhen(finding.created_at)}
-                                    </TextLink>
-                                </TableCell>
-                                <TableCell>
-                                    {finding.provider_name}: {finding.tool_name}
-                                </TableCell>
-                                <TableCell>{finding.key_name || 'Deleted key'}</TableCell>
+                                <FindingCells finding={finding} />
                                 <TableCell className="font-mono">{finding.rule}</TableCell>
-                                <TableCell className="max-w-64 truncate font-mono" title={finding.place}>
-                                    {finding.place === 'header' ? 'In a header' : finding.place || 'In the text'}
-                                </TableCell>
+                                <Place place={finding.place} />
                                 <TableCell className="text-right">
                                     <Badge variant="outline">{finding.removed ? 'Removed' : 'Not removed'}</Badge>
                                 </TableCell>

@@ -18,7 +18,7 @@ Green is built, grey is planned, orange is an open decision. The source is an Er
   - `linking` signs people in to apps such as GitHub, and refreshes that access; `accounts` stores it.
   - `oauth` checks an app that wants to sign someone in, before `accounts` connects it.
   - `billing` holds balance, ledger, budgets and top-ups.
-  - `security` removes secrets from tool results with fixed rules, and will screen them for prompt injection, using a detector that runs in the EU. That one is built (`detector/`, a container of its own) and not connected yet.
+  - `security` removes secrets from tool results with fixed rules, and asks a detector whether they hold instructions to the agent. That one runs in the EU, in a container of its own (`detector/`). It only leads to a warning.
 - **Runtime:** Laravel Go provides login, sessions, the queue, the scheduler, throttling, migrations, logs and tracing. The queue worker and scheduler run thin jobs and the repair sweeps.
 - **Data:** Postgres 18 holds everything, each domain in its own tables, plus failed jobs. Redis holds the queue and nothing else.
 
@@ -29,7 +29,7 @@ Green is built, grey is planned, orange is an open decision. The source is an Er
 3. The handler calls `relay.Forward`.
 4. `relay` resolves the tool in the catalog, reserves the maximum price in `billing`, picks a credential from `accounts`, and has `injectors` add it.
 5. `relay` forwards the call to the provider.
-6. `security` removes secrets from the result, after its price is worked out.
+6. `security` removes secrets from the result, after its price is worked out. Then the detector reads it, for about 3 seconds at most, and the agent gets a warning if it may hold instructions.
 7. `billing` settles the actual price and releases the rest.
 8. If the program crashes partway, a scheduled sweep releases the reservation.
 

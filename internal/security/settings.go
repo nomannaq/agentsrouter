@@ -13,39 +13,61 @@ import (
 // AuditLog records who changed a setting. It joins the transaction on ctx.
 type AuditLog interface {
 	RecordSecretRemoval(ctx context.Context, orgID, actorID int64, on bool) error
+	RecordInjectionWarning(ctx context.Context, orgID, actorID int64, on bool) error
 }
 
-// RemovesSecrets says whether the org wants secrets removed from its results.
-// It does unless someone turned that off.
-func (s *Service) RemovesSecrets(ctx context.Context, orgID int64) (bool, error) {
-	on := true
+// Settings say how an org wants its results checked.
+type Settings struct {
+	RemoveSecrets bool `db:"remove_secrets"`
+	// WarnInjection is whether a detector reads the results, to warn the agent
+	// about instructions in them.
+	WarnInjection bool `db:"warn_injection"`
+}
+
+// Settings returns an org's settings. Everything is on unless someone turned it
+// off, and also when they can't be read.
+func (s *Service) Settings(ctx context.Context, orgID int64) (Settings, error) {
+	var settings Settings
 	err := orgdb.Transaction(ctx, orgID, func(ctx context.Context) error {
 		var err error
-		on, err = db.SelectOne[bool](ctx, "select coalesce((select remove_secrets from org_guard_settings where org_id = ?), true)", orgID)
+		settings, err = db.SelectOne[Settings](ctx, `
+			select coalesce(bool_and(remove_secrets), true) as remove_secrets, coalesce(bool_and(warn_injection), true) as warn_injection
+			from org_guard_settings where org_id = ?`, orgID)
 		return err
 	})
 	if err != nil {
-		return true, fmt.Errorf("security: read settings: %w", err)
+		return Settings{RemoveSecrets: true, WarnInjection: true}, fmt.Errorf("security: read settings: %w", err)
 	}
 
-	return on, nil
+	return settings, nil
 }
 
-// SetRemoveSecrets turns the removal on or off, with an entry in the audit log.
-func (s *Service) SetRemoveSecrets(ctx context.Context, orgID, actorID int64, on bool) error {
+// SaveSettings changes an org's settings, with an entry in the audit log for
+// each one that is different.
+func (s *Service) SaveSettings(ctx context.Context, orgID, actorID int64, settings Settings) error {
 	err := orgdb.Transaction(ctx, orgID, func(ctx context.Context) error {
-		before, err := db.SelectOne[bool](ctx, `
-			insert into org_guard_settings (org_id, remove_secrets, updated_at) values (?, ?, ?)
-			on conflict (org_id) do update set remove_secrets = excluded.remove_secrets, updated_at = excluded.updated_at
-			returning coalesce(old.remove_secrets, true)`, orgID, on, date.Now(ctx))
-		if err != nil || before == on {
+		before, err := db.SelectOne[Settings](ctx, `
+			insert into org_guard_settings (org_id, remove_secrets, warn_injection, updated_at) values (?, ?, ?, ?)
+			on conflict (org_id) do update set
+				remove_secrets = excluded.remove_secrets, warn_injection = excluded.warn_injection, updated_at = excluded.updated_at
+			returning coalesce(old.remove_secrets, true) as remove_secrets, coalesce(old.warn_injection, true) as warn_injection`,
+			orgID, settings.RemoveSecrets, settings.WarnInjection, date.Now(ctx))
+		if err != nil {
 			return err
 		}
+		if before.RemoveSecrets != settings.RemoveSecrets {
+			if err := s.audit.RecordSecretRemoval(ctx, orgID, actorID, settings.RemoveSecrets); err != nil {
+				return err
+			}
+		}
+		if before.WarnInjection != settings.WarnInjection {
+			return s.audit.RecordInjectionWarning(ctx, orgID, actorID, settings.WarnInjection)
+		}
 
-		return s.audit.RecordSecretRemoval(ctx, orgID, actorID, on)
+		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("security: set secret removal: %w", err)
+		return fmt.Errorf("security: save settings: %w", err)
 	}
 
 	return nil

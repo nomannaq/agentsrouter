@@ -73,7 +73,9 @@ function Details({ call }: { call: ShownCall }) {
                         <Row label="Agent or key">{call.key_name || 'A deleted key'}</Row>
                         <Row label="Duration">{duration(call)}</Row>
                         <Row label="Provider status">{call.status ?? (refused(call) ? 'Not sent' : 'No answer')}</Row>
-                        <Row label="Prompt injection">Not screened</Row>
+                        <Row label="Prompt injection">
+                            {call.status == null ? 'No result to check' : guard[call.guard]}
+                        </Row>
                     </Rows>
                     <section aria-labelledby="call-cost" className="grid gap-2">
                         <h3 id="call-cost" className="font-medium">
@@ -119,6 +121,12 @@ function Details({ call }: { call: ShownCall }) {
         </>
     );
 }
+
+const guard: Record<Call['guard'], string> = {
+    clean: 'Nothing found',
+    flagged: 'Flagged, agent warned',
+    unscanned: 'Not checked, or only in part',
+};
 
 function costHelp({ actual_micro, counted_micro, maximum_micro, provider_name }: Call) {
     if (maximum_micro === 0) return 'This tool is free.';

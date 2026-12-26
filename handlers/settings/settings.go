@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/orgs"
+	"app/internal/security"
 	"app/models"
 	"app/policies"
 	"app/services"
@@ -26,7 +27,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	removes, err := services.From(r).Security.RemovesSecrets(r, orgID)
+	checks, err := services.From(r).Security.Settings(r, orgID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -38,19 +39,22 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("Settings", inertia.Props{
 		"org_name":            name,
 		"can_rename":          can,
-		"remove_secrets":      removes,
+		"remove_secrets":      checks.RemoveSecrets,
+		"warn_injection":      checks.WarnInjection,
+		"has_detector":        services.From(r).Security.HasDetector(),
 		"can_manage_security": canManage,
 	})
 }
 
-// SecurityForm says how tool results are checked. A form without the field is
-// refused, so that it can't turn the removal off by mistake.
+// SecurityForm says how tool results are checked. A form without one of the
+// fields is refused, so that it can't turn anything off by mistake.
 type SecurityForm struct {
 	RemoveSecrets bool `json:"remove_secrets"`
+	WarnInjection bool `json:"warn_injection"`
 }
 
 func (f *SecurityForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.RemoveSecrets, rule.Present))
+	return validation.For(f, rule.Field(&f.RemoveSecrets, rule.Present), rule.Field(&f.WarnInjection, rule.Present))
 }
 
 // Update changes how the current organisation's tool results are checked.
@@ -64,7 +68,7 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	orgID, _ := orgs.Current(r)
-	if err := services.From(r).Security.SetRemoveSecrets(r, orgID, models.CurrentUser(r).ID, form.RemoveSecrets); err != nil {
+	if err := services.From(r).Security.SaveSettings(r, orgID, models.CurrentUser(r).ID, security.Settings(form)); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "Settings saved.")

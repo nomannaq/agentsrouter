@@ -45,6 +45,8 @@ const (
 	AuditAccountUnlinked     AuditAction = "account.unlinked"
 	AuditSecretRemovalOn     AuditAction = "secret_removal.enabled"
 	AuditSecretRemovalOff    AuditAction = "secret_removal.disabled"
+	AuditInjectionWarningOn  AuditAction = "injection_warning.enabled"
+	AuditInjectionWarningOff AuditAction = "injection_warning.disabled"
 )
 
 // ParseAuditAction checks an action read from outside the program.
@@ -108,6 +110,10 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditSecretRemovalOn, nil
 	case AuditSecretRemovalOff:
 		return AuditSecretRemovalOff, nil
+	case AuditInjectionWarningOn:
+		return AuditInjectionWarningOn, nil
+	case AuditInjectionWarningOff:
+		return AuditInjectionWarningOff, nil
 	default:
 		return "", fmt.Errorf("accounts: parse audit action: %q", s)
 	}
@@ -320,17 +326,30 @@ func (s *Service) RecordBudgetChange(ctx context.Context, orgID, actorID int64, 
 // RecordSecretRemoval inserts one audit row for security, which calls it inside
 // the change's transaction.
 func (s *Service) RecordSecretRemoval(ctx context.Context, orgID, actorID int64, on bool) error {
-	action := AuditSecretRemovalOff
 	if on {
-		action = AuditSecretRemovalOn
+		return s.recordSetting(ctx, orgID, actorID, AuditSecretRemovalOn)
 	}
+
+	return s.recordSetting(ctx, orgID, actorID, AuditSecretRemovalOff)
+}
+
+// RecordInjectionWarning does the same for the warnings about instructions in results.
+func (s *Service) RecordInjectionWarning(ctx context.Context, orgID, actorID int64, on bool) error {
+	if on {
+		return s.recordSetting(ctx, orgID, actorID, AuditInjectionWarningOn)
+	}
+
+	return s.recordSetting(ctx, orgID, actorID, AuditInjectionWarningOff)
+}
+
+func (s *Service) recordSetting(ctx context.Context, orgID, actorID int64, action AuditAction) error {
 	err := inOrg(ctx, orgID, func(ctx context.Context) error {
 		_, err := db.Exec(ctx, "insert into audit_events (org_id, actor_user_id, action, created_at) values (?, ?, ?, ?)",
 			orgID, actorID, string(action), date.Now(ctx))
 		return err
 	})
 	if err != nil {
-		return fmt.Errorf("accounts: record secret removal: %w", err)
+		return fmt.Errorf("accounts: record %s: %w", action, err)
 	}
 
 	return nil

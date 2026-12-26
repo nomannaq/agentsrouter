@@ -73,6 +73,8 @@ type Call struct {
 	ActualMicro *money.Micro `json:"actual_micro"`
 	// CountedMicro is null for old calls whose price wasn't known.
 	CountedMicro *money.Micro `json:"counted_micro"`
+	// Guard says whether the result may have held instructions to the agent.
+	Guard relay.GuardStatus `json:"guard"`
 }
 
 type shownCall struct {
@@ -235,6 +237,7 @@ func (l lookup) call(call relay.RecordedCall) Call {
 		ProviderID: call.ProviderID, ProviderName: call.ProviderID, ToolName: call.ToolID,
 		Succeeded: call.Succeeded(), Outcome: string(call.Outcome), Status: call.Status, DurationMS: call.DurationMS,
 		Currency: call.Currency, MaximumMicro: call.Maximum, ActualMicro: call.Actual, CountedMicro: call.Counted,
+		Guard: call.Guard(),
 	}
 	if call.APIKeyID != nil {
 		listed.KeyName = l.keys[*call.APIKeyID]

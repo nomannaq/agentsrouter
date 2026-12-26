@@ -77,6 +77,20 @@ func parseGuardAction(value string) (guardAction, error) {
 	}
 }
 
+// columns are how a call stores what the guard said. A warning is all it does for now.
+func (g Guard) columns() (scanned bool, action guardAction, score *float64) {
+	switch g.Status {
+	case GuardFlagged:
+		return g.Whole, guardAnnotate, &g.Score
+	case GuardClean:
+		return true, guardPass, &g.Score
+	case GuardUnscanned:
+		return false, guardPass, nil
+	default:
+		return false, guardPass, nil
+	}
+}
+
 type call struct {
 	outcome  outcome
 	status   int
@@ -90,6 +104,7 @@ type call struct {
 	counted       *money.Micro
 	// secrets is empty for a call without a result.
 	secrets  SecretStatus
+	guard    Guard
 	findings []Finding
 }
 
@@ -149,16 +164,19 @@ func insertCall(ctx context.Context, req ForwardRequest, cred Credential, record
 	if cred.Account {
 		providerKeyID = 0
 	}
+	scanned, action, score := record.guard.columns()
 	return db.SelectOne[int64](ctx, `
 		insert into calls (
 			org_id, api_key_id, provider_id, tool_id, credential_source, provider_key_id,
 			credential_revision, outcome, provider_status, duration_ms, currency, price_lines,
-			pricing_verified_at, max_charge_micro, actual_charge_micro, counted_micro, guard_action, secrets_status, created_at
-		) values (?, nullif(?, 0), ?, ?, ?, nullif(?, 0), nullif(?, 0), ?, nullif(?, 0), ?, ?, ?::jsonb, ?, ?, ?, ?, ?, nullif(?, ''), ?)
+			pricing_verified_at, max_charge_micro, actual_charge_micro, counted_micro,
+			guard_scanned, guard_action, guard_score, secrets_status, created_at
+		) values (?, nullif(?, 0), ?, ?, ?, nullif(?, 0), nullif(?, 0), ?, nullif(?, 0), ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, nullif(?, ''), ?)
 		returning id`,
 		req.OrgID, req.APIKeyID, req.ProviderID, req.ToolID, credentialOwn, providerKeyID,
 		cred.Revision, record.outcome, record.status, record.duration, record.pricing.Currency, string(lines),
-		record.pricing.VerifiedAt, record.maximum, record.actual, counted, guardPass, record.secrets, date.Now(ctx))
+		record.pricing.VerifiedAt, record.maximum, record.actual, counted,
+		scanned, action, score, record.secrets, date.Now(ctx))
 }
 
 func (s *Service) endReservation(ctx context.Context, req ForwardRequest, record call) error {

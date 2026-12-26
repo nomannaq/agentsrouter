@@ -29,6 +29,8 @@ export type Call = {
     actual_micro: number | null;
     /** Null for old calls whose price wasn't known. */
     counted_micro: number | null;
+    /** Whether the result may have held instructions to the agent. */
+    guard: 'clean' | 'flagged' | 'unscanned';
 };
 
 const reasons: Record<Exclude<Call['outcome'], 'completed'>, { short: string; long: string }> = {
