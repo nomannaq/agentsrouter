@@ -171,13 +171,18 @@ func describe(ctx context.Context, match catalog.Match, connected bool) (Tool, e
 	return tool, nil
 }
 
-// connectURL is the tool's page in the dashboard. It is built from APP_URL and
-// not from the request, whose host is the API's. It names the API key's
-// workspace, because the person may be working in another one.
+// connectURL is the tool's page in the dashboard.
 func connectURL(ctx context.Context, provider, tool string) string {
+	return dashboardURL(ctx, "/tools/"+url.PathEscape(provider)+"/"+url.PathEscape(tool))
+}
+
+// dashboardURL is built from APP_URL and not from the request, whose host is the
+// API's. It names the API key's workspace, because the person may be working in
+// another one.
+func dashboardURL(ctx context.Context, path string) string {
 	orgID, _ := api.Current(ctx)
 
-	return fmt.Sprintf("%s/tools/%s/%s?workspace=%d", config.From(ctx).App.URL, url.PathEscape(provider), url.PathEscape(tool), orgID)
+	return fmt.Sprintf("%s%s?workspace=%d", config.From(ctx).App.URL, path, orgID)
 }
 
 func keyRules(ctx context.Context) (accounts.KeyRules, error) {

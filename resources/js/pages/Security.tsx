@@ -82,7 +82,7 @@ function Flagged({ flagged, available, on }: { flagged: Finding[]; available: bo
                             <TableHead>When</TableHead>
                             <TableHead>Tool</TableHead>
                             <TableHead>Key</TableHead>
-                            <TableHead>Starts near</TableHead>
+                            <TableHead>Found near</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>

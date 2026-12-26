@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -144,6 +145,9 @@ func share(r *web.Request) (inertia.Props, error) {
 		// A request that never went through it has no org, and these stay null.
 		"orgs":           inertia.Lazy(sharedOrgs),
 		"current_org_id": inertia.Lazy(sharedOrgID),
+		"linked_workspace": inertia.Lazy(func(ctx context.Context) (any, error) {
+			return linkedWorkspace(ctx, r.URL.Query().Get("workspace"))
+		}),
 	}
 	if user := models.CurrentUser(r); user != nil {
 		props["user"] = map[string]string{"name": user.Name, "email": user.Email}
@@ -172,6 +176,29 @@ func sharedOrgs(ctx context.Context) (any, error) {
 	}
 
 	return listed, nil
+}
+
+// linkedWorkspace is the workspace named in a link that an agent gave the person,
+// or nil when they are in it already. The layout asks before switching: a change
+// in the wrong workspace wouldn't help the agent. It has no ID and name when the
+// person isn't in that workspace.
+func linkedWorkspace(ctx context.Context, id string) (any, error) {
+	current, _ := orgs.Current(ctx)
+	if current == 0 || id == "" || id == strconv.FormatInt(current, 10) {
+		return nil, nil
+	}
+	listed, err := sharedOrgs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, _ := listed.([]sharedOrg)
+	for _, row := range rows {
+		if strconv.FormatInt(row.ID, 10) == id {
+			return row, nil
+		}
+	}
+
+	return sharedOrg{}, nil
 }
 
 func sharedOrgID(ctx context.Context) (any, error) {

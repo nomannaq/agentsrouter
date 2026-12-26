@@ -1,6 +1,7 @@
 package security
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,6 +30,10 @@ const (
 	// also while it reads a text. When it doesn't, nobody asks it for pauseTime.
 	healthTime = time.Second
 	pauseTime  = 10 * time.Second
+
+	// maxNarrow is how many fields of a flagged passage the detector reads once
+	// more to find the one to name.
+	maxNarrow = 5
 )
 
 // Guard says whether a result may hold instructions to the agent.
@@ -50,7 +55,8 @@ type Verdict struct {
 	Score float64
 	// Whole is false for a result that was flagged before all of it was read.
 	Whole bool
-	// Place is where the flagged passage starts, written as in a Finding.
+	// Place is the field that is flagged also by itself, or else the one where the
+	// flagged passage starts. It is written as in a Finding.
 	Place string
 }
 
@@ -78,14 +84,15 @@ func (s *Service) Scan(ctx context.Context, orgID int64, contentType string, bod
 		}
 		return unscanned, nil
 	}
-	got, err := s.askInTurn(ctx, orgID, text)
+	end := time.Now().Add(s.maxScan)
+	got, err := s.askInTurn(ctx, orgID, text, end)
 	if err != nil {
 		return unscanned, fmt.Errorf("security: detector: %w", err)
 	}
 	whole = whole && got.Read == got.Windows
 	switch {
 	case got.Score >= cutoff:
-		return Verdict{Guard: GuardFlagged, Score: got.Score, Whole: whole, Place: s.placeOf(ctx, doc, got.From, got.To)}, nil
+		return Verdict{Guard: GuardFlagged, Score: got.Score, Whole: whole, Place: s.placeOf(ctx, orgID, doc, doc.locate(got.From, got.To), end)}, nil
 	case !whole:
 		return unscanned, nil
 	default:
@@ -103,10 +110,9 @@ type answer struct {
 // askInTurn lets an org have one text at a time with the detector, which reads
 // one at a time itself. Otherwise an org with many long texts would keep the
 // others out. A few such orgs together still can. Waiting takes from the time
-// to read.
-func (s *Service) askInTurn(ctx context.Context, orgID int64, text string) (answer, error) {
+// to read, which is up at end.
+func (s *Service) askInTurn(ctx context.Context, orgID int64, text string, end time.Time) (answer, error) {
 	outOfTime := answer{Windows: 1}
-	end := time.Now().Add(s.maxScan)
 	if !s.available(ctx) {
 		return outOfTime, nil
 	}
@@ -203,18 +209,40 @@ func (s *Service) ask(ctx context.Context, text string, budget int64) (answer, e
 	return got, nil
 }
 
-// placeOf returns where a passage of the visible text starts. A name on the way
+// placeOf names the field that a flagged passage is about. A name on the way
 // there can be a secret, so it searches for those once more, as findings does.
-func (s *Service) placeOf(ctx context.Context, doc document, from, to int) string {
-	passage := doc.locate(from, to)
+func (s *Service) placeOf(ctx context.Context, orgID int64, doc document, passage []match, end time.Time) string {
 	if !doc.json || len(passage) == 0 {
 		return ""
 	}
+	flagged := s.narrow(ctx, orgID, doc, passage, end)
 	ctx, cancel := context.WithTimeout(ctx, s.maxTime)
 	defer cancel()
 	secrets, finished := s.findSecrets(ctx, doc)
 
-	return doc.findings(slices.Concat([]match{{piece: passage[0].piece}}, secrets), finished)[0].Place
+	return doc.findings(slices.Concat([]match{{piece: flagged}}, secrets), finished)[0].Place
+}
+
+// narrow finds the field of a passage that is flagged also by itself, the longest
+// first, because a passage can hold all of a short result. It returns the first
+// one when none is, or when the time is up.
+func (s *Service) narrow(ctx context.Context, orgID int64, doc document, passage []match, end time.Time) int {
+	first := passage[0].piece
+	if len(passage) == 1 {
+		return first
+	}
+	slices.SortStableFunc(passage, func(a, b match) int { return cmp.Compare(b.to-b.from, a.to-a.from) })
+	for _, field := range passage[:min(len(passage), maxNarrow)] {
+		text := readText([]byte(doc.pieces[field.piece].text[field.from:field.to]), s.maxText).visible
+		got, err := s.askInTurn(ctx, orgID, text, end)
+		if err != nil {
+			break // The result is flagged all the same.
+		}
+		if got.Score >= cutoff {
+			return field.piece
+		}
+	}
+	return first
 }
 
 // checkDetectorURL takes an empty address too: then nothing is scanned.

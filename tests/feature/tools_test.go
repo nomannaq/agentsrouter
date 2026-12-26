@@ -473,7 +473,7 @@ func TestToolCallRelayErrors(t *testing.T) {
 			req := httptest.NewRequestWithContext(ctx, http.MethodPost, toolPath, nil)
 			req.Header.Set("Accept", "application/json")
 			res := f.client.WithToken(f.token).Do(req)
-			message := strings.ReplaceAll(tc.message, "{org}", strconv.FormatInt(f.orgID, 10))
+			message := f.named(tc.message)
 			res.AssertStatus(tc.status).AssertExactJSON(map[string]any{"error": map[string]string{"code": tc.code, "message": message}})
 			assertToolErrorHeaders(t, res, tc.wantCallID)
 			if tc.retryAfter != "" {
