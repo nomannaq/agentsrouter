@@ -26,7 +26,7 @@ export default function Settings({
     has_detector,
     can_manage_security,
 }: Props) {
-    const { errors } = usePage().props;
+    const { errors, linked_workspace } = usePage().props;
 
     return (
         <div className="grid max-w-sm gap-8">
@@ -77,7 +77,8 @@ export default function Settings({
                             : 'This isn’t available yet, so for now nobody is warned.'}
                     </p>
                 </div>
-                {can_manage_security ? (
+                {/* No switches while the page asks to switch workspace, so nobody turns a check off in the wrong one. */}
+                {can_manage_security && !linked_workspace ? (
                     <Form action="/settings" method="patch" className="grid gap-4">
                         {({ processing }) => (
                             <>
