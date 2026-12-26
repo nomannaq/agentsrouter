@@ -12,10 +12,18 @@ type Props = {
     can_rename: boolean;
     remove_secrets: boolean;
     warn_injection: boolean;
+    has_detector: boolean;
     can_manage_security: boolean;
 };
 
-export default function Settings({ org_name, can_rename, remove_secrets, warn_injection, can_manage_security }: Props) {
+export default function Settings({
+    org_name,
+    can_rename,
+    remove_secrets,
+    warn_injection,
+    has_detector,
+    can_manage_security,
+}: Props) {
     const { errors } = usePage().props;
 
     return (
@@ -57,7 +65,8 @@ export default function Settings({ org_name, can_rename, remove_secrets, warn_in
                     </p>
                     <p className="text-sm text-muted-foreground">
                         A page can also hold instructions written to trick an agent. We can’t catch all of them, so we
-                        only warn: the agent still gets the result. A long result can take up to 3 seconds longer.
+                        only warn: the agent still gets the result. A long result can take a few seconds longer.
+                        {!has_detector && ' This isn’t available yet, so for now nobody is warned.'}
                     </p>
                 </div>
                 {can_manage_security ? (
@@ -94,7 +103,7 @@ export default function Settings({ org_name, can_rename, remove_secrets, warn_in
                         {remove_secrets
                             ? 'Secrets are removed from results.'
                             : 'Secrets are not removed from results.'}{' '}
-                        {warn_injection
+                        {warn_injection && has_detector
                             ? 'Agents are warned about instructions in results.'
                             : 'Agents are not warned about instructions in results.'}
                     </p>

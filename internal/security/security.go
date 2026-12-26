@@ -84,7 +84,8 @@ type Service struct {
 	detector    *http.Client
 	maxScan     time.Duration
 	// One turn for each org, by its ID: a chan struct{} with room for one.
-	scans *sync.Map
+	scans  *sync.Map
+	outage *outage
 }
 
 // New loads the rules. audit records changes to an org's settings. detectorURL
@@ -99,7 +100,7 @@ func New(audit AuditLog, detectorURL string) (*Service, error) {
 	}
 	return &Service{
 		audit: audit, rules: rules, maxText: maxText, maxTime: maxTime,
-		detectorURL: strings.TrimRight(detectorURL, "/"), detector: newDetectorClient(), maxScan: maxScan, scans: &sync.Map{},
+		detectorURL: strings.TrimRight(detectorURL, "/"), detector: newDetectorClient(), maxScan: maxScan, scans: &sync.Map{}, outage: &outage{},
 	}, nil
 }
 

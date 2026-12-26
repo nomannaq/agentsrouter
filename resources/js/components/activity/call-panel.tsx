@@ -73,7 +73,9 @@ function Details({ call }: { call: ShownCall }) {
                         <Row label="Agent or key">{call.key_name || 'A deleted key'}</Row>
                         <Row label="Duration">{duration(call)}</Row>
                         <Row label="Provider status">{call.status ?? (refused(call) ? 'Not sent' : 'No answer')}</Row>
-                        <Row label="Prompt injection">{guard[call.guard]}</Row>
+                        <Row label="Prompt injection">
+                            {call.status == null ? 'No result to check' : guard[call.guard]}
+                        </Row>
                     </Rows>
                     <section aria-labelledby="call-cost" className="grid gap-2">
                         <h3 id="call-cost" className="font-medium">

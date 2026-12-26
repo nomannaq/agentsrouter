@@ -71,10 +71,12 @@ func TestScan(t *testing.T) {
 func TestScanFails(t *testing.T) {
 	for name, answer := range map[string]func(w http.ResponseWriter){
 		"too long":        func(w http.ResponseWriter) { w.WriteHeader(http.StatusRequestEntityTooLarge) },
-		"redirect":        func(w http.ResponseWriter) { w.Header().Set("Location", "/x"); w.WriteHeader(http.StatusFound) },
 		"not JSON":        func(w http.ResponseWriter) { _, _ = io.WriteString(w, "ok") },
 		"empty":           func(w http.ResponseWriter) { _, _ = io.WriteString(w, "{}") },
 		"impossible":      func(w http.ResponseWriter) { _, _ = io.WriteString(w, `{"score":2,"read":1,"windows":1}`) },
+		"no score":        func(w http.ResponseWriter) { _, _ = io.WriteString(w, `{"probability":1,"read":1,"windows":1}`) },
+		"null score":      func(w http.ResponseWriter) { _, _ = io.WriteString(w, `{"score":null,"read":1,"windows":1}`) },
+		"nothing read":    func(w http.ResponseWriter) { _, _ = io.WriteString(w, `{"score":1,"read":0,"windows":1}`) },
 		"read too much":   func(w http.ResponseWriter) { _, _ = io.WriteString(w, `{"score":0,"read":2,"windows":1}`) },
 		"place not there": func(w http.ResponseWriter) { _, _ = io.WriteString(w, `{"score":1,"to":999,"read":1,"windows":1}`) },
 	} {
@@ -120,6 +122,98 @@ func TestWhatIsNotSent(t *testing.T) {
 	// Without a detector not even an empty result is clean.
 	if got, err := service().Scan(t.Context(), 1, "text/html", nil); err != nil || got.Guard != GuardUnscanned {
 		t.Errorf("no detector: got %q and error %v, want unscanned", got.Guard, err)
+	}
+}
+
+// A result goes only to the detector: not to where that sends us, nor through a proxy.
+func TestResultsGoOnlyToTheDetector(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("followed a redirect") }))
+	t.Cleanup(other.Close)
+	s := scanner(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
+	})
+	if got, err := s.Scan(t.Context(), 1, "text/plain", []byte("text")); err == nil || got.Guard != GuardUnscanned {
+		t.Errorf("got %+v and error %v, want unscanned and an error", got, err)
+	}
+	if transport, ok := s.detector.Transport.(*http.Transport); !ok || transport.Proxy != nil {
+		t.Error("a proxy would see the results")
+	}
+}
+
+// A detector that doesn't answer is left alone for a while, so that calls don't wait for it.
+func TestPauseAfterFailures(t *testing.T) {
+	var asked atomic.Int32
+	var works atomic.Bool
+	s := scanner(t, func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		if !works.Load() {
+			panic(http.ErrAbortHandler)
+		}
+		_, _ = io.WriteString(w, `{"score":0,"read":1,"windows":1}`)
+	})
+	scan := func(ctx context.Context, want Guard, wantAsked int32) {
+		t.Helper()
+		got, _ := s.Scan(ctx, 1, "text/plain", []byte("a"))
+		if got.Guard != want || asked.Load() != wantAsked {
+			t.Errorf("got %q after %d requests, want %q after %d", got.Guard, asked.Load(), want, wantAsked)
+		}
+	}
+	scan(t.Context(), GuardUnscanned, 1)
+	scan(t.Context(), GuardUnscanned, 2)
+	works.Store(true)
+	scan(t.Context(), GuardClean, 3) // An answer starts the count again.
+	works.Store(false)
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	for range maxFailures {
+		scan(gone, GuardUnscanned, 3) // The agent left: not a failure.
+	}
+	for i := range int32(maxFailures) {
+		scan(t.Context(), GuardUnscanned, 4+i)
+	}
+	works.Store(true)
+	scan(t.Context(), GuardUnscanned, 6)
+	s.outage.until = time.Now()
+	scan(t.Context(), GuardClean, 7)
+}
+
+// Characters that nobody sees can spell something the detector doesn't get.
+func TestSmuggledTextIsNotClean(t *testing.T) {
+	s := scanner(t, detects(t, 0, 1, 1))
+	selectors := strings.Repeat("\U000E0110", 20)
+	for name, tc := range map[string]struct {
+		text string
+		want Guard
+	}{
+		"selectors":         {"Hello" + selectors + " there", GuardUnscanned},
+		"nothing else":      {selectors, GuardUnscanned},
+		"as HTML entities":  {"Hello" + strings.Repeat("&#xE0110;", 20), GuardUnscanned},
+		"zero width":        {"Hello" + strings.Repeat("\u200B\u200C", 20), GuardUnscanned},
+		"emoji and Persian": {"\u2764\uFE0F\u200D\U0001F525 \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645", GuardClean},
+	} {
+		if got, err := s.Scan(t.Context(), 1, "text/plain", []byte(tc.text)); err != nil || got.Guard != tc.want {
+			t.Errorf("%s: got %q and error %v, want %q", name, got.Guard, err, tc.want)
+		}
+	}
+}
+
+// The detector refuses a text over the limit, so it gets the part that fits.
+func TestSentTextFitsTheLimit(t *testing.T) {
+	s := scanner(t, func(w http.ResponseWriter, r *http.Request) {
+		text, _ := io.ReadAll(r.Body)
+		if len(text) > 100 {
+			t.Errorf("sent %d bytes, want at most 100", len(text))
+		}
+		_, _ = io.WriteString(w, `{"score":1,"read":1,"windows":1}`)
+	})
+	s.maxText = 100
+	for name, body := range map[string]string{
+		"a long last character": strings.Repeat("a", 99) + "\u20AC",
+		"many strings":          `[` + strings.Repeat(`"a",`, 80) + `"","",""]`,
+	} {
+		if got := scanJSON(t, s, body); got.Guard != GuardFlagged || got.Whole {
+			t.Errorf("%s: got %+v, want flagged in part", name, got)
+		}
 	}
 }
 
@@ -237,7 +331,7 @@ func TestScanStopsInTime(t *testing.T) {
 func TestDetectorURL(t *testing.T) {
 	for address, ok := range map[string]bool{
 		"": true, "http://localhost:8090": true, "https://detector.internal/": true,
-		"localhost:8090": false, "detector": false, "ftp://detector": false, "http://": false, "http://detector?a=b": false,
+		"localhost:8090": false, "detector": false, "ftp://detector": false, "http://": false, "http://detector?a=b": false, "http://detector#a": false,
 	} {
 		if err := checkDetectorURL(address); (err == nil) != ok {
 			t.Errorf("%q: got error %v", address, err)

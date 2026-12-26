@@ -13,7 +13,11 @@ import (
 	"strings"
 )
 
-const maxPlace = 200
+const (
+	maxPlace = 200
+	// maxHidden is how many hidden characters may stand together. Emoji have two.
+	maxHidden = 3
+)
 
 // byteOrderMark can stand before a text. JSON parsers refuse it.
 var byteOrderMark = []byte("\uFEFF")
@@ -34,6 +38,9 @@ type document struct {
 	pieces []piece
 	// complete is false when the text was longer than the limit.
 	complete bool
+	// smuggles is true when more hidden characters stand together than any
+	// language or emoji needs. They can spell something that visible lacks.
+	smuggles bool
 
 	visible string
 	runs    []run
@@ -61,7 +68,7 @@ func readText(body []byte, limit int) document {
 	text := string(body)
 	w.add(0, text)
 	return document{
-		body: body, pieces: []piece{{to: len(body), text: text}}, complete: !w.full,
+		body: body, pieces: []piece{{to: len(body), text: text}}, complete: !w.full, smuggles: w.smuggles,
 		visible: w.text.String(), runs: w.runs,
 	}
 }
@@ -94,7 +101,7 @@ func readJSON(body []byte, limit int) (document, error) {
 		doc.pieces = append(doc.pieces, piece{end - len(raw), end, text, isName})
 	}
 	doc.complete = !w.full && len(doc.pieces) < maxParts
-	doc.visible, doc.runs = w.text.String(), w.runs
+	doc.visible, doc.runs, doc.smuggles = w.text.String(), w.runs, w.smuggles
 	return doc, nil
 }
 
@@ -129,11 +136,14 @@ type writer struct {
 	runs  []run
 	limit int
 	full  bool
+
+	smuggles bool
 	// escapes counts them, because reading one takes longer than a character.
 	escapes int
 }
 
 func (w *writer) add(piece int, text string) {
+	hidden := 0 // in a row
 	for at := 0; at < len(text); {
 		char, size, escaped := readChar(text[at:])
 		if escaped {
@@ -145,9 +155,12 @@ func (w *writer) add(piece int, text string) {
 		}
 		shown, ok := visible(char)
 		if !ok {
+			hidden++
+			w.smuggles = w.smuggles || hidden > maxHidden
 			at += size
 			continue
 		}
+		hidden = 0
 		if w.text.Len() >= w.limit || len(w.runs) >= maxParts {
 			w.full = true
 			return

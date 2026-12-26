@@ -58,7 +58,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	props := inertia.Props{
-		"can_manage": can, "flagged": listFindings(flagged, keys, svc.Catalog), "refused": []refusedUse{}, "findings": []finding{},
+		"can_manage": can, "has_detector": svc.Security.HasDetector(), "flagged": listFindings(flagged, keys, svc.Catalog), "refused": []refusedUse{}, "findings": []finding{},
 	}
 	if !can {
 		return inertia.Render("Security", props)

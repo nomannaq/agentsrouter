@@ -47,7 +47,8 @@ func (s relayScreener) Screen(ctx context.Context, orgID int64, header http.Head
 		return screening
 	}
 
-	// After the secrets are gone, so that the detector doesn't get them.
+	// After the secrets are gone, so that the detector doesn't get them. It does
+	// when the org turned their removal off.
 	verdict, err := s.security.Scan(ctx, orgID, header.Get("Content-Type"), screening.Body)
 	if err != nil && ctx.Err() == nil {
 		slog.WarnContext(ctx, "scan a result", "org_id", orgID, "error", err)

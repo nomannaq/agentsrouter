@@ -12,13 +12,6 @@ func warnAboutInjection(ctx context.Context) error {
 	statements := []string{
 		"set local lock_timeout = '2s'",
 		"alter table org_guard_settings add column warn_injection boolean not null default true",
-		`alter table calls
-			drop constraint calls_guard_scanned_check,
-			add constraint calls_guard_scanned_check check (
-				guard_scanned
-				or (guard_action = 'pass' and guard_score is null)
-				or (guard_action = 'annotate' and guard_score is not null)
-			)`,
 		`alter table audit_events
 			drop constraint audit_events_action_check,
 			add constraint audit_events_action_check check (action in (
@@ -34,6 +27,15 @@ func warnAboutInjection(ctx context.Context) error {
 				'secret_removal.enabled', 'secret_removal.disabled',
 				'injection_warning.enabled', 'injection_warning.disabled'
 			))`,
+		// "not valid" skips the check of every old row, while calls would have to
+		// wait. They passed the old rule, which was stricter.
+		`alter table calls
+			drop constraint calls_guard_scanned_check,
+			add constraint calls_guard_scanned_check check (
+				guard_scanned
+				or (guard_action = 'pass' and guard_score is null)
+				or (guard_action = 'annotate' and guard_score is not null)
+			) not valid`,
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(ctx, statement); err != nil {

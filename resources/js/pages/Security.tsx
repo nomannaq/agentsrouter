@@ -29,19 +29,25 @@ type Finding = {
     removed: boolean;
 };
 
-type Props = { can_manage: boolean; refused: RefusedUse[]; findings: Finding[]; flagged: Finding[] };
+type Props = {
+    can_manage: boolean;
+    refused: RefusedUse[];
+    findings: Finding[];
+    flagged: Finding[];
+    has_detector: boolean;
+};
 
-export default function Security({ can_manage, refused, findings, flagged }: Props) {
+export default function Security({ can_manage, refused, findings, flagged, has_detector }: Props) {
     return (
         <>
             {can_manage && <RefusedUses refused={refused} />}
             {can_manage && <Findings findings={findings} />}
-            <Flagged flagged={flagged} />
+            <Flagged flagged={flagged} checked={has_detector} />
         </>
     );
 }
 
-function Flagged({ flagged }: { flagged: Finding[] }) {
+function Flagged({ flagged, checked }: { flagged: Finding[]; checked: boolean }) {
     return (
         <section aria-labelledby="flagged" className="grid gap-3">
             <div className="grid gap-1">
@@ -56,8 +62,12 @@ function Flagged({ flagged }: { flagged: Finding[] }) {
             </div>
             {flagged.length === 0 ? (
                 <EmptyState
-                    title="Nothing flagged yet"
-                    description="Tool results flagged for prompt injection will appear here."
+                    title={checked ? 'Nothing flagged yet' : 'Not available yet'}
+                    description={
+                        checked
+                            ? 'Tool results flagged for prompt injection will appear here.'
+                            : 'We don’t check results for prompt injection yet, so agents get no warning.'
+                    }
                 />
             ) : (
                 <Table>

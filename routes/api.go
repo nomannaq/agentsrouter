@@ -16,7 +16,7 @@ import (
 
 // ToolCallTimeout is the longest a tool call can take: the catalog's longest
 // tool timeout, plus our own work around it.
-const ToolCallTimeout = 2*time.Minute + 15*time.Second
+const ToolCallTimeout = 2*time.Minute + 20*time.Second
 
 // API holds the endpoints for agents, under /v1. api/openapi.yaml is their
 // public contract: change both together. MCP isn't in it, because an MCP server

@@ -41,6 +41,7 @@ func Index(r *web.Request) *web.Response {
 		"can_rename":          can,
 		"remove_secrets":      checks.RemoveSecrets,
 		"warn_injection":      checks.WarnInjection,
+		"has_detector":        services.From(r).Security.HasDetector(),
 		"can_manage_security": canManage,
 	})
 }

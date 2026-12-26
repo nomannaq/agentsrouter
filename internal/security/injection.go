@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,6 +25,12 @@ const (
 	// scanGrace is for the answer to arrive. The detector can't stop while it
 	// splits a text into tokens.
 	scanGrace = 500 * time.Millisecond
+
+	// After maxFailures without an answer in between, nobody asks for a while.
+	// Else a detector that hangs would hold every call for seconds, and with it
+	// the relay's slots. One failure isn't enough: a result can be built to be slow.
+	maxFailures = 3
+	pauseTime   = 10 * time.Second
 )
 
 // Guard says whether a result may hold instructions to the agent.
@@ -49,25 +56,35 @@ type Verdict struct {
 	Place string
 }
 
+// HasDetector is false when nothing is ever scanned.
+func (s *Service) HasDetector() bool { return s.detectorURL != "" }
+
 // Scan asks the detector whether a result holds instructions to the agent. Give
 // it the result after Clean. The verdict can be used also after an error.
 func (s *Service) Scan(ctx context.Context, orgID int64, contentType string, body []byte) (Verdict, error) {
 	unscanned := Verdict{Guard: GuardUnscanned}
-	if s.detectorURL == "" {
+	if !s.HasDetector() {
 		return unscanned, nil
 	}
 	doc, ok := s.read(contentType, body)
 	if !ok {
 		return unscanned, nil
 	}
-	if doc.complete && strings.TrimSpace(doc.visible) == "" {
-		return Verdict{Guard: GuardClean, Whole: true}, nil
+	// What stands between the strings can take the text past the limit, and the
+	// detector refuses a longer one.
+	text := doc.visible[:min(len(doc.visible), s.maxText)]
+	whole := doc.complete && !doc.smuggles && len(text) == len(doc.visible)
+	if strings.TrimSpace(text) == "" {
+		if whole {
+			return Verdict{Guard: GuardClean, Whole: true}, nil
+		}
+		return unscanned, nil
 	}
-	got, err := s.askInTurn(ctx, orgID, doc.visible)
+	got, err := s.askInTurn(ctx, orgID, text)
 	if err != nil {
 		return unscanned, fmt.Errorf("security: detector: %w", err)
 	}
-	whole := doc.complete && got.Read == got.Windows
+	whole = whole && got.Read == got.Windows
 	switch {
 	case got.Score >= cutoff:
 		return Verdict{Guard: GuardFlagged, Score: got.Score, Whole: whole, Place: s.placeOf(ctx, doc, got.From, got.To)}, nil
@@ -87,7 +104,8 @@ type answer struct {
 
 // askInTurn lets an org have one text at a time with the detector, which reads
 // one at a time itself. Otherwise an org with many long texts would keep the
-// others out. Waiting takes from the time to read.
+// others out. A few such orgs together still can. Waiting takes from the time
+// to read.
 func (s *Service) askInTurn(ctx context.Context, orgID int64, text string) (answer, error) {
 	outOfTime := answer{Windows: 1}
 	end := time.Now().Add(s.maxScan)
@@ -105,35 +123,62 @@ func (s *Service) askInTurn(ctx context.Context, orgID int64, text string) (answ
 		return outOfTime, nil
 	}
 	budget := time.Until(end).Milliseconds()
-	if budget <= 0 {
+	if budget <= 0 || s.outage.paused() {
 		return outOfTime, nil
 	}
 
 	return s.ask(ctx, text, budget)
 }
 
+// outage remembers how often in a row the detector didn't answer.
+type outage struct {
+	mu       sync.Mutex
+	failures int
+	until    time.Time
+}
+
+func (o *outage) paused() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return time.Now().Before(o.until)
+}
+
+func (o *outage) record(answered bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if answered {
+		o.failures = 0
+		return
+	}
+	if o.failures++; o.failures >= maxFailures {
+		o.until = time.Now().Add(pauseTime)
+	}
+}
+
 func (s *Service) ask(ctx context.Context, text string, budget int64) (answer, error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(budget)*time.Millisecond+scanGrace)
+	askCtx, cancel := context.WithTimeout(ctx, time.Duration(budget)*time.Millisecond+scanGrace)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/score?budget=%dms", s.detectorURL, budget), strings.NewReader(text))
+	req, err := http.NewRequestWithContext(askCtx, http.MethodPost, fmt.Sprintf("%s/score?budget=%dms", s.detectorURL, budget), strings.NewReader(text))
 	if err != nil {
 		return answer{}, err
 	}
 	req.Header.Set("Content-Type", "text/plain; charset=utf-8")
 	resp, err := s.detector.Do(req)
+	if ctx.Err() == nil { // Else the agent left, which says nothing about the detector.
+		s.outage.record(err == nil)
+	}
 	if err != nil {
 		return answer{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	// Also 413: the text of a result can be a little longer than the detector takes.
 	if resp.StatusCode != http.StatusOK {
 		return answer{}, fmt.Errorf("HTTP %d for %d bytes", resp.StatusCode, len(text))
 	}
-	var got answer
+	got := answer{Score: -1} // An answer without a score must not pass for a harmless one.
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<10)).Decode(&got); err != nil {
 		return answer{}, errors.New("the answer can't be read")
 	}
-	if got.Score < 0 || got.Score > 1 || got.Read < 0 || got.Windows < 1 || got.Read > got.Windows ||
+	if got.Score < 0 || got.Score > 1 || got.Score > 0 && got.Read == 0 || got.Read < 0 || got.Windows < 1 || got.Read > got.Windows ||
 		got.From < 0 || got.From > got.To || got.To > len(text) {
 		return answer{}, errors.New("the answer makes no sense")
 	}
@@ -161,7 +206,7 @@ func checkDetectorURL(address string) error {
 		return nil
 	}
 	// The error leaves the address out, because it can hold a password.
-	if u, err := url.Parse(address); err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" || u.RawQuery != "" {
+	if u, err := url.Parse(address); err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
 		return errors.New("security: the detector's address must look like http://detector:8080")
 	}
 

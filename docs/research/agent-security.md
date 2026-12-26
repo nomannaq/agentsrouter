@@ -165,8 +165,7 @@ an attack (see below), so only the first half was measured with the detector as 
 
 **Connected on 2026-12-26.** One long text keeps the detector busy for its whole 3 seconds, so each workspace has one text at a time
 with it. In a test with the real model one workspace sent eight long texts at once, and a short attack from another one was still
-flagged, after 2.7 seconds. All eight long ones were `unscanned`. So is every answer but a full read, also a 413: our text of a
-result can be a little longer than 1 MiB. The request has its own time limit of half a second more, because tokenizing can't be
+flagged, after 2.7 seconds. All eight long ones were `unscanned`. So is every answer but a full read. The request has its own time limit of half a second more, because tokenizing can't be
 stopped. Give the server 4 GB of memory: with 2.5 GB, two texts of 1 MiB in short lines ended it.
 
 ## From the brainstorm

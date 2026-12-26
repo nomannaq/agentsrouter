@@ -167,15 +167,30 @@ func TestFlaggedResultsComeWithAWarning(t *testing.T) {
 		t.Errorf("with a secret: got headers %v", res.Header)
 	}
 
-	// Turned off, nothing is sent to the detector.
-	before := asked.Load()
+	// Without the removal of secrets results are still checked.
 	admin := join(t, f.client, f.orgID, accounts.RoleAdmin)
 	asAdmin := f.client.NewBrowser().ActingAs(&admin)
+	body = answer
+	asAdmin.PatchJSON("/settings", settings("false", "true"))
+	if res := f.post(toolPath, `{"q":"a"}`); res.Header.Get("X-AR-Secrets") != "unchecked" || res.Header.Get("X-AR-Guard") != "flagged" {
+		t.Errorf("only warnings on: got headers %v", res.Header)
+	}
+
+	// Turned off, nothing is sent to the detector.
+	before := asked.Load()
 	asAdmin.PatchJSON("/settings", settings("true", "false"))
 	asAdmin.Get("/settings").AssertProp("warn_injection", false).AssertProp("remove_secrets", true)
 	asAdmin.Get("/audit").AssertProp("events.0.action", "injection_warning.disabled")
 	if got := f.mcpTool(t, newestMCP, "call_tool", call); len(got.Content) != 1 || got.Meta["agentsrouter.io/guard"] != "unscanned" || asked.Load() != before {
 		t.Errorf("turned off: got %+v, asked %d times", got, asked.Load()-before)
+	}
+
+	// A detector that is down never costs a result.
+	asAdmin.PatchJSON("/settings", settings("true", "true"))
+	asAdmin.Get("/settings").AssertProp("has_detector", true)
+	detector.Close()
+	if res := f.post(toolPath, `{"q":"a"}`); res.Body != answer || res.Header.Get("X-AR-Guard") != "unscanned" {
+		t.Errorf("detector down: got %s, headers %v", res.Body, res.Header)
 	}
 }
 
@@ -185,7 +200,8 @@ func TestTurningSecretRemovalOffAndOn(t *testing.T) {
 	as := client.NewBrowser().ActingAs(&owner)
 	on := settings("true", "true")
 
-	as.Get("/settings").AssertProp("remove_secrets", true).AssertProp("can_manage_security", true)
+	as.Get("/settings").AssertProp("remove_secrets", true).AssertProp("can_manage_security", true).AssertProp("has_detector", false)
+	as.Get("/security").AssertProp("has_detector", false)
 	as.PatchJSON("/settings", on)
 	// Another form, or an old one, must not turn anything off.
 	as.PatchJSON("/settings", map[string]any{}).AssertUnprocessable()
