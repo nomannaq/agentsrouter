@@ -493,6 +493,15 @@ func TestConnectedAgents(t *testing.T) {
 	}
 	toolFixture{client: client, token: tokens.AccessToken}.assertMCPError(t, map[string]any{"tool": "exa/search"}, "describe_tool",
 		"tool_not_allowed: This agent may not use this kind of tool. An owner or admin of the workspace can change that: "+testAppURL+"/keys/agents")
+	if err := tests.Accounts(t).LimitKey(client.Context(), orgID, owner.ID, page.Prop[int64]("agents.0.id"), nil); err != nil {
+		t.Fatal(err)
+	}
+	as.Get("/keys/agents")
+	as.PatchJSON(fmt.Sprintf("/keys/%d/sites", page.Prop[int64]("agents.0.id")), map[string]any{"reach": "listed", "sites": "example.com"}).AssertRedirect("/keys/agents")
+	as.Get("/keys/agents").AssertProp("agents.0.sites.0", "example.com")
+	toolFixture{client: client, token: tokens.AccessToken}.assertMCPError(t, map[string]any{"tool": "emailable/verify", "arguments": map[string]string{"email": "ann@evil.com"}}, "call_tool",
+		"site_not_allowed: This agent may use this tool only with certain sites, and evil.com isn't one of them. "+
+			"The tool's details list them, and an owner or admin of the workspace can change them: "+testAppURL+"/keys/agents")
 
 	as.Get("/onboarding/key").AssertOK().AssertPropCount("agents", 1)
 	as.Delete(path).AssertRedirect("/keys/agents").AssertFlash("status", "Agent disconnected.").AssertPropCount("agents", 0)

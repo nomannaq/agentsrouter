@@ -26,7 +26,7 @@ tools:
     guard: scan
     exit: true
     params:
-      - { name: url, type: string, required: true, max_length: 500, description: LinkedIn profile URL }
+      - { name: url, type: string, address: page, required: true, max_length: 500, description: LinkedIn profile URL }
     example: { url: "https://www.linkedin.com/in/janedoe" }
     pricing:
       source: https://www.icypeas.com/pricing

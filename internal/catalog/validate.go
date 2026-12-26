@@ -276,6 +276,9 @@ func (v *problems) tool(t Tool, now time.Time) {
 		v.add("unknown guard")
 	}
 	params := v.params(t.Params)
+	if !t.Exit && slices.ContainsFunc(t.Params, namesSite) {
+		v.add("address requires exit")
+	}
 	v.path(t.Path, params)
 	if _, err := t.exampleArgs(); err != nil {
 		v.add("invalid example: %v", err)
@@ -354,6 +357,15 @@ func (v *problems) param(p Param) {
 	}
 	if p.Type != ParamObject && p.Properties != nil {
 		v.add("%s: properties require object", p.Name)
+	}
+	switch p.Address {
+	case "":
+	case AddressPage, AddressEmail, AddressDomain:
+		if p.Type != ParamString || p.Enum != nil {
+			v.add("%s: address requires a string without enum", p.Name)
+		}
+	default:
+		v.add("%s: unknown address", p.Name)
 	}
 	switch p.Type {
 	case ParamString:

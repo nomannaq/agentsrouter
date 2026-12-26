@@ -62,7 +62,7 @@ tools:
     guard: scan
     exit: true
     params:
-      - { name: url, type: string, required: true, max_length: 500, description: Video URL }
+      - { name: url, type: string, address: page, required: true, max_length: 500, description: Video URL }
       - { name: language, type: string, max_length: 2, description: Two-letter language code }
     example: { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }
     pricing:

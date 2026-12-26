@@ -35,6 +35,8 @@ type listedAgent struct {
 	// Only holds the kinds of tools it may use. Empty means every tool: Inertia
 	// sends nil as [], and a choice is never empty.
 	Only []catalog.Category `json:"only"`
+	// Sites holds the only sites it may send data to. Empty means every site, as above.
+	Sites []string `json:"sites"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -101,7 +103,7 @@ func list(rows []accounts.Key) []listedAgent {
 		}
 		agents = append(agents, listedAgent{
 			ID: row.ID, Name: row.Name, Host: host(row.ClientID), OwnerName: row.CreatedByName,
-			CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt, Only: row.Only,
+			CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt, Only: row.Only, Sites: row.Sites,
 		})
 	}
 

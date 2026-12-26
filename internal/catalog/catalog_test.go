@@ -530,7 +530,8 @@ func TestProviderLookup(t *testing.T) {
 
 // TestExits fails for a tool that takes an address or a message until someone
 // decides whether it can carry data out: mark it exit in its YAML, or say here
-// why it can't.
+// why it can't. In an exit tool, each input that holds an address must be marked
+// with its kind, or a key that is limited to some sites could send data elsewhere.
 func TestExits(t *testing.T) {
 	const filter = "only narrows a search, so nobody visits it"
 	harmless := map[string]string{
@@ -539,6 +540,10 @@ func TestExits(t *testing.T) {
 		"search1api/search": filter,
 		"tinyfish/search":   filter,
 		"valyu/search":      filter,
+
+		"aiark/export-person id":              "a number of theirs",
+		"aiark/mobile-phone name":             "someone's name",
+		"hunter/email-finder linkedin_handle": "a name on LinkedIn",
 	}
 	address := regexp.MustCompile(`(?i)url|link|domain|e-?mail|site|host|web ?page|webhook|callback|recipient|message|^to$`)
 	var takesAddress func(p Param) bool
@@ -546,15 +551,32 @@ func TestExits(t *testing.T) {
 		return address.MatchString(p.Name) || address.MatchString(p.Description) ||
 			p.Items != nil && takesAddress(*p.Items) || slices.ContainsFunc(p.Properties, takesAddress)
 	}
+	unused := maps.Clone(harmless)
 	for _, match := range embedded(t).Search(Filter{}) {
 		name := match.Provider.ID + "/" + match.Tool.ID
-		takes, reason := slices.ContainsFunc(match.Tool.Params, takesAddress), harmless[name]
-		if takes && !match.Tool.Exit && reason == "" {
-			t.Errorf("%s takes an address or a message: can it carry data out?", name)
+		if !match.Tool.Exit {
+			if slices.ContainsFunc(match.Tool.Params, takesAddress) && harmless[name] == "" {
+				t.Errorf("%s takes an address or a message: can it carry data out?", name)
+			}
+			delete(unused, name)
+			continue
 		}
-		if reason != "" && (match.Tool.Exit || !takes) {
-			t.Errorf("%s doesn't need a reason anymore", name)
+		if !slices.ContainsFunc(match.Tool.Params, namesSite) {
+			t.Errorf("%s has no input marked as an address, so a key limited to some sites can never call it", name)
 		}
+		for _, p := range match.Tool.Params {
+			if p.Type == ParamInteger || p.Type == ParamBoolean || p.Enum != nil || namesSite(p) || !takesAddress(p) {
+				continue
+			}
+			input := name + " " + p.Name
+			if harmless[input] == "" {
+				t.Errorf("%s may hold an address: mark which kind", input)
+			}
+			delete(unused, input)
+		}
+	}
+	for name := range unused {
+		t.Errorf("%s doesn't need a reason anymore", name)
 	}
 }
 

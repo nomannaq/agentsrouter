@@ -27,7 +27,7 @@ Green is built, grey is planned, orange is an open decision. The source is an Er
 1. The agent sends a request to `/v1`, over REST or MCP. Cloudflare passes it on.
 2. `api.Key` finds the org for the key or access token, and the throttle counts it.
 3. The handler calls `relay.Forward`.
-4. `relay` resolves the tool in the catalog, checks that the key may use it, and refuses the call if `security` finds a secret in its input. Then it reserves the maximum price in `billing`, picks a credential from `accounts`, and has `injectors` add it.
+4. `relay` resolves the tool in the catalog, checks that the key may use it and with these sites, and refuses the call if `security` finds a secret in its input. Then it reserves the maximum price in `billing`, picks a credential from `accounts`, and has `injectors` add it.
 5. `relay` forwards the call to the provider.
 6. `security` removes secrets from the result, after its price is worked out. Then the detector reads it, for about 3 seconds at most, and the agent gets a warning if it may hold instructions.
 7. `billing` settles the actual price and releases the rest.

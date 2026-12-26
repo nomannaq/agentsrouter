@@ -141,6 +141,16 @@ const (
 	ParamObject  ParamType = "object"
 )
 
+// AddressKind says how an input names the site that a call goes to. Every such
+// input of a tool with Exit has one, so that a key can be limited to some sites.
+type AddressKind string
+
+const (
+	AddressPage   AddressKind = "page"   // a full http or https address
+	AddressEmail  AddressKind = "email"  // an email address, whose site is its domain
+	AddressDomain AddressKind = "domain" // a domain name alone
+)
+
 type Provider struct {
 	ID               string
 	Name             string
@@ -231,6 +241,8 @@ type Param struct {
 	Max         *int64
 	MaxLength   *int `yaml:"max_length"`
 	Default     any
+	// Address is set for a string that names a site. For a list it is set on Items.
+	Address AddressKind
 	// Items describes each element of an array; MinItems and MaxItems bound its length.
 	Items    *Param
 	MinItems *int `yaml:"min_items"`

@@ -114,6 +114,8 @@ func CallProblem(ctx context.Context, err error, provider, tool string) (Problem
 			Message: connectMessage(ctx, provider) + connectURL(ctx, provider, tool)}, true
 	case errors.Is(err, relay.ErrToolNotAllowed):
 		return Problem{Status: http.StatusForbidden, Code: "tool_not_allowed", Message: notAllowedMessage(ctx, err)}, true
+	case errors.Is(err, relay.ErrSiteNotAllowed):
+		return Problem{Status: http.StatusForbidden, Code: "site_not_allowed", Message: siteMessage(ctx, err)}, true
 	case errors.Is(err, relay.ErrSecretInInput):
 		return Problem{Status: http.StatusUnprocessableEntity, Code: "secret_in_input", Message: secretMessage(ctx, err)}, true
 	case errors.Is(err, relay.ErrBudgetExceeded):
@@ -161,6 +163,28 @@ func notAllowedMessage(ctx context.Context, err error) string {
 	}
 
 	return fmt.Sprintf("This %s may not use this kind of tool. An owner or admin of the workspace can change that: %s%s", key, dashboard, page)
+}
+
+// siteMessage says which site a key may not reach, and who can change its list.
+func siteMessage(ctx context.Context, err error) string {
+	key, page := "API key", "/keys"
+	var refused *relay.SiteNotAllowedError
+	if errors.As(err, &refused) && refused.App {
+		key, page = "agent", "/keys/agents"
+	}
+	why := "and this call names none of them"
+	switch {
+	case refused == nil:
+	case refused.Site != "":
+		why = "and " + refused.Site + " isn't one of them"
+	case refused.Input != "":
+		why = "and we can't tell which one the input " + refused.Input + " names. Give a plain address, " +
+			"such as https://example.com/page, name@example.com or example.com, as the input asks for, " +
+			"with other alphabets as xn--"
+	}
+
+	return fmt.Sprintf("This %s may use this tool only with certain sites, %s. "+
+		"The tool's details list them, and an owner or admin of the workspace can change them: %s%s", key, why, config.From(ctx).App.URL, page)
 }
 
 // secretMessage says which input holds a secret and of what kind, never the secret.

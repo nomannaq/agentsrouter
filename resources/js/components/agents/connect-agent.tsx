@@ -19,6 +19,8 @@ export type ConnectedAgent = {
     last_used_at: string | null;
     /** The kinds of tools it may use. Empty for every tool. */
     only: string[];
+    /** The only sites it may send data to. Empty for every site. */
+    sites: string[];
 };
 
 // Works before any provider is connected.

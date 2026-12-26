@@ -11,7 +11,7 @@ ourselves, so an agent can't skip these checks for the tools it reaches through 
 |---|---|---|---|
 | Before the call | May this key use this tool? | Rule | Built |
 | Before the call | May a key that reads private data send data out? | Rule | Built, as yes or no |
-| Before the call | Which sites may it send to? | Rule | Proposed |
+| Before the call | Which sites may it send to? | Rule | Built, as a list per key |
 | Before the call | Does the input hold a secret? | Rule | Built, uses the same scanner as redaction |
 | After the call | Remove secrets from the result | Rule | Proposed, **first** |
 | After the call | Show hidden characters for what they are | Rule | Proposed, first |
@@ -193,7 +193,7 @@ unless the server is trusted [7], so an owner would have to label each tool.
 
 ## Order of work
 1. **Redaction:** read results, remove secrets, record findings, show them on the Security page.
-2. **Way out:** refuse input that holds a secret (built), and a list of allowed sites per key.
+2. **Way out:** refuse input that holds a secret, and a list of allowed sites per key. Built on 2026-12-26.
 3. **Test Wolf** on web pages, search results and German, French and Spanish text. Keep that as `make eval-security`. Done on 2026-12-26.
 4. **Wolf in production,** warning only. Built on 2026-12-26; it still needs a server in the EU.
 5. **Customers' own MCP servers:** research, then a plan.

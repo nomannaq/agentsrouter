@@ -52,6 +52,9 @@ type Detail struct {
 	TimeoutSeconds int                 `json:"timeout_seconds"`
 	InputSchema    catalog.Schema      `json:"input_schema"`
 	Example        map[string]any      `json:"example"`
+	// AllowedSites is set when this API key may use the tool only with these sites
+	// and the ones under them.
+	AllowedSites []string `json:"allowed_sites,omitempty"`
 }
 
 // Index lists the tools that agents can call, best match first when searching.
@@ -128,7 +131,13 @@ func Describe(ctx context.Context, provider, tool string) (Detail, error) {
 		return Detail{}, err
 	}
 
+	var sites []string
+	if match.Tool.Exit {
+		sites = rules.Sites
+	}
+
 	return Detail{
+		AllowedSites:   sites,
 		Tool:           described,
 		PriceLines:     match.Tool.Pricing.Price,
 		TimeoutSeconds: int(match.Tool.Timeout.Seconds()),
