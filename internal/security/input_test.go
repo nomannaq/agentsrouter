@@ -54,6 +54,7 @@ func TestSecretsInInputs(t *testing.T) {
 		},
 		"token called a cursor in an address": {`{"url":"https://a.example/?cursor=` + signed + `"}`, "jwt", "/url"},
 		"token called a cursor in a text":     {`{"q":"nextCursor: ` + signed + `"}`, "jwt", "/q"},
+		"token called a cursor in a list":     {`{"q":["cursor=","` + signed + `"]}`, "jwt", "/q/1"},
 		"token in another parameter":          {`{"q":"` + signed + `"}`, "jwt", "/q"},
 		"known key in a curl command": {
 			`{"q":"curl -H 'Authorization: Bearer ` + githubKey + `' https://a.example"}`, "github-pat", "/q",
@@ -82,6 +83,7 @@ func TestHarmlessInputs(t *testing.T) {
 		"page cursor":    `{"cursor":"` + signed + `"}`,
 		"page token":     `{"next_token":"` + signed + `","q":"a+b%20c"}`,
 		"AWS key ID":     `{"url":"https://a.example/f?X-Amz-Credential=` + awsID + `%2F20261226%2Feu-west-1%2Fs3%2Faws4_request"}`,
+		"a long input":   `{"q":"` + strings.Repeat("word ", 300_000) + `"}`, // more than a result may have
 		"several inputs": `{"urls":["https://a.example/a","https://a.example/b"],"mode":"fast"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -93,7 +95,7 @@ func TestHarmlessInputs(t *testing.T) {
 }
 
 func TestInputFindingsHaveTheSureOneFirst(t *testing.T) {
-	for _, guess := range []string{`curl -H 'Authorization: Bearer YOUR_API_KEY_123' https://a.example`, "heroku addon: 01234567-89ab-cdef-0123-456789abcdef"} {
+	for _, guess := range []string{`curl -H 'Authorization: Bearer YOUR_API_KEY_123' https://a.example`, `curl -u 'demo:YOUR_PASSWORD_123' https://a.example`, "heroku addon: 01234567-89ab-cdef-0123-456789abcdef"} {
 		if got := checkInput(t, `{"q":"`+guess+`"}`); got.Secret || len(got.Findings) != 1 || got.Findings[0].Removed || got.Findings[0].Confidence != ConfidenceMedium {
 			t.Errorf("%s: got %+v, want it only reported", guess, got)
 		}

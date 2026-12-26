@@ -165,7 +165,7 @@ func (d document) occurrences(f report.Finding, value string, start, end int) []
 		at += start
 		start = at + len(value)
 		places := d.locate(at, start)
-		if slices.Contains(jwtRules, f.RuleID) && cursorName.MatchString(d.visible[max(0, at-64):at]) && (!d.input || d.whole(places)) {
+		if slices.Contains(jwtRules, f.RuleID) && cursorName.MatchString(d.visible[max(0, at-64):at]) && (!d.input || d.wholeValue(places)) {
 			continue
 		}
 		for _, m := range places {
@@ -177,9 +177,14 @@ func (d document) occurrences(f report.Finding, value string, start, end int) []
 	}
 }
 
-// whole reports whether a match is all of one string.
-func (d document) whole(places []match) bool {
-	return len(places) == 1 && places[0].from == 0 && places[0].to == len(d.pieces[places[0].piece].text)
+// wholeValue reports whether a match is all of a string that stands after its
+// name, and not after another string in a list.
+func (d document) wholeValue(places []match) bool {
+	if len(places) != 1 {
+		return false
+	}
+	m := places[0]
+	return m.piece > 0 && d.pieces[m.piece-1].name && m.from == 0 && m.to == len(d.pieces[m.piece].text)
 }
 
 func (m match) secret() bool { return m.rule != ruleHidden }
