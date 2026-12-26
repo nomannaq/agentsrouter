@@ -39,6 +39,7 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("Settings", inertia.Props{
 		"org_name":            name,
 		"can_rename":          can,
+		"refuse_secrets":      checks.RefuseSecrets,
 		"remove_secrets":      checks.RemoveSecrets,
 		"warn_injection":      checks.WarnInjection,
 		"has_detector":        services.From(r).Security.HasDetector(),
@@ -46,18 +47,19 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
-// SecurityForm says how tool results are checked. A form without one of the
+// SecurityForm says how calls and their results are checked. A form without one of the
 // fields is refused, so that it can't turn anything off by mistake.
 type SecurityForm struct {
+	RefuseSecrets bool `json:"refuse_secrets"`
 	RemoveSecrets bool `json:"remove_secrets"`
 	WarnInjection bool `json:"warn_injection"`
 }
 
 func (f *SecurityForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.RemoveSecrets, rule.Present), rule.Field(&f.WarnInjection, rule.Present))
+	return validation.For(f, rule.Field(&f.RefuseSecrets, rule.Present), rule.Field(&f.RemoveSecrets, rule.Present), rule.Field(&f.WarnInjection, rule.Present))
 }
 
-// Update changes how the current organisation's tool results are checked.
+// Update changes how the current organisation's calls and their results are checked.
 func Update(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, policies.ManageSecurity()); err != nil {
 		return web.Fail(err)

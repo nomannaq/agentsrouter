@@ -26,7 +26,7 @@ type refusedUse struct {
 	LastSeenAt  time.Time          `json:"last_seen_at"`
 }
 
-// finding is something found in the result of a call.
+// finding is something found in the input or the result of a call.
 type finding struct {
 	CallID    int64     `json:"call_id"`
 	CreatedAt time.Time `json:"created_at"`
@@ -35,9 +35,11 @@ type finding struct {
 	ProviderName string `json:"provider_name"`
 	ToolName     string `json:"tool_name"`
 	Rule         string `json:"rule"`
-	// Place is where in the result, and empty when it isn't JSON.
-	Place   string `json:"place"`
-	Removed bool   `json:"removed"`
+	// Place is where in the input or the result, and empty when that isn't JSON.
+	Place string `json:"place"`
+	// Removed says that the call was refused when InInput is true.
+	Removed bool `json:"removed"`
+	InInput bool `json:"in_input"`
 }
 
 // Index shows flagged results to everyone, as Activity does, and its other lists
@@ -100,7 +102,7 @@ func listFindings(found []relay.RecordedFinding, keys []accounts.Key, tools *cat
 	for _, f := range found {
 		row := finding{
 			CallID: f.CallID, CreatedAt: f.CreatedAt, ProviderName: f.ProviderID, ToolName: f.ToolID,
-			Rule: f.Rule, Place: f.Place, Removed: f.Removed,
+			Rule: f.Rule, Place: f.Place, Removed: f.Removed, InInput: f.InInput,
 		}
 		if f.APIKeyID != nil {
 			row.KeyName = names[*f.APIKeyID]

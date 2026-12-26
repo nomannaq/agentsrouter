@@ -45,6 +45,8 @@ const (
 	AuditAccountUnlinked     AuditAction = "account.unlinked"
 	AuditSecretRemovalOn     AuditAction = "secret_removal.enabled"
 	AuditSecretRemovalOff    AuditAction = "secret_removal.disabled"
+	AuditSecretRefusalOn     AuditAction = "secret_refusal.enabled"
+	AuditSecretRefusalOff    AuditAction = "secret_refusal.disabled"
 	AuditInjectionWarningOn  AuditAction = "injection_warning.enabled"
 	AuditInjectionWarningOff AuditAction = "injection_warning.disabled"
 )
@@ -110,6 +112,10 @@ func ParseAuditAction(s string) (AuditAction, error) {
 		return AuditSecretRemovalOn, nil
 	case AuditSecretRemovalOff:
 		return AuditSecretRemovalOff, nil
+	case AuditSecretRefusalOn:
+		return AuditSecretRefusalOn, nil
+	case AuditSecretRefusalOff:
+		return AuditSecretRefusalOff, nil
 	case AuditInjectionWarningOn:
 		return AuditInjectionWarningOn, nil
 	case AuditInjectionWarningOff:
@@ -331,6 +337,15 @@ func (s *Service) RecordSecretRemoval(ctx context.Context, orgID, actorID int64,
 	}
 
 	return s.recordSetting(ctx, orgID, actorID, AuditSecretRemovalOff)
+}
+
+// RecordSecretRefusal does the same for refusing calls with a secret in their input.
+func (s *Service) RecordSecretRefusal(ctx context.Context, orgID, actorID int64, on bool) error {
+	if on {
+		return s.recordSetting(ctx, orgID, actorID, AuditSecretRefusalOn)
+	}
+
+	return s.recordSetting(ctx, orgID, actorID, AuditSecretRefusalOff)
 }
 
 // RecordInjectionWarning does the same for the warnings about instructions in results.

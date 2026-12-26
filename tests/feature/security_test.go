@@ -113,7 +113,53 @@ func TestSecretsInResultsAreRemovedAndShown(t *testing.T) {
 }
 
 func settings(removeSecrets, warnInjection string) map[string]any {
-	return map[string]any{"remove_secrets": removeSecrets, "warn_injection": warnInjection}
+	return map[string]any{"refuse_secrets": "true", "remove_secrets": removeSecrets, "warn_injection": warnInjection}
+}
+
+func TestSecretsInInputsAreRefusedAndShown(t *testing.T) {
+	f := newToolFixture(t)
+	key := "ghp_" + strings.Repeat("a1B2c3D4e", 4) // Made up.
+	var sent atomic.Int32
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sent.Add(1)
+		_, _ = io.WriteString(w, `{"items":[]}`)
+	}))
+	t.Cleanup(upstream.Close)
+	f.useProvider(toolProvider(), upstream, toolCredentials(f.credential))
+	body := `{"q":"https://a.example/?k=` + key + `"}`
+	message := "The input at /q holds a secret (github-pat), so the call wasn't sent. Leave it out. " +
+		"If it isn't a secret, an owner or admin of the workspace can turn this check off: http://localhost/settings"
+
+	res := f.post(toolPath, body).AssertStatus(http.StatusUnprocessableEntity).
+		AssertJSONPath("error.code", "secret_in_input").AssertJSONPath("error.message", message)
+	callID := res.Header.Get("X-AR-Call-ID")
+	f.assertMCPError(t, map[string]any{"tool": "demo/search", "arguments": map[string]string{"q": key}}, "call_tool", "secret_in_input: "+message)
+	if sent.Load() != 0 {
+		t.Errorf("the provider got %d calls, want none", sent.Load())
+	}
+
+	admin := join(t, f.client, f.orgID, accounts.RoleAdmin)
+	asAdmin := f.client.NewBrowser().ActingAs(&admin)
+	asAdmin.Get("/security").AssertPropCount("findings", 2).AssertProp("findings.0.rule", "github-pat").AssertProp("findings.0.place", "/q").
+		AssertProp("findings.0.in_input", true).AssertProp("findings.0.removed", true).AssertDontSee(key)
+	asAdmin.Get("/activity?call="+callID).AssertProp("call.outcome", "secret_in_input").AssertProp("call.counted_micro", 0).AssertDontSee(key)
+	member := join(t, f.client, f.orgID, accounts.RoleMember)
+	f.client.NewBrowser().ActingAs(&member).Get("/security").AssertPropCount("findings", 0)
+	outsider, _ := tests.VerifiedUser(t, f.client)
+	f.client.NewBrowser().ActingAs(&outsider).Get("/security").AssertPropCount("findings", 0)
+
+	// Someone turns it off, and the call goes through.
+	off := settings("true", "true")
+	off["refuse_secrets"] = "false"
+	asAdmin.PatchJSON("/settings", off)
+	asAdmin.Get("/settings").AssertProp("refuse_secrets", false).AssertProp("remove_secrets", true)
+	asAdmin.Get("/audit").AssertProp("events.0.action", "secret_refusal.disabled")
+	f.post(toolPath, body).AssertOK()
+	if sent.Load() != 1 {
+		t.Errorf("turned off: the provider got %d calls, want 1", sent.Load())
+	}
+	asAdmin.PatchJSON("/settings", settings("true", "true"))
+	asAdmin.Get("/audit").AssertProp("events.0.action", "secret_refusal.enabled")
 }
 
 func TestFlaggedResultsComeWithAWarning(t *testing.T) {
@@ -206,7 +252,7 @@ func TestTurningSecretRemovalOffAndOn(t *testing.T) {
 	as.PatchJSON("/settings", on)
 	// Another form, or an old one, must not turn anything off.
 	as.PatchJSON("/settings", map[string]any{}).AssertUnprocessable()
-	as.PatchJSON("/settings", map[string]any{"remove_secrets": "true"}).AssertUnprocessable()
+	as.PatchJSON("/settings", map[string]any{"remove_secrets": "true", "warn_injection": "true"}).AssertUnprocessable()
 	as.Get("/audit").AssertPropCount("events", 1) // Nothing changed.
 	as.PatchJSON("/settings", settings("false", "true"))
 	as.PatchJSON("/settings", settings("false", "true"))

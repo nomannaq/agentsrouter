@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/spinner';
 type Props = {
     org_name: string;
     can_rename: boolean;
+    refuse_secrets: boolean;
     remove_secrets: boolean;
     warn_injection: boolean;
     has_detector: boolean;
@@ -19,6 +20,7 @@ type Props = {
 export default function Settings({
     org_name,
     can_rename,
+    refuse_secrets,
     remove_secrets,
     warn_injection,
     has_detector,
@@ -58,10 +60,14 @@ export default function Settings({
             </section>
             <section className="grid gap-4">
                 <div className="grid gap-1">
-                    <h2 className="text-sm font-medium">Tool results</h2>
+                    <h2 className="text-sm font-medium">Tool calls</h2>
                     <p className="text-sm text-muted-foreground">
-                        Results can contain API keys and other secrets that someone left on a page. Your agents don’t
-                        need them. This also removes hidden text, and lists what we find under Security.
+                        A tricked agent can try to send your API keys and other secrets out through a tool. We refuse
+                        calls when we’re sure they contain one, before anything is sent.
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                        Results can also contain secrets that someone left on a page. Your agents don’t need them. This
+                        also removes hidden text. We list what we find under Security.
                     </p>
                     <p className="text-sm text-muted-foreground">
                         A page can also hold instructions written to trick an agent. We can’t catch all of them, so we
@@ -75,6 +81,15 @@ export default function Settings({
                     <Form action="/settings" method="patch" className="grid gap-4">
                         {({ processing }) => (
                             <>
+                                <Label>
+                                    <Checkbox
+                                        name="refuse_secrets"
+                                        value="true"
+                                        uncheckedValue="false"
+                                        defaultChecked={refuse_secrets}
+                                    />
+                                    Refuse calls that contain secrets
+                                </Label>
                                 <Label>
                                     <Checkbox
                                         name="remove_secrets"
@@ -102,9 +117,10 @@ export default function Settings({
                     </Form>
                 ) : (
                     <p className="text-sm">
-                        {remove_secrets
-                            ? 'Secrets are removed from results.'
-                            : 'Secrets are not removed from results.'}{' '}
+                        {refuse_secrets
+                            ? 'Calls that contain secrets are refused.'
+                            : 'Calls that contain secrets are not refused.'}{' '}
+                        {remove_secrets ? 'Secrets are removed from results.' : 'Secrets are not removed from results.'}{' '}
                         {warn_injection && has_detector
                             ? 'Agents are warned about instructions in results.'
                             : 'Agents are not warned about instructions in results.'}

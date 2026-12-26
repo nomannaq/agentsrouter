@@ -19,7 +19,8 @@ export type Call = {
         | 'undecodable'
         | 'no_provider_key'
         | 'over_budget'
-        | 'not_allowed';
+        | 'not_allowed'
+        | 'secret_in_input';
     /** The provider's HTTP status, or null when it never answered. */
     status: number | null;
     duration_ms: number;
@@ -54,6 +55,10 @@ const reasons: Record<Exclude<Call['outcome'], 'completed'>, { short: string; lo
         short: 'Not allowed',
         long: 'This agent or key may not use this tool, so the call wasn’t sent. Change its tools under Keys & Agents. If it can read someone’s account, that person decides under Apps whether it may also send data out.',
     },
+    secret_in_input: {
+        short: 'Secret in the input',
+        long: 'The input held a secret, such as an API key, so the call wasn’t sent. Owners and admins see which kind, and where, under Security. They can turn this check off in Settings.',
+    },
 };
 
 /** The id of a call's row, which its panel grows out of. */
@@ -61,7 +66,7 @@ export const callRowId = (id: number) => `call-${id}`;
 
 /** We turned the call away ourselves, before sending it. */
 export function refused({ outcome }: Call) {
-    return outcome === 'no_provider_key' || outcome === 'over_budget' || outcome === 'not_allowed';
+    return ['no_provider_key', 'over_budget', 'not_allowed', 'secret_in_input'].includes(outcome);
 }
 
 const statusHelp: Record<number, string> = {

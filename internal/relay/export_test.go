@@ -8,7 +8,7 @@ func SetResponseCap(s *Service, cap int64) {
 
 func CallEnumValues() map[string][]string {
 	return map[string][]string{
-		"calls_outcome_check":           {string(outcomeCompleted), string(outcomeTimeout), string(outcomeCanceled), string(outcomeUnreachable), string(outcomeTooLarge), string(outcomeUndecodable), string(outcomeNoProviderKey), string(outcomeOverBudget), string(outcomeNotAllowed)},
+		"calls_outcome_check":           {string(outcomeCompleted), string(outcomeTimeout), string(outcomeCanceled), string(outcomeUnreachable), string(outcomeTooLarge), string(outcomeUndecodable), string(outcomeNoProviderKey), string(outcomeOverBudget), string(outcomeNotAllowed), string(outcomeSecretInInput)},
 		"calls_credential_source_check": {string(credentialOwn), string(credentialOurs)},
 		"calls_guard_action_check":      {string(guardPass), string(guardAnnotate), string(guardRedact), string(guardBlock)},
 		"calls_secrets_status_check":    {string(SecretsClean), string(SecretsRedacted), string(SecretsUnchecked)},

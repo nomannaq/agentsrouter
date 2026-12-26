@@ -24,9 +24,11 @@ type Finding = {
     provider_name: string;
     tool_name: string;
     rule: string;
-    /** Where in the result: a path in its JSON, "header", or empty for other text. */
+    /** Where in the input or the result: a path in its JSON, "header", or empty for other text. */
     place: string;
+    /** For an input it means that the call was refused. */
     removed: boolean;
+    in_input: boolean;
 };
 
 type Props = {
@@ -120,23 +122,28 @@ function Place({ place }: { place: string }) {
     );
 }
 
+function whatWeDid({ in_input, removed }: Finding) {
+    if (in_input) return removed ? 'Refused' : 'Sent';
+    return removed ? 'Removed' : 'Not removed';
+}
+
 function Findings({ findings }: { findings: Finding[] }) {
     return (
         <section aria-labelledby="findings" className="grid gap-3">
             <div className="grid gap-1">
                 <h2 id="findings" className="text-sm font-medium">
-                    Secrets in results
+                    Secrets in calls
                 </h2>
                 <p className="max-w-prose text-sm text-muted-foreground">
-                    API keys, other secrets and hidden text in what tools returned. What we’re sure about, we removed
-                    before your agent got the result. We never keep the secret itself. If one is yours, replace it. You
-                    see the latest 100.
+                    API keys and other secrets in what your agents sent and what tools returned. When we’re sure about
+                    one, we refuse the call, or remove it from the result together with hidden text. We never keep the
+                    secret itself. If one is yours, replace it. You see the latest 100.
                 </p>
             </div>
             {findings.length === 0 ? (
                 <EmptyState
                     title="No secrets found"
-                    description="When a tool result contains an API key or another secret, it will appear here."
+                    description="When a call or its result contains an API key or another secret, it will appear here."
                 />
             ) : (
                 <Table>
@@ -146,6 +153,7 @@ function Findings({ findings }: { findings: Finding[] }) {
                             <TableHead>Tool</TableHead>
                             <TableHead>Key</TableHead>
                             <TableHead>Found</TableHead>
+                            <TableHead>In</TableHead>
                             <TableHead>Place</TableHead>
                             <TableHead>
                                 <span className="sr-only">What we did</span>
@@ -157,9 +165,10 @@ function Findings({ findings }: { findings: Finding[] }) {
                             <TableRow key={`${finding.call_id} ${index}`}>
                                 <FindingCells finding={finding} />
                                 <TableCell className="font-mono">{finding.rule}</TableCell>
+                                <TableCell>{finding.in_input ? 'Input' : 'Result'}</TableCell>
                                 <Place place={finding.place} />
                                 <TableCell className="text-right">
-                                    <Badge variant="outline">{finding.removed ? 'Removed' : 'Not removed'}</Badge>
+                                    <Badge variant="outline">{whatWeDid(finding)}</Badge>
                                 </TableCell>
                             </TableRow>
                         ))}

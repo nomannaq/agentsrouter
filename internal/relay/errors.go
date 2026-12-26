@@ -18,6 +18,7 @@ var (
 	ErrTooManyCalls        = errors.New("too many concurrent calls for one org")
 	ErrNoCredential        = errors.New("no usable provider credential")
 	ErrToolNotAllowed      = errors.New("tool not allowed for this key")
+	ErrSecretInInput       = errors.New("input holds a secret")
 	ErrCredentialRequired  = errors.New("provider credential required")
 	ErrBudgetExceeded      = errors.New("budget exceeded")
 	ErrReservationClosed   = errors.New("reservation is closed")
@@ -63,6 +64,14 @@ type ToolNotAllowedError struct {
 func (e *ToolNotAllowedError) Error() string { return ErrToolNotAllowed.Error() }
 
 func (e *ToolNotAllowedError) Unwrap() error { return ErrToolNotAllowed }
+
+// SecretInInputError says which secret an input holds. Place is a JSON Pointer
+// to it, and empty when the check didn't get to the end.
+type SecretInInputError struct{ Rule, Place string }
+
+func (e *SecretInInputError) Error() string { return ErrSecretInInput.Error() }
+
+func (e *SecretInInputError) Unwrap() error { return ErrSecretInInput }
 
 // InvalidArgsError holds the catalog's client-facing validation message.
 type InvalidArgsError struct{ Detail string }

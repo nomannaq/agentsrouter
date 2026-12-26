@@ -24,6 +24,11 @@ func (s screener) Screen(_ context.Context, _ int64, _ http.Header, body []byte)
 	return relay.Screening(s)
 }
 
+// ScreenInput lets every call through.
+func (screener) ScreenInput(context.Context, int64, []byte) relay.InputScreening {
+	return relay.InputScreening{Finished: true}
+}
+
 func TestScreening(t *testing.T) {
 	const original = `{"results":[1,2],"key":"a-long-secret"}`
 	checksums := []string{"ETag", "Digest", "Content-Digest", "Repr-Digest", "Content-MD5"}

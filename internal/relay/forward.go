@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -47,12 +49,13 @@ type ForwardResponse struct {
 
 // Forward validates and prices a tool call, sends it using the workspace's
 // provider key or the linked account, and records the attempt. It withholds the result if recording fails.
-// It also records a call refused with ErrCredentialRequired or ErrBudgetExceeded.
+// It also records a call refused with ErrToolNotAllowed, ErrSecretInInput,
+// ErrCredentialRequired or ErrBudgetExceeded.
 // The other refusals leave no record: a broken agent could fill the table with them.
 // Errors may wrap ErrToolNotFound, ErrInvalidArgs, ErrUnpriced,
-// ErrCredentialRequired, ErrBudgetExceeded, ErrProviderTimeout, ErrCanceled,
+// ErrToolNotAllowed, ErrSecretInInput, ErrCredentialRequired, ErrBudgetExceeded, ErrProviderTimeout, ErrCanceled,
 // ErrProviderUnreachable, ErrResponseTooLarge, or ErrResponseUndecodable.
-// ErrBusy means the slot, the credential lookup or the budget check timed out
+// ErrBusy means the slot, the check of the input, the credential lookup or the budget check timed out
 // before contacting the provider. ErrTooManyCalls means the org already runs its
 // share of calls.
 func (s *Service) Forward(ctx context.Context, req ForwardRequest) (ForwardResponse, error) {
@@ -97,6 +100,10 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 		return ForwardResponse{}, errors.New("relay: no screener configured")
 	}
 	if err := s.allow(ctx, req, tool, maximum); err != nil {
+		return ForwardResponse{}, err
+	}
+	inInput, err := s.screenInput(ctx, req, tool, args, maximum)
+	if err != nil {
 		return ForwardResponse{}, err
 	}
 	lookupTimeout := s.queryTimeout
@@ -147,7 +154,7 @@ func (s *Service) forward(ctx context.Context, req ForwardRequest, provider cata
 		outcome: outcome, status: resp.Status, duration: duration,
 		pricing: tool.Pricing, maximum: maximum, actual: actual,
 		reservationID: reservationID, counted: budgetCharge(sent.Load(), actual, maximum),
-		secrets: screening.Secrets, guard: screening.Guard, findings: screening.Findings,
+		secrets: screening.Secrets, guard: screening.Guard, findings: slices.Concat(inInput, screening.Findings),
 	})
 	logCall(meterCtx, req, resp, outcome, duration, pricingErr, err)
 	cancelMeter()
@@ -193,6 +200,36 @@ func (s *Service) allow(ctx context.Context, req ForwardRequest, tool catalog.To
 		return busy(ctx, req, "key_rules")
 	}
 	return err
+}
+
+// screenInput refuses a call with a secret in its input, before anything is sent
+// or reserved. It returns what else was found, to record with the call. A call
+// that can't be checked in time is refused too.
+func (s *Service) screenInput(ctx context.Context, req ForwardRequest, tool catalog.Tool, args catalog.Args, maximum money.Micro) ([]Finding, error) {
+	body, err := json.Marshal(args)
+	if err != nil {
+		return nil, err
+	}
+	screening := s.screener.ScreenInput(ctx, req.OrgID, body)
+	for i := range screening.Findings {
+		screening.Findings[i].InInput, screening.Findings[i].Removed = true, screening.Refuse
+	}
+	if screening.Refuse {
+		reason := &SecretInInputError{}
+		if len(screening.Findings) > 0 {
+			reason.Rule, reason.Place = screening.Findings[0].Rule, screening.Findings[0].Place
+		}
+		return nil, s.refuse(ctx, req, Credential{}, call{
+			outcome: outcomeSecretInInput, pricing: tool.Pricing, maximum: maximum, findings: screening.Findings,
+		}, reason)
+	}
+	if ctx.Err() != nil {
+		return nil, ErrCanceled
+	}
+	if !screening.Finished {
+		return nil, busy(ctx, req, "input_screening")
+	}
+	return screening.Findings, nil
 }
 
 // reserve holds the call's maximum price. A budget that can't be checked in

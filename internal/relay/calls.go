@@ -27,16 +27,17 @@ const (
 	outcomeUnreachable outcome = "unreachable"
 	outcomeTooLarge    outcome = "too_large"
 	outcomeUndecodable outcome = "undecodable"
-	// We refused these three before sending anything to the provider.
+	// We refused these before sending anything to the provider.
 	outcomeNoProviderKey outcome = "no_provider_key"
 	outcomeOverBudget    outcome = "over_budget"
 	outcomeNotAllowed    outcome = "not_allowed"
+	outcomeSecretInInput outcome = "secret_in_input"
 )
 
 func parseOutcome(value string) (outcome, error) {
 	switch result := outcome(value); result {
 	case outcomeCompleted, outcomeTimeout, outcomeCanceled, outcomeUnreachable, outcomeTooLarge, outcomeUndecodable,
-		outcomeNoProviderKey, outcomeOverBudget, outcomeNotAllowed:
+		outcomeNoProviderKey, outcomeOverBudget, outcomeNotAllowed, outcomeSecretInInput:
 		return result, nil
 	default:
 		return "", fmt.Errorf("relay: invalid call outcome %q", value)
@@ -139,7 +140,10 @@ func (s *Service) refuse(ctx context.Context, req ForwardRequest, cred Credentia
 	err := orgdb.Transaction(ctx, req.OrgID, func(ctx context.Context) error {
 		var err error
 		id, err = insertCall(ctx, req, cred, record)
-		return err
+		if err != nil {
+			return err
+		}
+		return insertFindings(ctx, req.OrgID, id, record.findings)
 	})
 	if err != nil {
 		slog.ErrorContext(ctx, "record refused call", "org_id", req.OrgID, "key_id", req.APIKeyID,

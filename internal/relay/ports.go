@@ -72,10 +72,15 @@ type Guard struct {
 // RuleInjection is the rule of the finding that a flagged result has.
 const RuleInjection = "prompt-injection"
 
-// Finding is something found in a result: which rule and where, never the text.
+// Finding is something found in a call: which rule and where, never the text.
 type Finding struct {
 	Rule, Confidence, Place string
-	Removed                 bool
+	// Removed says that it was taken out of the result, or that the call was
+	// refused when it is in the input.
+	Removed bool
+	// InInput says that it was in the call's input, and not in its result. The
+	// relay sets it.
+	InInput bool
 }
 
 // Screening is a result as the agent may have it.
@@ -87,10 +92,20 @@ type Screening struct {
 	Findings []Finding
 }
 
-// Screener checks a result before the agent gets it, and may change the values
-// in header. It never fails: what it can't check it returns as SecretsUnchecked
-// and GuardUnscanned.
+// InputScreening says whether a call may be sent. Findings has the ones that
+// a rule is sure about first.
+type InputScreening struct {
+	Refuse bool
+	// Finished is false when not all of the input was checked.
+	Finished bool
+	Findings []Finding
+}
+
+// Screener checks what a call sends and what comes back. Screen checks a result
+// before the agent gets it, and may change the values in header. It never fails:
+// what it can't check it returns as SecretsUnchecked and GuardUnscanned.
 type Screener interface {
+	ScreenInput(ctx context.Context, orgID int64, args []byte) InputScreening
 	Screen(ctx context.Context, orgID int64, header http.Header, body []byte) Screening
 }
 

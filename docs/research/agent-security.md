@@ -12,7 +12,7 @@ ourselves, so an agent can't skip these checks for the tools it reaches through 
 | Before the call | May this key use this tool? | Rule | Built |
 | Before the call | May a key that reads private data send data out? | Rule | Built, as yes or no |
 | Before the call | Which sites may it send to? | Rule | Proposed |
-| Before the call | Does the input hold a secret? | Rule | Proposed, uses the same scanner as redaction |
+| Before the call | Does the input hold a secret? | Rule | Built, uses the same scanner as redaction |
 | After the call | Remove secrets from the result | Rule | Proposed, **first** |
 | After the call | Show hidden characters for what they are | Rule | Proposed, first |
 | After the call | Does the text give the agent orders? | Wolf Defender | Proposed, warns only |
@@ -193,7 +193,7 @@ unless the server is trusted [7], so an owner would have to label each tool.
 
 ## Order of work
 1. **Redaction:** read results, remove secrets, record findings, show them on the Security page.
-2. **Way out:** a list of allowed sites per key, and refuse input that holds a secret.
+2. **Way out:** refuse input that holds a secret (built), and a list of allowed sites per key.
 3. **Test Wolf** on web pages, search results and German, French and Spanish text. Keep that as `make eval-security`. Done on 2026-12-26.
 4. **Wolf in production,** warning only. Built on 2026-12-26; it still needs a server in the EU.
 5. **Customers' own MCP servers:** research, then a plan.
@@ -204,7 +204,7 @@ GitHub for customers stays off until step 4, as decided on 2026-12-23.
 ## Questions
 1. **Redaction before Wolf?** I recommend yes. Wolf needs the same groundwork, a server and more testing.
 2. **Refuse input that holds a secret, in step 2?** You postponed this on 2026-12-24. After step 1 the scanner is there, so
-   little is left to build. I recommend yes.
+   little is left to build. I recommend yes. **Decided 2026-12-26: yes, and it is built.**
 3. **Customers' own MCP servers as the next big feature after Wolf?** I recommend yes. It decides whether this is a feature of
    the catalog or a product.
 4. **Who asks Patronus Studio about Wolf's training data?** Several of its datasets state no licence. It should be settled before step 4.

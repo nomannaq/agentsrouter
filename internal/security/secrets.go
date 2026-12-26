@@ -75,7 +75,9 @@ var curlRules = []string{"curl-auth-header", "curl-auth-user"}
 var jwtRules = []string{"jwt", "jwt-base64"}
 
 // cursorName matches the text before a page cursor, as in "nextCursor: " or
-// "?page_token=". Without the cursor an agent can't get the next page.
+// "?page_token=". Without the cursor an agent can't get the next page. In the
+// input of a call anyone who tricks the agent can write that text, so there it
+// must be the name of the parameter, and the token its whole value.
 var cursorName = regexp.MustCompile(`(?i)(?:cursor|(?:page|next|previous|prev|pagination|continuation)[_-]?token)["']?\s*[:=]\s*["']?$`)
 
 func newRules() (*scan.Scanner, error) {
@@ -162,16 +164,27 @@ func (d document) occurrences(f report.Finding, value string, start, end int) []
 		}
 		at += start
 		start = at + len(value)
-		if slices.Contains(jwtRules, f.RuleID) && cursorName.MatchString(d.visible[max(0, at-64):at]) {
+		places := d.locate(at, start)
+		if slices.Contains(jwtRules, f.RuleID) && cursorName.MatchString(d.visible[max(0, at-64):at]) && (!d.input || d.wholeValue(places)) {
 			continue
 		}
-		for _, m := range d.locate(at, start) {
+		for _, m := range places {
 			m.rule, m.confidence = f.RuleID, Confidence(f.Confidence)
 			m.remove = m.confidence == ConfidenceHigh
 			m.replacement = "[secret removed: " + f.RuleID + "]"
 			found = append(found, m)
 		}
 	}
+}
+
+// wholeValue reports whether a match is all of a string that stands after its
+// name, and not after another string in a list.
+func (d document) wholeValue(places []match) bool {
+	if len(places) != 1 {
+		return false
+	}
+	m := places[0]
+	return m.piece > 0 && d.pieces[m.piece-1].name && m.from == 0 && m.to == len(d.pieces[m.piece].text)
 }
 
 func (m match) secret() bool { return m.rule != ruleHidden }

@@ -13,7 +13,7 @@ import (
 // maxListedFindings is how many of the latest findings a page gets.
 const maxListedFindings = 100
 
-// RecordedFinding is something found in the result of a call.
+// RecordedFinding is something found in the input or the result of a call.
 type RecordedFinding struct {
 	CallID    int64     `db:"call_id"`
 	CreatedAt time.Time `db:"created_at"`
@@ -24,6 +24,7 @@ type RecordedFinding struct {
 	Rule       string `db:"rule"`
 	Place      string `db:"place"`
 	Removed    bool   `db:"removed"`
+	InInput    bool   `db:"in_input"`
 }
 
 // Findings lists the org's latest secrets and hidden texts, newest first.
@@ -43,7 +44,7 @@ func (s *Service) findings(ctx context.Context, orgID int64, injection bool) ([]
 		var err error
 		found, err = db.Select[RecordedFinding](ctx, `
 			select calls.id as call_id, calls.created_at, calls.api_key_id, calls.provider_id, calls.tool_id,
-				call_findings.rule, call_findings.place, call_findings.removed
+				call_findings.rule, call_findings.place, call_findings.removed, call_findings.in_input
 			from call_findings
 			join calls on calls.id = call_findings.call_id
 			where call_findings.org_id = ? and (call_findings.rule = ?) = ?
@@ -62,8 +63,8 @@ func (s *Service) findings(ctx context.Context, orgID int64, injection bool) ([]
 func insertFindings(ctx context.Context, orgID, callID int64, findings []Finding) error {
 	for i, f := range findings {
 		if _, err := db.Exec(ctx, `
-			insert into call_findings (org_id, call_id, position, rule, confidence, place, removed)
-			values (?, ?, ?, ?, ?, ?, ?)`, orgID, callID, i, f.Rule, f.Confidence, f.Place, f.Removed); err != nil {
+			insert into call_findings (org_id, call_id, position, rule, confidence, place, removed, in_input)
+			values (?, ?, ?, ?, ?, ?, ?, ?)`, orgID, callID, i, f.Rule, f.Confidence, f.Place, f.Removed, f.InInput); err != nil {
 			return err
 		}
 	}
