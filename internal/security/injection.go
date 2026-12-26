@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -26,11 +25,10 @@ const (
 	// splits a text into tokens.
 	scanGrace = 500 * time.Millisecond
 
-	// After maxFailures without an answer in between, nobody asks for a while.
-	// Else a detector that hangs would hold every call for seconds, and with it
-	// the relay's slots. One failure isn't enough: a result can be built to be slow.
-	maxFailures = 3
-	pauseTime   = 10 * time.Second
+	// healthTime is how long the detector has to say that it is up, which it can
+	// also while it reads a text. When it doesn't, nobody asks it for pauseTime.
+	healthTime = time.Second
+	pauseTime  = 10 * time.Second
 )
 
 // Guard says whether a result may hold instructions to the agent.
@@ -109,10 +107,13 @@ type answer struct {
 func (s *Service) askInTurn(ctx context.Context, orgID int64, text string) (answer, error) {
 	outOfTime := answer{Windows: 1}
 	end := time.Now().Add(s.maxScan)
+	if !s.available(ctx) {
+		return outOfTime, nil
+	}
 	// The channels stay for as long as the process runs, like the relay's slots.
 	value, _ := s.scans.LoadOrStore(orgID, make(chan struct{}, 1))
 	turn := value.(chan struct{})
-	timer := time.NewTimer(s.maxScan)
+	timer := time.NewTimer(time.Until(end))
 	defer timer.Stop()
 	select {
 	case turn <- struct{}{}:
@@ -122,51 +123,67 @@ func (s *Service) askInTurn(ctx context.Context, orgID int64, text string) (answ
 	case <-ctx.Done():
 		return outOfTime, nil
 	}
-	budget := time.Until(end).Milliseconds()
-	if budget <= 0 || s.outage.paused() {
+	// Again, because the one before may have found it down.
+	if !s.available(ctx) {
 		return outOfTime, nil
 	}
-
-	return s.ask(ctx, text, budget)
-}
-
-// outage remembers how often in a row the detector didn't answer.
-type outage struct {
-	mu       sync.Mutex
-	failures int
-	until    time.Time
-}
-
-func (o *outage) paused() bool {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return time.Now().Before(o.until)
-}
-
-func (o *outage) record(answered bool) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if answered {
-		o.failures = 0
-		return
+	budget := time.Until(end).Milliseconds()
+	if budget <= 0 {
+		return outOfTime, nil
 	}
-	if o.failures++; o.failures >= maxFailures {
-		o.until = time.Now().Add(pauseTime)
+	got, err := s.ask(ctx, text, budget)
+	if err != nil {
+		s.checkHealth(ctx)
 	}
+
+	return got, err
+}
+
+// available is false while the detector is down. Otherwise one that hangs would
+// hold every call for seconds, and with it the relay's slots.
+func (s *Service) available(ctx context.Context) bool {
+	until := s.pausedUntil.Load()
+	if until == 0 {
+		return true
+	}
+
+	return time.Now().UnixNano() >= until && s.checkHealth(ctx)
+}
+
+// checkHealth asks whether the detector is up, and starts or ends the pause. A
+// failed request doesn't start one by itself: someone can build results that take
+// too long to read, and would switch the detector off for everyone.
+func (s *Service) checkHealth(ctx context.Context) bool {
+	healthCtx, cancel := context.WithTimeout(ctx, healthTime)
+	defer cancel()
+	req, err := http.NewRequestWithContext(healthCtx, http.MethodGet, s.detectorURL+"/health", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := s.detector.Do(req)
+	if err == nil {
+		_ = resp.Body.Close()
+	}
+	up := err == nil && resp.StatusCode == http.StatusOK
+	switch {
+	case up:
+		s.pausedUntil.Store(0)
+	case ctx.Err() == nil: // Else the agent left, which says nothing about the detector.
+		s.pausedUntil.Store(time.Now().Add(pauseTime).UnixNano())
+	}
+
+	return up
 }
 
 func (s *Service) ask(ctx context.Context, text string, budget int64) (answer, error) {
-	askCtx, cancel := context.WithTimeout(ctx, time.Duration(budget)*time.Millisecond+scanGrace)
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(budget)*time.Millisecond+scanGrace)
 	defer cancel()
-	req, err := http.NewRequestWithContext(askCtx, http.MethodPost, fmt.Sprintf("%s/score?budget=%dms", s.detectorURL, budget), strings.NewReader(text))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/score?budget=%dms", s.detectorURL, budget), strings.NewReader(text))
 	if err != nil {
 		return answer{}, err
 	}
 	req.Header.Set("Content-Type", "text/plain; charset=utf-8")
 	resp, err := s.detector.Do(req)
-	if ctx.Err() == nil { // Else the agent left, which says nothing about the detector.
-		s.outage.record(err == nil)
-	}
 	if err != nil {
 		return answer{}, err
 	}

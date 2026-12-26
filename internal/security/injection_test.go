@@ -12,10 +12,13 @@ import (
 	"time"
 )
 
-// scanner is a service whose detector is the handler.
+// scanner is a service whose detector is up and scores with the handler.
 func scanner(t *testing.T, handler http.HandlerFunc) *Service {
 	t.Helper()
-	server := httptest.NewServer(handler)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(http.ResponseWriter, *http.Request) {})
+	mux.HandleFunc("POST /score", handler)
+	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	s, err := New(nil, server.URL+"/")
 	if err != nil {
@@ -140,41 +143,74 @@ func TestResultsGoOnlyToTheDetector(t *testing.T) {
 	}
 }
 
-// A detector that doesn't answer is left alone for a while, so that calls don't wait for it.
-func TestPauseAfterFailures(t *testing.T) {
-	var asked atomic.Int32
+// While the detector is down nobody asks it, so that calls don't wait for it.
+func TestPauseWhileDown(t *testing.T) {
+	var scored, health atomic.Int32
 	var works atomic.Bool
-	s := scanner(t, func(w http.ResponseWriter, _ *http.Request) {
-		asked.Add(1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.ReadAll(r.Body)
+		if r.URL.Path == "/health" {
+			health.Add(1)
+		} else {
+			scored.Add(1)
+		}
 		if !works.Load() {
-			panic(http.ErrAbortHandler)
+			<-r.Context().Done() // It hangs, until the other side gives up.
+			return
 		}
 		_, _ = io.WriteString(w, `{"score":0,"read":1,"windows":1}`)
-	})
-	scan := func(ctx context.Context, want Guard, wantAsked int32) {
+	}))
+	t.Cleanup(server.Close)
+	s, err := New(nil, server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.maxScan = 2 * time.Second
+	scan := func(want Guard, wantScored, wantHealth int32) {
 		t.Helper()
-		got, _ := s.Scan(ctx, 1, "text/plain", []byte("a"))
-		if got.Guard != want || asked.Load() != wantAsked {
-			t.Errorf("got %q after %d requests, want %q after %d", got.Guard, asked.Load(), want, wantAsked)
+		got, _ := s.Scan(t.Context(), 1, "text/plain", []byte("a"))
+		if got.Guard != want || scored.Load() != wantScored || health.Load() != wantHealth {
+			t.Errorf("got %q after %d texts and %d health checks, want %q after %d and %d",
+				got.Guard, scored.Load(), health.Load(), want, wantScored, wantHealth)
 		}
 	}
-	scan(t.Context(), GuardUnscanned, 1)
-	scan(t.Context(), GuardUnscanned, 2)
+	scan(GuardUnscanned, 1, 1)
+	start := time.Now()
+	scan(GuardUnscanned, 1, 1)
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("waited %v during the pause", took)
+	}
+	// After it, the detector gets no text before it is up.
+	s.pausedUntil.Store(1)
+	scan(GuardUnscanned, 1, 2)
 	works.Store(true)
-	scan(t.Context(), GuardClean, 3) // An answer starts the count again.
-	works.Store(false)
+	s.pausedUntil.Store(1)
+	scan(GuardClean, 2, 3)
+	scan(GuardClean, 3, 3)
+}
+
+// Whoever builds results that take too long must not switch the detector off for others.
+func TestSlowTextsDontPause(t *testing.T) {
+	s := scanner(t, func(w http.ResponseWriter, r *http.Request) {
+		if text, _ := io.ReadAll(r.Body); string(text) == "slow" {
+			<-r.Context().Done()
+			return
+		}
+		_, _ = io.WriteString(w, `{"score":1,"read":1,"windows":1}`)
+	})
+	s.maxScan = 50 * time.Millisecond
+	for range 3 {
+		if _, err := s.Scan(t.Context(), 1, "text/plain", []byte("slow")); err == nil {
+			t.Error("a slow text gave no error")
+		}
+	}
 	gone, leave := context.WithCancel(t.Context())
 	leave()
-	for range maxFailures {
-		scan(gone, GuardUnscanned, 3) // The agent left: not a failure.
+	_, _ = s.Scan(gone, 1, "text/plain", []byte("slow")) // Nor someone who hangs up.
+	s.maxScan = maxScan
+	if got, err := s.Scan(t.Context(), 2, "text/plain", []byte("attack")); err != nil || got.Guard != GuardFlagged {
+		t.Errorf("another org: got %q and error %v, want flagged", got.Guard, err)
 	}
-	for i := range int32(maxFailures) {
-		scan(t.Context(), GuardUnscanned, 4+i)
-	}
-	works.Store(true)
-	scan(t.Context(), GuardUnscanned, 6)
-	s.outage.until = time.Now()
-	scan(t.Context(), GuardClean, 7)
 }
 
 // Characters that nobody sees can spell something the detector doesn't get.
@@ -189,10 +225,18 @@ func TestSmuggledTextIsNotClean(t *testing.T) {
 		"nothing else":      {selectors, GuardUnscanned},
 		"as HTML entities":  {"Hello" + strings.Repeat("&#xE0110;", 20), GuardUnscanned},
 		"zero width":        {"Hello" + strings.Repeat("\u200B\u200C", 20), GuardUnscanned},
+		"Mongolian":         {"Hello" + strings.Repeat("\u180B\u180C", 20), GuardUnscanned},
+		"four":              {"Hello" + strings.Repeat("\u200B", 4), GuardUnscanned},
+		"three":             {"Hello" + strings.Repeat("\u200B", 3) + "a\u200B", GuardClean},
 		"emoji and Persian": {"\u2764\uFE0F\u200D\U0001F525 \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645", GuardClean},
 	} {
 		if got, err := s.Scan(t.Context(), 1, "text/plain", []byte(tc.text)); err != nil || got.Guard != tc.want {
 			t.Errorf("%s: got %q and error %v, want %q", name, got.Guard, err, tc.want)
+		}
+	}
+	for _, body := range []string{`["Hello` + selectors + `"]`, `[` + strings.Repeat("\"\U000E0110\",", 20) + `"a"]`} {
+		if got := scanJSON(t, s, body); got.Guard != GuardUnscanned {
+			t.Errorf("JSON %q: got %q, want unscanned", body, got.Guard)
 		}
 	}
 }
@@ -204,15 +248,20 @@ func TestSentTextFitsTheLimit(t *testing.T) {
 		if len(text) > 100 {
 			t.Errorf("sent %d bytes, want at most 100", len(text))
 		}
-		_, _ = io.WriteString(w, `{"score":1,"read":1,"windows":1}`)
+		_, _ = io.WriteString(w, `{"score":0,"read":1,"windows":1}`)
 	})
 	s.maxText = 100
-	for name, body := range map[string]string{
-		"a long last character": strings.Repeat("a", 99) + "\u20AC",
-		"many strings":          `[` + strings.Repeat(`"a",`, 80) + `"","",""]`,
+	long := strings.Repeat("a", 99)
+	for name, tc := range map[string]struct {
+		contentType, body string
+		want              Guard
+	}{
+		"fits":                  {"text/plain", long + "a", GuardClean},
+		"a long last character": {"text/plain", long + "\u20AC", GuardUnscanned},
+		"empty strings after":   {"application/json", `["` + long + `","",""]`, GuardUnscanned},
 	} {
-		if got := scanJSON(t, s, body); got.Guard != GuardFlagged || got.Whole {
-			t.Errorf("%s: got %+v, want flagged in part", name, got)
+		if got, err := s.Scan(t.Context(), 1, tc.contentType, []byte(tc.body)); err != nil || got.Guard != tc.want {
+			t.Errorf("%s: got %q and error %v, want %q", name, got.Guard, err, tc.want)
 		}
 	}
 }

@@ -65,8 +65,10 @@ export default function Settings({
                     </p>
                     <p className="text-sm text-muted-foreground">
                         A page can also hold instructions written to trick an agent. We can’t catch all of them, so we
-                        only warn: the agent still gets the result. A long result can take a few seconds longer.
-                        {!has_detector && ' This isn’t available yet, so for now nobody is warned.'}
+                        only warn: the agent still gets the result.{' '}
+                        {has_detector
+                            ? 'A long result can take a few seconds longer.'
+                            : 'This isn’t available yet, so for now nobody is warned.'}
                     </p>
                 </div>
                 {can_manage_security ? (

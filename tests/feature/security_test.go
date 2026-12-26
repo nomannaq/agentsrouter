@@ -179,6 +179,7 @@ func TestFlaggedResultsComeWithAWarning(t *testing.T) {
 	// Turned off, nothing is sent to the detector.
 	before := asked.Load()
 	asAdmin.PatchJSON("/settings", settings("true", "false"))
+	asAdmin.Get("/security").AssertProp("warn_injection", false)
 	asAdmin.Get("/settings").AssertProp("warn_injection", false).AssertProp("remove_secrets", true)
 	asAdmin.Get("/audit").AssertProp("events.0.action", "injection_warning.disabled")
 	if got := f.mcpTool(t, newestMCP, "call_tool", call); len(got.Content) != 1 || got.Meta["agentsrouter.io/guard"] != "unscanned" || asked.Load() != before {
@@ -201,7 +202,7 @@ func TestTurningSecretRemovalOffAndOn(t *testing.T) {
 	on := settings("true", "true")
 
 	as.Get("/settings").AssertProp("remove_secrets", true).AssertProp("can_manage_security", true).AssertProp("has_detector", false)
-	as.Get("/security").AssertProp("has_detector", false)
+	as.Get("/security").AssertProp("has_detector", false).AssertProp("warn_injection", true)
 	as.PatchJSON("/settings", on)
 	// Another form, or an old one, must not turn anything off.
 	as.PatchJSON("/settings", map[string]any{}).AssertUnprocessable()

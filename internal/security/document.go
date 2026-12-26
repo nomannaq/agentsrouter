@@ -38,8 +38,9 @@ type document struct {
 	pieces []piece
 	// complete is false when the text was longer than the limit.
 	complete bool
-	// smuggles is true when more hidden characters stand together than any
-	// language or emoji needs. They can spell something that visible lacks.
+	// smuggles is true when more hidden characters stand together than text
+	// normally has. They can spell something that the detector doesn't get. Shorter
+	// runs can too, with letters in between, but languages and emoji need those.
 	smuggles bool
 
 	visible string
@@ -137,13 +138,13 @@ type writer struct {
 	limit int
 	full  bool
 
+	hidden   int // in a row, also over several strings
 	smuggles bool
 	// escapes counts them, because reading one takes longer than a character.
 	escapes int
 }
 
 func (w *writer) add(piece int, text string) {
-	hidden := 0 // in a row
 	for at := 0; at < len(text); {
 		char, size, escaped := readChar(text[at:])
 		if escaped {
@@ -154,13 +155,15 @@ func (w *writer) add(piece int, text string) {
 			return
 		}
 		shown, ok := visible(char)
+		if ok && !unseen(char) {
+			w.hidden = 0
+		} else if w.hidden++; w.hidden > maxHidden {
+			w.smuggles = true
+		}
 		if !ok {
-			hidden++
-			w.smuggles = w.smuggles || hidden > maxHidden
 			at += size
 			continue
 		}
-		hidden = 0
 		if w.text.Len() >= w.limit || len(w.runs) >= maxParts {
 			w.full = true
 			return

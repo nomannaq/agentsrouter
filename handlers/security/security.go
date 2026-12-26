@@ -57,8 +57,12 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	checks, err := svc.Security.Settings(r, orgID)
+	if err != nil {
+		return web.Fail(err)
+	}
 	props := inertia.Props{
-		"can_manage": can, "has_detector": svc.Security.HasDetector(), "flagged": listFindings(flagged, keys, svc.Catalog), "refused": []refusedUse{}, "findings": []finding{},
+		"can_manage": can, "has_detector": svc.Security.HasDetector(), "warn_injection": checks.WarnInjection, "flagged": listFindings(flagged, keys, svc.Catalog), "refused": []refusedUse{}, "findings": []finding{},
 	}
 	if !can {
 		return inertia.Render("Security", props)

@@ -35,19 +35,30 @@ type Props = {
     findings: Finding[];
     flagged: Finding[];
     has_detector: boolean;
+    warn_injection: boolean;
 };
 
-export default function Security({ can_manage, refused, findings, flagged, has_detector }: Props) {
+export default function Security({ can_manage, refused, findings, flagged, has_detector, warn_injection }: Props) {
     return (
         <>
             {can_manage && <RefusedUses refused={refused} />}
             {can_manage && <Findings findings={findings} />}
-            <Flagged flagged={flagged} checked={has_detector} />
+            <Flagged flagged={flagged} available={has_detector} on={warn_injection} />
         </>
     );
 }
 
-function Flagged({ flagged, checked }: { flagged: Finding[]; checked: boolean }) {
+function Flagged({ flagged, available, on }: { flagged: Finding[]; available: boolean; on: boolean }) {
+    let title = 'Nothing flagged yet';
+    let description = 'Tool results flagged for prompt injection will appear here.';
+    if (!available) {
+        title = 'Not available yet';
+        description = 'We don’t check results for prompt injection yet, so agents get no warning.';
+    } else if (!on) {
+        title = 'Turned off';
+        description = 'Results aren’t checked for prompt injection. Owners and admins can turn it on in Settings.';
+    }
+
     return (
         <section aria-labelledby="flagged" className="grid gap-3">
             <div className="grid gap-1">
@@ -61,14 +72,7 @@ function Flagged({ flagged, checked }: { flagged: Finding[]; checked: boolean })
                 </p>
             </div>
             {flagged.length === 0 ? (
-                <EmptyState
-                    title={checked ? 'Nothing flagged yet' : 'Not available yet'}
-                    description={
-                        checked
-                            ? 'Tool results flagged for prompt injection will appear here.'
-                            : 'We don’t check results for prompt injection yet, so agents get no warning.'
-                    }
-                />
+                <EmptyState title={title} description={description} />
             ) : (
                 <Table>
                     <TableHeader>

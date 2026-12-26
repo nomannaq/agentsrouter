@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -84,8 +85,9 @@ type Service struct {
 	detector    *http.Client
 	maxScan     time.Duration
 	// One turn for each org, by its ID: a chan struct{} with room for one.
-	scans  *sync.Map
-	outage *outage
+	scans *sync.Map
+	// pausedUntil is a time in Unix nanoseconds, or 0 while the detector is up.
+	pausedUntil *atomic.Int64
 }
 
 // New loads the rules. audit records changes to an org's settings. detectorURL
@@ -100,7 +102,7 @@ func New(audit AuditLog, detectorURL string) (*Service, error) {
 	}
 	return &Service{
 		audit: audit, rules: rules, maxText: maxText, maxTime: maxTime,
-		detectorURL: strings.TrimRight(detectorURL, "/"), detector: newDetectorClient(), maxScan: maxScan, scans: &sync.Map{}, outage: &outage{},
+		detectorURL: strings.TrimRight(detectorURL, "/"), detector: newDetectorClient(), maxScan: maxScan, scans: &sync.Map{}, pausedUntil: &atomic.Int64{},
 	}, nil
 }
 
